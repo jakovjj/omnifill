@@ -1,0 +1,11 @@
+GeoNames postal-code data
+
+The archives in geonames/ are postal-code datasets from GeoNames and are
+redistributed under the Creative Commons Attribution 4.0 License.
+
+Source: https://download.geonames.org/export/zip/
+License: https://creativecommons.org/licenses/by/4.0/
+Downloaded: 2026-08-13
+
+GeoNames attribution: This product includes GeoNames data, available from
+https://www.geonames.org/.

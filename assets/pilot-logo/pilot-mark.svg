@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="pilot-final-title">
+  <title id="pilot-final-title">Omnifill Pilot AI</title>
+  <!-- Flat minimal 2D isometric cube matching pilot-logo-minimal-1 in neon greenish-cyan -->
+  <g fill="none" stroke="#00D9A6" stroke-width="30" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Rounded-corner isometric hexagon outline -->
+    <path d="M236 74 Q256 62 276 74 L416 155 Q436 167 436 190 L436 322 Q436 345 416 357 L276 438 Q256 450 236 438 L96 357 Q76 345 76 322 L76 190 Q76 167 96 155 Z"/>
+    <!-- Three open interior Y-spokes stopping cleanly short of the center spark -->
+    <line x1="90" y1="168" x2="174" y2="216"/>
+    <line x1="422" y1="168" x2="338" y2="216"/>
+    <line x1="256" y1="436" x2="256" y2="346"/>
+  </g>
+  <!-- Centered 4-point navigation spark in brighter neon greenish-cyan -->
+  <path d="M256 186
+           C261 228 278 245 322 250
+           C278 255 261 272 256 314
+           C251 272 234 255 190 250
+           C234 245 251 228 256 186 Z"
+        fill="#1FF7B8"/>
+</svg>

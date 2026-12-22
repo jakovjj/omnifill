@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 184 36" width="184" height="36" role="img" aria-label="GDPR Compliant">
+  <defs>
+    <linearGradient id="euCrest" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0044B3"/>
+      <stop offset="100%" stop-color="#002B7A"/>
+    </linearGradient>
+    <linearGradient id="shieldFill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E5F1FF"/>
+    </linearGradient>
+    <path id="euStar" d="M0,-1.85 L0.43,-0.60 L1.76,-0.57 L0.70,0.23 L1.08,1.50 L0,0.74 L-1.08,1.50 L-0.70,0.23 L-1.76,-0.57 L-0.43,-0.60 Z" fill="#FFD447"/>
+  </defs>
+
+  <!-- EU 12-star + shield icon -->
+  <g transform="translate(0, 0)">
+    <circle cx="18" cy="18" r="17" fill="url(#euCrest)" stroke="rgba(191,232,255,0.34)" stroke-width="1"/>
+    <use href="#euStar" x="18.00" y="5.10"/>
+    <use href="#euStar" x="24.45" y="6.83"/>
+    <use href="#euStar" x="29.17" y="11.55"/>
+    <use href="#euStar" x="30.90" y="18.00"/>
+    <use href="#euStar" x="29.17" y="24.45"/>
+    <use href="#euStar" x="24.45" y="29.17"/>
+    <use href="#euStar" x="18.00" y="30.90"/>
+    <use href="#euStar" x="11.55" y="29.17"/>
+    <use href="#euStar" x="6.83" y="24.45"/>
+    <use href="#euStar" x="5.10" y="18.00"/>
+    <use href="#euStar" x="6.83" y="11.55"/>
+    <use href="#euStar" x="11.55" y="6.83"/>
+    <path d="M18 11.4 L12.8 13.5 V18.0 C12.8 21.5 15.0 24.2 18 25.5 C21.0 24.2 23.2 21.5 23.2 18.0 V13.5 Z" fill="url(#shieldFill)"/>
+    <path d="M15.6 18.1 L17.3 19.8 L20.7 16.3" fill="none" stroke="#1E9E4A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Plain text -->
+  <text x="46" y="16.5" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="800" letter-spacing="0.4">GDPR Compliant</text>
+  <text x="46" y="30" fill="#BFE8FF" fill-opacity="0.78" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="500">EU Data Protection</text>
+</svg>

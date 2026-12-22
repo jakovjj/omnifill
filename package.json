@@ -1,0 +1,23 @@
+{
+  "name": "omnifill",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "build:homepage": "npx --yes esbuild assets/homepage.jsx --outfile=assets/homepage.js --loader:.jsx=jsx --jsx-factory=React.createElement --jsx-fragment=React.Fragment --target=es2020 --minify --log-level=warning",
+    "build:dashboard": "node scripts/build-dashboard-js.mjs",
+    "build:partner-dashboard": "node scripts/build-partner-dashboard-js.mjs",
+    "test": "node --test server/test/*.test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jakovJJ/omnifill.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "AGPL-3.0-only",
+  "bugs": {
+    "url": "https://github.com/jakovJJ/omnifill/issues"
+  },
+  "homepage": "https://github.com/jakovJJ/omnifill#readme"
+}

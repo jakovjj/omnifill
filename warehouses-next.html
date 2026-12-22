@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="/assets/vendor/fonts/inter.css?v=20261221-local-inter">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://omnifill.net/warehouses">
+  <title>Omnifill for warehouses | Your clients' orders, in your format.</title>
+  <meta name="description" content="Invite the sellers you ship for into one Omnifill workspace. Their orders arrive checked, in the columns your system imports.">
+  <script defer fetchpriority="low" src="/assets/cookie-consent.js?v=20261221-gdpr-consent"></script>
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png">
+  <link rel="preload" as="image" href="assets/stock/warehouse_2-1800.webp" fetchpriority="high">
+  <script defer src="/assets/public-site-home.js?v=20261221-glass3"></script>
+  <style>
+    html { scroll-behavior: smooth; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', sans-serif; background: #F8F9FA; color: #111827; -webkit-font-smoothing: antialiased; -webkit-user-select: none; user-select: none; }
+    input, textarea, select, code, pre, [contenteditable="true"] { -webkit-user-select: text; user-select: text; }
+    em { font-style: italic; font-weight: 700; color: #111827; }
+
+    /* ---------- Photo hero (matches homepage frosted-glass header) ---------- */
+    .wh-photo-hero { position: relative; isolation: isolate; overflow: hidden; color: #FFFFFF; background: #06111F; min-height: min(680px, calc(100svh - 48px)); display: flex; align-items: center; padding: 148px max(24px, calc((100vw - 1180px) / 2)) 84px; }
+    .wh-photo-hero::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, rgba(3,10,24,0.94) 0%, rgba(3,10,24,0.78) 52%, rgba(3,10,24,0.40) 100%), linear-gradient(180deg, rgba(3,10,24,0.08) 0%, rgba(3,10,24,0.62) 100%); }
+    .wh-slides { position: absolute; inset: 0; z-index: 0; }
+    .wh-slide { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.02); filter: saturate(1.06) contrast(1.02); animation: whSlides 18s cubic-bezier(0.33, 0, 0.2, 1) infinite both; backface-visibility: hidden; will-change: opacity, transform; }
+    .wh-slide:nth-child(1) { object-position: center 46%; animation-delay: -0.6s; }
+    .wh-slide:nth-child(2) { object-position: center 50%; animation-delay: 8.4s; }
+    @keyframes whSlides { 0% { opacity: 0; transform: scale(1.02); } 6% { opacity: 1; } 48% { opacity: 1; } 56% { opacity: 0; transform: scale(1.06); } 100% { opacity: 0; transform: scale(1.06); } }
+    .wh-hero-inner { position: relative; z-index: 2; width: 100%; max-width: 1120px; margin: 0 auto; }
+    .wh-hero-content { max-width: 760px; }
+    .wh-photo-hero .wh-eyebrow { color: #8CC4FF; }
+    .wh-photo-hero h1 { font-size: clamp(42px, 4.8vw, 62px); line-height: 1.08; font-weight: 900; letter-spacing: -0.02em; margin-bottom: 22px; color: #FFFFFF; }
+    .wh-photo-hero h1 span { display: block; width: max-content; max-width: 100%; padding-bottom: 0.04em; background-image: linear-gradient(90deg, #FFFFFF 0%, #BFE8FF 22%, #94EE83 45%, #BFE8FF 68%, #FFFFFF 85%, #BFE8FF 100%); background-size: 260% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: whRise 0.9s cubic-bezier(0.16,1,0.3,1) 80ms both, whShimmer 9s ease-in-out 1s infinite alternate; }
+    @keyframes whShimmer { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+    .wh-photo-hero p { color: rgba(239,246,255,0.88); font-size: 18px; line-height: 1.6; max-width: 660px; margin-bottom: 32px; text-wrap: pretty; }
+    .wh-photo-hero em { color: #FFFFFF; }
+    .wh-glass { display: inline-flex; align-items: center; gap: 10px; min-height: 56px; padding: 16px 26px; border-radius: 8px; color: #FFFFFF; background: linear-gradient(135deg, rgba(0, 111, 221, 0.28) 0%, rgba(59, 155, 255, 0.14) 100%); border: 1.5px solid rgba(96, 178, 255, 0.74); backdrop-filter: blur(16px) saturate(160%); -webkit-backdrop-filter: blur(16px) saturate(160%); box-shadow: 0 10px 28px rgba(0, 111, 221, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.24); font-size: 16px; font-weight: 800; text-decoration: none; transition: transform 0.35s cubic-bezier(0.16,1,0.3,1), box-shadow 0.35s ease, background 0.35s ease, border-color 0.35s ease; }
+    .wh-glass svg { color: #8AC8FF; flex: 0 0 auto; }
+    .wh-glass:hover { transform: translateY(-3px); background: linear-gradient(135deg, rgba(0, 111, 221, 0.40) 0%, rgba(59, 155, 255, 0.22) 100%); border-color: #78BFFF; box-shadow: 0 0 0 4px rgba(0,111,221,0.22), 0 14px 34px rgba(0,111,221,0.34), inset 0 1px 0 rgba(255, 255, 255, 0.32); }
+    .wh-photo-hero .wh-note { color: rgba(226,239,255,0.76); }
+    .wh-photo-hero .wh-note a { color: #FFFFFF; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+    .wh-points { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 46px; max-width: 900px; }
+    .wh-points li { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: start; color: rgba(226,239,255,0.82); font-size: 14px; line-height: 1.5; }
+    .wh-points b { display: block; color: #FFFFFF; font-size: 15px; font-weight: 800; margin-bottom: 2px; }
+    .wh-points .wh-ico { width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.22); color: #8CC4FF; display: inline-flex; align-items: center; justify-content: center; }
+
+    /* ---------- Page body ---------- */
+    .wh-page { position: relative; overflow: hidden; }
+    .wh-orb { position: absolute; border-radius: 50%; pointer-events: none; z-index: 0; animation: whDrift 40s ease-in-out infinite alternate; }
+    .wh-orb.is-g { background: rgba(115,208,75,0.10); }
+    .wh-orb.is-b { background: rgba(0,111,221,0.08); }
+    @keyframes whDrift { from { transform: translate3d(0,0,0); } to { transform: translate3d(26px,-30px,0); } }
+    .wh-wrap { position: relative; z-index: 1; width: min(1120px, calc(100vw - 40px)); margin: 0 auto; }
+    .wh-eyebrow { color: #006FDD; font-size: 13px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; margin-bottom: 16px; }
+    .wh-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 22px; }
+    .wh-button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; padding: 16px 26px; border-radius: 8px; background: #FFFFFF; color: #006FDD; border: 1.5px solid #006FDD; font-size: 16px; font-weight: 800; text-decoration: none; transition: transform 0.3s cubic-bezier(0.16,1,0.3,1), background 0.2s ease, box-shadow 0.3s ease; }
+    .wh-button:hover { background: #EEF6FF; transform: translateY(-2px); box-shadow: 0 14px 32px rgba(0,111,221,0.16); }
+    .wh-note { color: #6B7280; font-size: 14px; }
+    .wh-note a { color: #006FDD; font-weight: 700; text-decoration: none; }
+    .wh-section { padding: 80px 0 24px; }
+    .wh-section h2 { font-size: clamp(28px, 3.4vw, 38px); line-height: 1.15; font-weight: 900; letter-spacing: -0.01em; margin-bottom: 16px; }
+    .wh-section h2 span { display: block; background: linear-gradient(90deg, #006FDD 0%, #3FA0E8 50%, #73D04B 100%); -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: 0.04em; }
+    .wh-lead { color: #4B5563; font-size: 17px; line-height: 1.65; max-width: 680px; margin-bottom: 40px; }
+
+    /* Timeline: dots joined by a line */
+    .wh-steps { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+    .wh-steps li { position: relative; padding-top: 34px; }
+    .wh-dot { position: absolute; top: 0; left: 0; width: 16px; height: 16px; border-radius: 50%; background: #006FDD; box-shadow: 0 0 0 5px rgba(0,111,221,0.14); }
+    .wh-steps li:last-child .wh-dot { background: #73D04B; box-shadow: 0 0 0 5px rgba(115,208,75,0.2); }
+    .wh-steps li:not(:last-child)::before { content: ""; position: absolute; top: 7px; left: 16px; right: -32px; height: 2px; background: linear-gradient(90deg, #BFD7F2, #D7ECCB); transform-origin: left; transform: scaleX(0); transition: transform 0.9s cubic-bezier(0.16,1,0.3,1) 0.3s; }
+    .is-shown .wh-steps li::before { transform: scaleX(1); }
+    .wh-steps h3 { font-size: 19px; font-weight: 800; margin-bottom: 8px; }
+    .wh-steps p { color: #4B5563; font-size: 15.5px; line-height: 1.65; }
+
+    /* Split: text + one picture */
+    .wh-split { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 56px; align-items: center; }
+    .wh-split.is-flip { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); }
+    .wh-split.is-flip .wh-split-text { order: 2; }
+    .wh-split .wh-lead { margin-bottom: 22px; }
+    .wh-list { list-style: none; display: grid; gap: 14px; }
+    .wh-list li { display: grid; grid-template-columns: 22px 1fr; gap: 12px; color: #374151; font-size: 15.5px; line-height: 1.55; }
+    .wh-list svg { color: #006FDD; margin-top: 2px; }
+
+    /* Client overview example */
+    .wh-board { background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 14px; box-shadow: 0 24px 60px rgba(17,24,39,0.08); overflow: hidden; }
+    .wh-board-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid #EEF0F3; font-size: 13px; font-weight: 800; color: #6B7280; letter-spacing: 0.04em; text-transform: uppercase; }
+    .wh-board-head span:last-child { color: #006FDD; text-transform: none; letter-spacing: 0; font-weight: 700; }
+    .wh-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 15px 20px; border-bottom: 1px solid #F1F3F5; opacity: 0; transform: translate3d(0, 14px, 0); transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.16,1,0.3,1); }
+    .wh-row:last-child { border-bottom: 0; }
+    .is-shown .wh-row { opacity: 1; transform: none; }
+    .is-shown .wh-row:nth-child(2) { transition-delay: 0.12s; } .is-shown .wh-row:nth-child(3) { transition-delay: 0.24s; } .is-shown .wh-row:nth-child(4) { transition-delay: 0.36s; } .is-shown .wh-row:nth-child(5) { transition-delay: 0.48s; }
+    .wh-logos { position: relative; width: 34px; height: 34px; }
+    .wh-logos img { position: absolute; border-radius: 50%; background: #FFFFFF; }
+    .wh-logos .src { inset: 0; width: 34px; height: 34px; border: 1px solid #E5E7EB; padding: 5px; object-fit: contain; }
+    .wh-logos .flag { width: 16px; height: 16px; right: -4px; bottom: -3px; box-shadow: 0 0 0 2px #FFFFFF; }
+    .wh-row-name { font-size: 15px; font-weight: 800; color: #111827; }
+    .wh-row-sub { font-size: 13px; color: #6B7280; margin-top: 2px; }
+    .wh-state { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; color: #3D8F1E; white-space: nowrap; }
+    .wh-state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #73D04B; }
+    .wh-state.is-flag { color: #B45309; }
+    .wh-state.is-flag::before { background: #F59E0B; }
+    .wh-state.is-sent { color: #006FDD; }
+    .wh-state.is-sent::before { background: #006FDD; }
+
+    /* Checks: three equal cards */
+    .wh-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+    .wh-card { background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 14px; padding: 26px 24px 24px; display: flex; flex-direction: column; transition: transform 0.35s cubic-bezier(0.16,1,0.3,1), box-shadow 0.35s ease; }
+    .wh-card:hover { transform: translateY(-4px); box-shadow: 0 20px 44px rgba(17,24,39,0.08); }
+    .wh-card .wh-ico { width: 48px; height: 48px; border-radius: 50%; background: #E8F2FD; color: #006FDD; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 18px; }
+    .wh-card h3 { font-size: 18px; font-weight: 800; margin-bottom: 8px; }
+    .wh-card p { color: #4B5563; font-size: 15px; line-height: 1.6; flex: 1; }
+    .wh-card .wh-eg { margin-top: 18px; padding-top: 14px; border-top: 1px dashed #E5E7EB; font-size: 13.5px; color: #374151; line-height: 1.5; }
+    .wh-card .wh-eg s { color: #9CA3AF; }
+    .wh-card .wh-eg b { color: #006FDD; }
+
+    /* Photo frame */
+    .wh-photo { position: relative; border-radius: 18px; overflow: hidden; aspect-ratio: 4 / 3; box-shadow: 0 28px 70px rgba(17,24,39,0.16); }
+    .wh-photo img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.06); transition: transform 1.6s cubic-bezier(0.16,1,0.3,1); }
+    .is-shown .wh-photo img { transform: scale(1); }
+    .wh-photo-ring { position: absolute; border-radius: 50%; pointer-events: none; }
+    .wh-columns { position: absolute; left: 18px; right: 18px; bottom: 18px; display: flex; flex-wrap: wrap; gap: 6px; padding: 14px; border-radius: 12px; background: rgba(255,255,255,0.88); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+    .wh-columns-label { width: 100%; font-size: 12px; font-weight: 800; color: #6B7280; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px; }
+    .wh-col { font: 600 12.5px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #0B2140; background: #FFFFFF; border: 1px solid #D6E6F7; border-radius: 6px; padding: 7px 9px; opacity: 0; transform: translate3d(0, 8px, 0); transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.16,1,0.3,1); transition-delay: calc(0.4s + var(--i) * 70ms); }
+    .is-shown .wh-col { opacity: 1; transform: none; }
+
+    /* Privacy */
+    .wh-privacy { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 22px; align-items: start; max-width: 820px; }
+    .wh-badge { width: 56px; height: 56px; border-radius: 50%; background: #E8F2FD; color: #006FDD; display: inline-flex; align-items: center; justify-content: center; }
+    .wh-privacy h2 { margin-bottom: 12px; }
+    .wh-privacy p { color: #4B5563; font-size: 16.5px; line-height: 1.7; }
+
+    /* Questions, expanding in place */
+    .wh-faq { max-width: 820px; }
+    .wh-faq details { border-bottom: 1px solid #E5E7EB; }
+    .wh-faq summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 0; font-size: 17px; font-weight: 800; }
+    .wh-faq summary::-webkit-details-marker { display: none; }
+    .wh-faq summary svg { color: #006FDD; flex: 0 0 auto; transition: transform 0.3s ease; }
+    .wh-faq details[open] summary svg { transform: rotate(45deg); }
+    .wh-faq details p { color: #4B5563; font-size: 15.5px; line-height: 1.65; padding: 0 0 20px; max-width: 720px; }
+
+    .wh-closing { padding: 88px 0 104px; scroll-margin-top: 84px; }
+    .wh-closing-grid { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 48px; align-items: start; }
+    .wh-closing h2 { font-size: clamp(28px, 3.4vw, 38px); line-height: 1.15; font-weight: 900; letter-spacing: -0.01em; margin-bottom: 14px; }
+    .wh-closing h2 span { display: block; background: linear-gradient(90deg, #006FDD 0%, #3FA0E8 50%, #73D04B 100%); -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: 0.04em; }
+    .wh-closing-lead { color: #4B5563; font-size: 16.5px; line-height: 1.65; margin-bottom: 24px; }
+    .wh-closing-meta { list-style: none; display: grid; gap: 12px; margin-bottom: 24px; }
+    .wh-closing-meta li { display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: start; color: #374151; font-size: 14.5px; line-height: 1.5; }
+    .wh-closing-meta svg { color: #006FDD; margin-top: 2px; }
+    .wh-form-card { background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 16px; padding: 30px; box-shadow: 0 24px 60px rgba(17,24,39,0.08); }
+    .wh-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .wh-field { display: flex; flex-direction: column; gap: 6px; }
+    .wh-field.is-full { grid-column: 1 / -1; }
+    .wh-field label { font-size: 12.5px; font-weight: 700; color: #374151; }
+    .wh-field input, .wh-field select, .wh-field textarea { width: 100%; font: inherit; font-size: 14.5px; color: #111827; background: #F9FAFB; border: 1px solid #D1D5DB; border-radius: 9px; padding: 11px 13px; outline: none; transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease; }
+    .wh-field textarea { resize: vertical; min-height: 86px; line-height: 1.5; }
+    .wh-field input:focus, .wh-field select:focus, .wh-field textarea:focus { background: #FFFFFF; border-color: #006FDD; box-shadow: 0 0 0 3px rgba(0,111,221,0.14); }
+    .wh-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .wh-form-foot { margin-top: 18px; display: flex; flex-direction: column; gap: 12px; }
+    .wh-submit { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; padding: 14px 24px; border: 0; border-radius: 9px; background: #006FDD; color: #FFFFFF; font: inherit; font-size: 15.5px; font-weight: 800; cursor: pointer; box-shadow: 0 10px 26px rgba(0,111,221,0.22); transition: transform 0.25s cubic-bezier(0.16,1,0.3,1), background 0.2s ease, box-shadow 0.25s ease, opacity 0.2s ease; }
+    .wh-submit:hover:not(:disabled) { background: #005BB5; transform: translateY(-1px); box-shadow: 0 14px 32px rgba(0,111,221,0.30); }
+    .wh-submit:disabled { opacity: 0.7; cursor: wait; }
+    .wh-form-error { padding: 11px 13px; border-radius: 9px; background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; font-size: 13.5px; line-height: 1.5; }
+    .wh-form-error a { color: #991B1B; font-weight: 700; }
+    .wh-form-success { text-align: left; padding: 8px 4px; }
+    .wh-form-success-ico { width: 48px; height: 48px; border-radius: 50%; background: #ECFDF3; color: #16A34A; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 16px; }
+    .wh-form-success h3 { font-size: 22px; font-weight: 800; color: #111827; margin-bottom: 8px; }
+    .wh-form-success p { color: #4B5563; font-size: 15.5px; line-height: 1.65; margin-bottom: 18px; }
+    .wh-form-reset { background: none; border: 0; padding: 0; font: inherit; font-size: 14px; font-weight: 700; color: #006FDD; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+    .wh-in { animation: whRise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: var(--in, 0ms); }
+    @keyframes whRise { from { opacity: 0; transform: translate3d(0, 20px, 0); } to { opacity: 1; transform: none; } }
+    .wh-reveal { opacity: 0; transform: translate3d(0, 26px, 0); transition: opacity 0.9s ease, transform 0.9s cubic-bezier(0.16,1,0.3,1); }
+    .wh-reveal.is-shown { opacity: 1; transform: none; }
+
+    @media (max-width: 900px) {
+      .wh-split, .wh-split.is-flip, .wh-closing-grid { grid-template-columns: 1fr; gap: 34px; }
+      .wh-split.is-flip .wh-split-text { order: 0; }
+      .wh-cards { grid-template-columns: 1fr; }
+      .wh-points { grid-template-columns: 1fr; gap: 16px; margin-top: 36px; }
+    }
+    @media (max-width: 820px) {
+      .wh-photo-hero { padding: 64px 22px 56px; min-height: auto; }
+      .wh-photo-hero h1 { font-size: clamp(34px, 9vw, 42px); }
+      .wh-photo-hero h1 span { width: auto; }
+      .wh-photo-hero p { font-size: 16px; }
+      .wh-glass { width: 100%; justify-content: center; }
+      .wh-steps { grid-template-columns: 1fr; gap: 24px; }
+      .wh-steps li { padding-top: 0; padding-left: 34px; }
+      .wh-dot { top: 4px; }
+      .wh-steps li:not(:last-child)::before { top: 20px; left: 7px; right: auto; bottom: -24px; width: 2px; height: auto; background: linear-gradient(180deg, #BFD7F2, #D7ECCB); transform: none; }
+      .wh-privacy { grid-template-columns: 1fr; gap: 16px; }
+      .wh-section { padding: 56px 0 12px; }
+      .wh-button { width: 100%; }
+      .wh-form-card { padding: 22px 18px; }
+      .wh-form-grid { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .wh-in, .wh-orb, .wh-photo-hero h1 span { animation: none !important; }
+      .wh-slide { animation: none !important; opacity: 0; transform: none; }
+      .wh-slide:first-child { opacity: 1; }
+      .wh-reveal, .wh-row, .wh-col, .wh-photo img, .wh-steps li::before { transition: none !important; opacity: 1 !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+<div data-public-header></div>
+
+<section class="wh-photo-hero" aria-labelledby="wh-title">
+  <div class="wh-slides" aria-hidden="true">
+    <img class="wh-slide" src="assets/stock/warehouse_2-1800.webp" alt="" width="1800" height="1204" decoding="async" fetchpriority="high">
+    <img class="wh-slide" src="assets/stock/truck_2-1800.webp" srcset="assets/stock/truck_2-960.webp 960w, assets/stock/truck_2-1800.webp 1800w" sizes="100vw" alt="" width="1800" height="1013" decoding="async" loading="lazy">
+  </div>
+  <div class="wh-hero-inner">
+    <div class="wh-hero-content">
+      <div class="wh-eyebrow wh-in">For warehouses</div>
+      <h1 id="wh-title" class="wh-in" style="--in:80ms">Your clients' orders, <span>in your format.</span></h1>
+      <p class="wh-in" style="--in:200ms">Invite the sellers you ship for into one Omnifill workspace. Their orders arrive <em>checked</em>, in the <em>exact columns</em> your system imports, so your team packs instead of fixing spreadsheets.</p>
+      <div class="wh-actions wh-in" style="--in:320ms">
+        <a class="wh-glass" href="#request-workspace" data-focus-request>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.5 12 4l9 5.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/><path d="M7 21v-7h10v7"/><path d="M7 17.5h10"/></svg>
+          Get a warehouse workspace
+        </a>
+        <span class="wh-note">Already have a workspace? <a href="https://partner.omnifill.net">Sign in at partner.omnifill.net</a></span>
+      </div>
+      <ul class="wh-points wh-in" style="--in:440ms">
+        <li><span class="wh-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.5"/><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/></svg></span><span><b>All clients, one view</b>Every seller you ship for, side by side.</span></li>
+        <li><span class="wh-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21Z"/><path d="m9.5 10 1.8 1.8L15 8.2"/></svg></span><span><b>Every order checked</b>Addresses, duplicates and products.</span></li>
+        <li><span class="wh-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9.5h17M9.5 9.5V20M15 9.5V20"/></svg></span><span><b>Your import format</b>By CSV, SFTP or API.</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<main class="wh-page">
+  <span class="wh-orb is-g" style="top:40px;left:-80px;width:240px;height:240px" aria-hidden="true"></span>
+  <span class="wh-orb is-b" style="top:520px;right:-90px;width:280px;height:280px;animation-delay:-12s" aria-hidden="true"></span>
+  <span class="wh-orb is-b" style="top:46%;left:-70px;width:200px;height:200px;animation-delay:-20s" aria-hidden="true"></span>
+  <span class="wh-orb is-g" style="top:68%;right:-60px;width:220px;height:220px;animation-delay:-28s" aria-hidden="true"></span>
+  <span class="wh-orb is-g" style="bottom:40px;right:6%;width:170px;height:170px;animation-delay:-6s" aria-hidden="true"></span>
+  <div class="wh-wrap">
+
+    <section class="wh-section wh-reveal" aria-labelledby="wh-steps-title">
+      <h2 id="wh-steps-title">How it works <span>for a warehouse.</span></h2>
+      <p class="wh-lead">Three steps, set up once. After that, orders flow in on their own.</p>
+      <ol class="wh-steps">
+        <li><span class="wh-dot" aria-hidden="true"></span><h3>Invite your clients</h3><p>Each seller you ship for joins your warehouse workspace and connects their own stores and payment accounts.</p></li>
+        <li><span class="wh-dot" aria-hidden="true"></span><h3>See every client's orders</h3><p>All your clients in one view. Update order status there, so clients see progress without emailing you to ask.</p></li>
+        <li><span class="wh-dot" aria-hidden="true"></span><h3>Get each batch in your import format</h3><p>Send us your import template once. Every batch arrives as a clean file in those columns, by CSV, SFTP or API.</p></li>
+      </ol>
+    </section>
+
+    <section class="wh-section" aria-labelledby="wh-view-title">
+      <div class="wh-split wh-reveal">
+        <div class="wh-split-text">
+          <h2 id="wh-view-title">Every client, <span>one screen.</span></h2>
+          <p class="wh-lead">No more inbox of spreadsheets. Each client's orders come in from wherever they sell, and you see at a glance <em>what is ready</em> and <em>what needs a look</em>.</p>
+          <ul class="wh-list">
+            <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Orders from Shopify, WooCommerce, Stripe, PayPal, Kickstarter and CSV, side by side.</span></li>
+            <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Mark orders shipped and your clients see it right away.</span></li>
+            <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Your clients keep fixing their own orders. You stay in the loop.</span></li>
+          </ul>
+        </div>
+        <div class="wh-board" role="img" aria-label="Example warehouse workspace listing four clients and the state of their orders">
+          <div class="wh-board-head"><span>Your clients</span><span>Live</span></div>
+          <div class="wh-row"><span class="wh-logos"><img class="src" src="assets/payment_processors/logo/shopify.webp" alt="" width="34" height="34"><img class="flag" src="/assets/circle-flags/flags/de.svg" alt="" width="16" height="16"></span><span><div class="wh-row-name">Kesselberg Coffee</div><div class="wh-row-sub">Shopify store, Germany</div></span><span class="wh-state">18 ready</span></div>
+          <div class="wh-row"><span class="wh-logos"><img class="src" src="assets/payment_processors/logo/kickstarter.webp" alt="" width="34" height="34"><img class="flag" src="/assets/circle-flags/flags/fr.svg" alt="" width="16" height="16"></span><span><div class="wh-row-name">Atelier Nord</div><div class="wh-row-sub">Kickstarter backers, France</div></span><span class="wh-state is-flag">2 to check</span></div>
+          <div class="wh-row"><span class="wh-logos"><img class="src" src="assets/payment_processors/logo/stripe.webp" alt="" width="34" height="34"><img class="flag" src="/assets/circle-flags/flags/hr.svg" alt="" width="16" height="16"></span><span><div class="wh-row-name">Plava Tinta</div><div class="wh-row-sub">Stripe checkout, Croatia</div></span><span class="wh-state">7 ready</span></div>
+          <div class="wh-row"><span class="wh-logos"><img class="src" src="assets/payment_processors/logo/woocommerce.webp" alt="" width="34" height="34"><img class="flag" src="/assets/circle-flags/flags/gb.svg" alt="" width="16" height="16"></span><span><div class="wh-row-name">Fellside Outdoor</div><div class="wh-row-sub">WooCommerce shop, UK</div></span><span class="wh-state is-sent">Shipped</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="wh-section wh-reveal" aria-labelledby="wh-checks-title">
+      <h2 id="wh-checks-title">Checked before it <span>reaches your floor.</span></h2>
+      <p class="wh-lead">Every order is checked the moment it arrives. Problems are <em>flagged with a suggestion</em>, never changed behind anyone's back.</p>
+      <div class="wh-cards">
+        <article class="wh-card">
+          <span class="wh-ico" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21Z"/><circle cx="12" cy="10" r="2.4"/></svg></span>
+          <h3>Addresses that <em>deliver</em></h3>
+          <p>Each address is checked against Google's address data. A mistyped street or a wrong postal code gets flagged before the label is printed.</p>
+          <div class="wh-eg"><s>Kurfürstenstr 12, 80331 Berlin</s><br>Suggested: <b>10785</b> Berlin</div>
+        </article>
+        <article class="wh-card">
+          <span class="wh-ico" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg></span>
+          <h3>No <em>double</em> parcels</h3>
+          <p>When a customer pays twice or an order comes in from two places, Omnifill holds the second one so your team picks one parcel, not two.</p>
+          <div class="wh-eg">Same customer, same items, 4 minutes apart: <b>held for review</b></div>
+        </article>
+        <article class="wh-card">
+          <span class="wh-ico" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 7.5 12 3 3.5 7.5v9L12 21l8.5-4.5Z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></svg></span>
+          <h3>Products matched to <em>your SKUs</em></h3>
+          <p>Store product names are matched to the SKUs on your shelves. Anything that doesn't match stops before it reaches a picker.</p>
+          <div class="wh-eg">"Deluxe Bundle (Gift wrap)" becomes <b>NORD-DLX-01</b></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="wh-section" aria-labelledby="wh-format-title">
+      <div class="wh-split is-flip wh-reveal">
+        <div class="wh-photo">
+          <img src="assets/stock/truck_2-960.webp" srcset="assets/stock/truck_2-960.webp 960w, assets/stock/truck_2-1800.webp 1800w" sizes="(max-width: 900px) 100vw, 600px" alt="A courier loading parcels into a van" width="960" height="540" loading="lazy" decoding="async">
+          <div class="wh-columns" aria-label="Example import columns">
+            <span class="wh-columns-label">Your import file</span>
+            <span class="wh-col" style="--i:0">ID</span><span class="wh-col" style="--i:1">RecipientName</span><span class="wh-col" style="--i:2">Address1</span><span class="wh-col" style="--i:3">City</span><span class="wh-col" style="--i:4">PostalCode</span><span class="wh-col" style="--i:5">Country</span><span class="wh-col" style="--i:6">SKU</span><span class="wh-col" style="--i:7">Quantity</span>
+          </div>
+        </div>
+        <div class="wh-split-text">
+          <h2 id="wh-format-title">Your columns. <span>Every batch.</span></h2>
+          <p class="wh-lead">Send us the import template your system already uses. Every client's orders are written into <em>those columns, in that order</em>, no matter where they were sold.</p>
+          <ul class="wh-list">
+            <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Delivered as a CSV file, over SFTP, or through an API.</span></li>
+                        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Multi-warehouse orders split to the right building.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="wh-section wh-reveal" aria-labelledby="wh-privacy-title">
+      <div class="wh-privacy">
+        <span class="wh-badge" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M7.5 10V7.5a4.5 4.5 0 0 1 9 0V10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><rect x="4.5" y="10" width="15" height="11.5" rx="2.6" fill="currentColor"/><circle cx="12" cy="15.2" r="1.7" fill="#FFFFFF"/><path d="M12 15.6v2.6" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+        <div>
+          <h2 id="wh-privacy-title">You see orders, <span>never payment connections.</span></h2>
+          <p>Your workspace shows your clients' orders and lets you update their status. It has no access to their Stripe, PayPal or shop connections, and those keys are stored encrypted. Your clients keep control of their own order details.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wh-section wh-reveal" aria-labelledby="wh-faq-title">
+      <h2 id="wh-faq-title">Straight <span>answers.</span></h2>
+      <div class="wh-faq">
+        <details>
+          <summary>Do my clients need to change how they sell?<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+          <p>No. They keep their shop, their checkout and their crowdfunding page. They connect them to Omnifill once, and orders follow on their own.</p>
+        </details>
+        <details>
+          <summary>What if my import format is unusual?<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+          <p>Send us the template. Column names, order and required fields are mapped to it once, and every batch after that comes out the same way.</p>
+        </details>
+        <details>
+          <summary>Can I see or change my clients' payment accounts?<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+          <p>No. Your workspace has no route to their Stripe, PayPal or shop connections. You see the orders that come out of them, and nothing else.</p>
+        </details>
+        <details>
+          <summary>What about sellers who aren't my clients yet?<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+          <p>Any seller can use Omnifill on their own. When they start shipping with you, they join your workspace and their orders arrive in your format from day one.</p>
+        </details>
+      </div>
+    </section>
+
+    <section id="request-workspace" class="wh-closing wh-reveal" aria-labelledby="wh-closing-title">
+      <div class="wh-closing-grid">
+        <div>
+          <div class="wh-eyebrow">Warehouse onboarding</div>
+          <h2 id="wh-closing-title">Bring your clients <span>into one place.</span></h2>
+          <p class="wh-closing-lead">Tell us a bit about your warehouse and how you import orders. We set up your workspace and map your column format with you directly.</p>
+          <ul class="wh-closing-meta">
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Free for your warehouse and the clients you invite.</span></li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>We configure your CSV, SFTP or API format during setup.</span></li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Direct reply from the team, usually within one business day.</span></li>
+          </ul>
+          <p class="wh-note">Already have a workspace? <a href="https://partner.omnifill.net">Sign in at partner.omnifill.net</a></p>
+        </div>
+
+        <div class="wh-form-card">
+          <form id="wh-onboarding-form" novalidate>
+            <div class="wh-form-grid">
+              <div class="wh-field">
+                <label for="wh-name">Your name</label>
+                <input id="wh-name" name="name" type="text" required autocomplete="name" placeholder="Ana Kovac">
+              </div>
+              <div class="wh-field">
+                <label for="wh-email">Work email</label>
+                <input id="wh-email" name="email" type="email" required autocomplete="email" placeholder="ops@yourwarehouse.com">
+              </div>
+              <div class="wh-field">
+                <label for="wh-company">Warehouse or 3PL name</label>
+                <input id="wh-company" name="company" type="text" required autocomplete="organization" placeholder="Nordic Fulfillment GmbH">
+              </div>
+              <div class="wh-field">
+                <label for="wh-region">Region or country</label>
+                <input id="wh-region" name="topic" type="text" required placeholder="Germany / EU">
+              </div>
+              <div class="wh-field">
+                <label for="wh-format">How you import orders</label>
+                <select id="wh-format" name="fulfillmentPartner">
+                  <option value="CSV / Excel file">CSV / Excel file</option>
+                  <option value="SFTP drop">SFTP drop</option>
+                  <option value="ShipBob API">ShipBob API</option>
+                  <option value="Custom WMS / API">Custom WMS / API</option>
+                  <option value="Not sure yet">Not sure yet</option>
+                </select>
+              </div>
+              <div class="wh-field">
+                <label for="wh-clients">Clients you ship for</label>
+                <select id="wh-clients" name="monthlyOrders">
+                  <option value="1 to 5 clients">1 to 5 clients</option>
+                  <option value="6 to 20 clients">6 to 20 clients</option>
+                  <option value="21 to 50 clients">21 to 50 clients</option>
+                  <option value="50+ clients">50+ clients</option>
+                </select>
+              </div>
+              <div class="wh-field is-full">
+                <label for="wh-notes">Notes or WMS name (optional)</label>
+                <textarea id="wh-notes" name="details" rows="3" placeholder="Tell us your WMS, column format, or anything helpful before we reach out."></textarea>
+              </div>
+            </div>
+            <input class="wh-hp" type="text" name="website_hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+            <div class="wh-form-foot">
+              <div id="wh-form-error" class="wh-form-error" role="alert" hidden></div>
+              <button id="wh-form-submit" class="wh-submit" type="submit">
+                <span>Request workspace access</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </button>
+              <span class="wh-note" style="text-align:center">Prefer email? Write to <a href="mailto:contact@omnifill.net?subject=Warehouse%20workspace">contact@omnifill.net</a></span>
+            </div>
+          </form>
+          <div id="wh-form-success" class="wh-form-success" hidden>
+            <span class="wh-form-success-ico" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+            </span>
+            <h3>Request received</h3>
+            <p id="wh-form-success-copy">We received your warehouse workspace request and will follow up shortly.</p>
+            <button id="wh-form-reset" class="wh-form-reset" type="button">Send another request</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<div data-public-footer></div>
+<script>
+  (function () {
+    var items = document.querySelectorAll('.wh-reveal');
+    if (!('IntersectionObserver' in window)) { items.forEach(function (el) { el.classList.add('is-shown'); }); }
+    else {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('is-shown'); io.unobserve(e.target); } });
+      }, { threshold: 0.18, rootMargin: '0px 0px -40px 0px' });
+      items.forEach(function (el) { io.observe(el); });
+    }
+
+    var focusLinks = document.querySelectorAll('[data-focus-request]');
+    focusLinks.forEach(function (link) {
+      link.addEventListener('click', function () {
+        setTimeout(function () {
+          var first = document.getElementById('wh-name');
+          if (first) first.focus({ preventScroll: true });
+        }, 420);
+      });
+    });
+
+    var form = document.getElementById('wh-onboarding-form');
+    var errEl = document.getElementById('wh-form-error');
+    var btnEl = document.getElementById('wh-form-submit');
+    var okEl = document.getElementById('wh-form-success');
+    var okCopy = document.getElementById('wh-form-success-copy');
+    var resetBtn = document.getElementById('wh-form-reset');
+    if (!form) return;
+
+    function showError(msg) {
+      errEl.textContent = msg;
+      errEl.hidden = false;
+    }
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      errEl.hidden = true;
+      var fd = new FormData(form);
+      var payload = {
+        kind: 'warehouse_onboarding',
+        name: String(fd.get('name') || '').trim(),
+        email: String(fd.get('email') || '').trim(),
+        company: String(fd.get('company') || '').trim(),
+        topic: String(fd.get('topic') || '').trim(),
+        fulfillmentPartner: String(fd.get('fulfillmentPartner') || '').trim(),
+        monthlyOrders: String(fd.get('monthlyOrders') || '').trim(),
+        details: String(fd.get('details') || '').trim(),
+        website_hp: String(fd.get('website_hp') || '').trim()
+      };
+      if (!payload.name || !payload.email || !payload.company || !payload.topic) {
+        showError('Please fill in your name, work email, warehouse name, and region.');
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) {
+        showError('Please enter a valid work email address.');
+        return;
+      }
+      btnEl.disabled = true;
+      var btnSpan = btnEl.querySelector('span');
+      if (btnSpan) btnSpan.textContent = 'Sending...';
+
+      fetch('/api/enterprise-inquiry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      })
+        .then(function (r) {
+          if (!r.ok) return r.json().catch(function () { return {}; }).then(function (d) { throw new Error(d.error || 'Could not send request.'); });
+          return r.json();
+        })
+        .then(function () {
+          form.hidden = true;
+          okCopy.textContent = 'We got your details for ' + payload.company + ' and will reach out to ' + payload.email + ' shortly to set up your workspace and import format.';
+          okEl.hidden = false;
+        })
+        .catch(function (err) {
+          showError((err && err.message ? err.message + ' ' : '') + 'You can also email contact@omnifill.net directly.');
+        })
+        .finally(function () {
+          btnEl.disabled = false;
+          if (btnSpan) btnSpan.textContent = 'Request workspace access';
+        });
+    });
+
+    if (resetBtn) {
+      resetBtn.addEventListener('click', function () {
+        form.reset();
+        errEl.hidden = true;
+        okEl.hidden = true;
+        form.hidden = false;
+      });
+    }
+  })();
+</script>
+</body>
+</html>

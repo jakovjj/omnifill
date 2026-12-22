@@ -1,0 +1,4 @@
+Name,Email,Financial Status,Paid at,Currency,Total,Created at,Lineitem quantity,Lineitem name,Lineitem price,Lineitem sku,Shipping Name,Shipping Street,Shipping City,Shipping Zip,Shipping Province,Shipping Country,Shipping Phone
+#1007,avery.parker@example.com,paid,2026-05-09 14:21:00 UTC,USD,118.00,2026-05-09 14:19:33 UTC,1,Founders of Asteria: Core Box,79.00,AST-CORE,Avery Parker,125 Market St,San Francisco,94105,California,United States,+1 415 555 0182
+#1007,avery.parker@example.com,paid,2026-05-09 14:21:00 UTC,USD,118.00,2026-05-09 14:19:33 UTC,1,Shattered Isles Expansion,39.00,AST-EXP1,Avery Parker,125 Market St,San Francisco,94105,California,United States,+1 415 555 0182
+#1008,emma.walsh@example.co.uk,partially_paid,2026-05-10 09:42:00 UTC,GBP,109.00,2026-05-10 09:40:11 UTC,1,Founders of Asteria: Deluxe Edition,109.00,AST-DLX,Emma Walsh,18 Camden High St,London,NW1 7JE,England,United Kingdom,+44 20 7946 0184

@@ -1,0 +1,127 @@
+RewriteEngine On
+
+SetEnvIfNoCase Host "^(dashboard|admin|partner|app)\.omnifill\.net$" omnifill_app_subdomain=1
+
+RewriteCond %{HTTP_HOST} ^www\.omnifill\.net$ [NC]
+RewriteRule ^ https://omnifill.net%{REQUEST_URI} [R=301,L]
+
+RewriteCond %{THE_REQUEST} \s/+index\.html[?\s] [NC]
+RewriteRule ^index\.html$ https://omnifill.net/ [R=301,L]
+
+RewriteCond %{THE_REQUEST} \s/+index-next\.html[?\s] [NC]
+RewriteRule ^index-next\.html$ https://omnifill.net/ [R=301,L]
+
+RewriteCond %{THE_REQUEST} \s/+warehouses-next\.html[?\s] [NC]
+RewriteRule ^warehouses-next\.html$ https://omnifill.net/warehouses [R=301,L]
+
+RewriteCond %{THE_REQUEST} \s/+dashboard\.html[?\s] [NC]
+RewriteRule ^dashboard\.html$ https://dashboard.omnifill.net/ [R=301,L]
+
+RewriteCond %{THE_REQUEST} \s/+admin\.html[?\s] [NC]
+RewriteRule ^admin\.html$ https://admin.omnifill.net/ [R=301,L]
+
+RewriteCond %{THE_REQUEST} \s/+partner-dashboard\.html[?\s] [NC]
+RewriteRule ^partner-dashboard\.html$ https://partner.omnifill.net/ [R=301,L]
+
+RewriteCond %{THE_REQUEST} \s/+privacy-policy\.html[?\s] [NC]
+RewriteRule ^privacy-policy\.html$ https://omnifill.net/privacy-policy [R=301,L]
+
+RewriteCond %{THE_REQUEST} \s/+terms-of-service\.html[?\s] [NC]
+RewriteRule ^terms-of-service\.html$ https://omnifill.net/terms-of-service [R=301,L]
+
+RewriteCond %{THE_REQUEST} \s/+data-processing-agreement\.html[?\s] [NC]
+RewriteRule ^data-processing-agreement\.html$ https://omnifill.net/data-processing-agreement [R=301,L]
+
+RewriteCond %{THE_REQUEST} \s/+enterprise\.html[?\s] [NC]
+RewriteRule ^enterprise\.html$ https://omnifill.net/enterprise [R=301,L]
+
+RewriteCond %{THE_REQUEST} \s/+status\.html[?\s] [NC]
+RewriteRule ^status\.html$ https://omnifill.net/status [R=301,L]
+
+RewriteCond %{THE_REQUEST} \s/+documentation\.html[?\s] [NC]
+RewriteRule ^documentation\.html$ https://omnifill.net/docs [R=301,L]
+
+RewriteCond %{THE_REQUEST} \s/+resources/index\.html[?\s] [NC]
+RewriteRule ^resources/index\.html$ https://omnifill.net/resources/ [R=301,L]
+
+RewriteCond %{THE_REQUEST} \s/+resources/(kickstarter-3pl-fulfillment|warehouse-ready-csv|multi-channel-order-routing|agentic-interface-order-fulfillment)\.html[?\s] [NC]
+RewriteRule ^resources/(kickstarter-3pl-fulfillment|warehouse-ready-csv|multi-channel-order-routing|agentic-interface-order-fulfillment)\.html$ https://omnifill.net/resources/$1 [R=301,L]
+
+RewriteCond %{THE_REQUEST} \s/+kickstarter\.html[?\s] [NC]
+RewriteRule ^kickstarter\.html$ https://omnifill.net/ [R=301,L]
+
+RewriteRule ^documentation/?$ https://omnifill.net/docs [R=301,L]
+RewriteRule ^privacy-policy/$ https://omnifill.net/privacy-policy [R=301,L]
+RewriteRule ^terms-of-service/$ https://omnifill.net/terms-of-service [R=301,L]
+RewriteRule ^data-processing-agreement/$ https://omnifill.net/data-processing-agreement [R=301,L]
+RewriteRule ^enterprise/$ https://omnifill.net/enterprise [R=301,L]
+RewriteRule ^status/$ https://omnifill.net/status [R=301,L]
+RewriteRule ^warehouses/$ https://omnifill.net/warehouses [R=301,L]
+RewriteRule ^kickstarter/?$ https://omnifill.net/ [R=301,L]
+RewriteRule ^resources/(kickstarter-3pl-fulfillment|warehouse-ready-csv|multi-channel-order-routing|agentic-interface-order-fulfillment)/$ https://omnifill.net/resources/$1 [R=301,L]
+
+RewriteRule (^|/)\.(?!well-known(?:/|$)) - [F,L]
+RewriteRule ^(?:server|scripts|test-results)(?:/|$) - [F,L]
+RewriteRule ^(?:AGENTS\.md|commands\.txt|package(?:-lock)?\.json|wms-integration-plan\.txt)$ - [F,L]
+
+AddType image/webp .webp
+AddType application/manifest+json .webmanifest
+
+RewriteCond %{HTTP_HOST} ^partner\.omnifill\.net$ [NC]
+RewriteRule ^favicon\.ico$ /assets/partner-favicon.ico [L]
+
+RewriteCond %{HTTP_HOST} ^partner\.omnifill\.net$ [NC]
+RewriteRule ^apple-touch-icon\.png$ /assets/partner-apple-touch-icon.png [L]
+
+RewriteCond %{HTTP_HOST} ^partner\.omnifill\.net$ [NC]
+RewriteRule ^site\.webmanifest$ /assets/partner-site.webmanifest [L]
+
+<IfModule mod_headers.c>
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+  Header always set X-Robots-Tag "noindex, nofollow" env=omnifill_app_subdomain
+
+  <FilesMatch "\.(?:css|js|mjs|png|jpg|jpeg|gif|svg|webp|ico|woff2?)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+
+  <FilesMatch "\.(?:html|json|webmanifest|xml|txt)$">
+    Header set Cache-Control "public, max-age=300"
+  </FilesMatch>
+
+  <Files "custom-column-worker.js">
+    Header always set Content-Security-Policy "default-src 'none'; script-src 'self' 'unsafe-eval'; connect-src 'none'; worker-src 'none'"
+  </Files>
+</IfModule>
+
+RewriteCond %{HTTP_HOST} ^partner\.omnifill\.net$ [NC]
+RewriteRule ^(?:clients|orders|activity|settings)?/?$ /partner-dashboard.html [L]
+
+RewriteCond %{HTTP_HOST} ^admin\.omnifill\.net$ [NC]
+RewriteRule ^(?:users|partners|support|delivery-logs|ocf)?/?$ /admin.html [L]
+
+RewriteCond %{HTTP_HOST} ^(?:dashboard|app)\.omnifill\.net$ [NC]
+RewriteRule ^connectors/adobe-commerce/(?:setup/[0-9]+|identity)$ /dashboard.html [L]
+
+RewriteRule ^privacy-policy$ /privacy-policy.html [L]
+RewriteRule ^terms-of-service$ /terms-of-service.html [L]
+RewriteRule ^data-processing-agreement$ /data-processing-agreement.html [L]
+RewriteRule ^kickstarter$ https://omnifill.net/ [R=301,L]
+RewriteRule ^enterprise$ /enterprise.html [L]
+RewriteRule ^status$ /status.html [L]
+RewriteRule ^resources$ https://omnifill.net/resources/ [R=301,L]
+RewriteRule ^resources/kickstarter-3pl-fulfillment$ /resources/kickstarter-3pl-fulfillment.html [L]
+RewriteRule ^resources/warehouse-ready-csv$ /resources/warehouse-ready-csv.html [L]
+RewriteRule ^resources/multi-channel-order-routing$ /resources/multi-channel-order-routing.html [L]
+RewriteRule ^resources/agentic-interface-order-fulfillment$ /resources/agentic-interface-order-fulfillment.html [L]
+RewriteRule ^kickstarter-3pl-fulfillment$ https://omnifill.net/resources/kickstarter-3pl-fulfillment [R=301,L]
+RewriteRule ^warehouse-ready-csv$ https://omnifill.net/resources/warehouse-ready-csv [R=301,L]
+RewriteRule ^multi-channel-order-routing$ https://omnifill.net/resources/multi-channel-order-routing [R=301,L]
+RewriteRule ^agentic-interface-order-fulfillment$ https://omnifill.net/resources/agentic-interface-order-fulfillment [R=301,L]
+RewriteRule ^docs$ /documentation.html [L]
+RewriteRule ^documentation$ /documentation.html [L]
+RewriteRule ^warehouses$ /warehouses-next.html [L]
+RewriteRule ^api$ /api.html [L]

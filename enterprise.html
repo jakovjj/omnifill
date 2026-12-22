@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script defer src="/assets/cookie-consent.js?v=20261221-gdpr-consent"></script>
+  <title>Get an Enterprise Quote | Omnifill</title>
+  <meta name="description" content="Tell us about your fulfillment workflow and get a custom Omnifill Enterprise quote for warehouse or 3PL coordination, workflow planning, and custom routing needs.">
+  <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
+
+  <link rel="canonical" href="https://omnifill.net/enterprise">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://omnifill.net/enterprise">
+  <meta property="og:title" content="Get an Enterprise Quote | Omnifill">
+  <meta property="og:description" content="Request custom Omnifill Enterprise pricing for warehouse or 3PL coordination, fulfillment routing, and partner-specific workflows.">
+  <meta property="og:image" content="https://omnifill.net/assets/embed.png">
+  <meta property="og:image:width" content="1082">
+  <meta property="og:image:height" content="383">
+  <meta property="og:image:alt" content="Omnifill">
+  <meta property="og:site_name" content="Omnifill">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Get an Enterprise Quote | Omnifill">
+  <meta name="twitter:description" content="Request custom Omnifill Enterprise pricing for warehouse or 3PL coordination, fulfillment routing, and partner-specific workflows.">
+  <meta name="twitter:image" content="https://omnifill.net/assets/embed.png">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png">
+  <link rel="shortcut icon" href="assets/favicon.ico">
+  <link rel="manifest" href="assets/site.webmanifest">
+  <link rel="stylesheet" href="/assets/vendor/fonts/inter.css?v=20261221-local-inter">
+  <script src="/assets/vendor/react/react-18.3.1.production.min.js?v=20260519-local-runtime"></script>
+  <script src="/assets/vendor/react-dom/react-dom-18.3.1.production.min.js?v=20260519-local-runtime"></script>
+  <script src="/assets/vendor/babel-standalone/babel-7.29.0.min.js?v=20260519-local-runtime"></script>
+  <script>window.react = window.React;</script>
+  <script src="/assets/vendor/lucide-react/lucide-react-0.511.0.js?v=20260519-lucide-global-fix"></script>
+  <script defer src="/assets/public-site-home.js?v=20261222-light1"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { min-height: 100%; }
+    #root { min-height: 100%; }
+    body { font-family: 'Inter', sans-serif; background: #F8F9FA; color: #1A1A2E; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+    button, input, select, textarea { font-family: inherit; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #D1D5DB; border-radius: 3px; }
+    a { text-decoration: none; }
+    @keyframes fadeUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+    .enterprise-page { min-height:100vh; background:#F8F9FA; position:relative; overflow:hidden; }
+    .enterprise-page::before {
+      content:"";
+      position:absolute;
+      width:110px;
+      height:110px;
+      top:42px;
+      right:calc(50% - 560px);
+      border-radius:50%;
+      background:rgba(115,208,75,0.10);
+      pointer-events:none;
+    }
+    .enterprise-page::after {
+      content:"";
+      position:absolute;
+      width:72px;
+      height:72px;
+      top:116px;
+      left:calc(50% - 560px);
+      border-radius:50%;
+      background:rgba(0,111,221,0.09);
+      pointer-events:none;
+    }
+    .enterprise-shell { width:min(1120px, calc(100% - 48px)); margin:0 auto; padding:72px 0 88px; position:relative; z-index:1; }
+    .enterprise-layout { display:grid; grid-template-columns:minmax(0, 1fr) 440px; gap:42px; align-items:start; }
+    .enterprise-copy { padding-top:22px; animation:fadeUp 0.5s ease both; }
+    .enterprise-title { max-width:660px; font-size:58px; font-weight:900; letter-spacing:-1.8px; line-height:1.02; margin-bottom:22px; color:#1A1A2E; }
+    .enterprise-title span { color:#006FDD; }
+    .enterprise-lede { font-size:17px; color:#5F6B7A; line-height:1.75; margin-bottom:30px; max-width:650px; }
+    .enterprise-actions { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:34px; }
+    .enterprise-anchor { display:inline-flex; align-items:center; justify-content:center; gap:8px; background:#1E2433; color:#fff; border-radius:10px; padding:13px 22px; font-size:14px; font-weight:800; box-shadow:0 14px 30px rgba(30,36,51,0.16); }
+    .enterprise-note { color:#6B7280; font-size:13px; line-height:1.6; }
+    .enterprise-proof-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; animation:fadeUp 0.5s ease 0.12s both; }
+    .enterprise-proof-item { background:#fff; border:1px solid #E5EAF2; border-radius:10px; padding:18px; box-shadow:0 18px 46px rgba(15,23,42,0.06); position:relative; overflow:hidden; }
+    .enterprise-proof-item::before { content:""; position:absolute; left:18px; right:18px; top:0; height:3px; background:#006FDD; border-radius:0 0 3px 3px; }
+    .enterprise-proof-item:nth-child(2)::before { background:#73D04B; }
+    .enterprise-proof-item:nth-child(3)::before { background:#1E2433; }
+    .enterprise-proof-title { font-size:14px; font-weight:900; color:#111827; margin:6px 0 8px; }
+    .enterprise-proof-copy { font-size:13px; color:#5F6B7A; line-height:1.6; }
+    .enterprise-form-card { background:#fff; border:1px solid #E5EAF2; border-radius:10px; padding:30px; box-shadow:0 24px 60px rgba(15,23,42,0.10); animation:fadeUp 0.5s ease 0.18s both; position:sticky; top:92px; }
+    .enterprise-form-title { font-size:28px; font-weight:900; letter-spacing:-0.4px; margin-bottom:8px; color:#111827; }
+    .enterprise-form-copy { font-size:14px; color:#6B7280; line-height:1.65; margin-bottom:24px; }
+    .enterprise-field-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .enterprise-submit { align-self:flex-start; background:#1E2433; color:#fff; border:none; border-radius:10px; padding:13px 24px; font-size:14px; font-weight:800; cursor:pointer; display:flex; align-items:center; gap:8px; letter-spacing:0; margin-top:4px; box-shadow:0 14px 30px rgba(30,36,51,0.18); }
+    .enterprise-submit:hover,
+    .enterprise-anchor:hover { background:#111827; }
+    @media (max-width: 980px) {
+      .enterprise-shell { width:min(760px, calc(100% - 40px)); padding:52px 0 72px; }
+      .enterprise-layout { grid-template-columns:1fr; gap:28px; }
+      .enterprise-copy { padding-top:0; }
+      .enterprise-title { font-size:46px; letter-spacing:-1.1px; }
+      .enterprise-form-card { position:relative; top:auto; }
+    }
+    @media (max-width: 680px) {
+      .enterprise-shell { width:min(100% - 32px, 760px); padding:40px 0 56px; }
+      .enterprise-title { font-size:38px; letter-spacing:-0.7px; }
+      .enterprise-lede { font-size:16px; }
+      .enterprise-proof-grid { grid-template-columns:1fr; }
+      .enterprise-form-card { padding:24px 18px; }
+    }
+    @media (max-width: 560px) {
+      .enterprise-field-grid { grid-template-columns:1fr; }
+      .enterprise-actions { align-items:stretch; flex-direction:column; }
+      .enterprise-anchor { width:100%; }
+    }
+  </style>
+</head>
+<body>
+<div data-public-header="light"></div>
+<div id="root"></div>
+<div data-public-footer></div>
+
+<script type="text/babel">
+const EnterpriseIcons = typeof window !== 'undefined' && window.LucideReact ? window.LucideReact : {};
+const { ArrowRight = () => null, Check = () => null } = EnterpriseIcons;
+
+const EnterprisePage = () => {
+  const [form, setForm] = React.useState({
+    email:'',
+    company:'',
+    website:'',
+    monthlyOrders:'',
+    sources:'',
+    fulfillmentPartner:'',
+    timeline:'',
+    details:'',
+  });
+  const [state, setState] = React.useState('idle');
+
+  const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
+
+  const submit = async e => {
+    e.preventDefault();
+    setState('loading');
+    try {
+      const r = await fetch('/api/enterprise-inquiry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      });
+      setState(r.ok ? 'success' : 'error');
+    } catch { setState('error'); }
+  };
+
+  const inputStyle = {
+    width: '100%',
+    background: '#FAFBFC',
+    border: '1px solid #DCE3EC',
+    borderRadius: 9,
+    padding: '12px 13px',
+    fontSize: 14,
+    color: '#1A1A2E',
+    outline: 'none',
+  };
+
+  const labelStyle = {
+    display: 'block',
+    fontSize: 11,
+    fontWeight: 800,
+    color: '#7A8696',
+    letterSpacing: 0,
+    textTransform: 'uppercase',
+    marginBottom: 7,
+  };
+
+  return (
+    <div className="enterprise-page">
+      <div className="enterprise-shell">
+        <div className="enterprise-layout">
+          <section className="enterprise-copy" aria-labelledby="enterprise-title">
+            <h1 id="enterprise-title" className="enterprise-title">
+              Custom routing support for higher-volume <span>3PL handoffs.</span>
+            </h1>
+
+            <p className="enterprise-lede">
+              For teams that need help coordinating order imports, warehouse-ready CSVs, routing rules,
+              and fulfillment partner requirements before orders start moving at scale.
+            </p>
+
+            <div className="enterprise-actions">
+              <a className="enterprise-anchor" href="#enterprise-quote-form">
+                Request a quote <ArrowRight size={15} strokeWidth={2.3}/>
+              </a>
+              <span className="enterprise-note">Custom pricing. Practical onboarding. No sales deck required.</span>
+            </div>
+
+            <div className="enterprise-proof-grid">
+              {[
+                ['Managed setup', 'Sources, imports, exports, and routing rules configured around your workflow.'],
+                ['3PL coordination', 'We map the handoff details your warehouse or WMS expects before fulfillment.'],
+                ['Priority support', 'A closer support path for fulfillment-blocking issues and custom workflow questions.'],
+              ].map(([title, copy]) => (
+                <div className="enterprise-proof-item" key={title}>
+                  <div className="enterprise-proof-title">{title}</div>
+                  <div className="enterprise-proof-copy">{copy}</div>
+                </div>
+              ))}
+            </div>
+
+          </section>
+
+          <aside className="enterprise-form-card" id="enterprise-quote-form" aria-labelledby="enterprise-form-title">
+            <h2 id="enterprise-form-title" className="enterprise-form-title">Request a quote</h2>
+            <p className="enterprise-form-copy">Send the essentials. We review each request personally and reply with the next step.</p>
+
+            {state === 'success' ? (
+              <div style={{ background:'#F0FDF4', border:'1px solid #BBF7D0', borderRadius:14, padding:'36px 28px', textAlign:'center' }}>
+                <div style={{ width:52, height:52, borderRadius:'50%', background:'#DCFCE7', display:'flex', alignItems:'center', justifyContent:'center', margin:'0 auto 18px' }}>
+                  <Check size={22} strokeWidth={2.5} color="#16A34A"/>
+                </div>
+                <h3 style={{ fontSize:19, fontWeight:700, color:'#1A1A2E', marginBottom:10 }}>Your request was sent.</h3>
+                <p style={{ fontSize:14, color:'#6B7280', lineHeight:1.8, maxWidth:430, margin:'0 auto' }}>
+                  We will review the details and reply with questions, pricing, or a setup call depending on what you need.
+                </p>
+              </div>
+            ) : (
+              <form onSubmit={submit} style={{ display:'flex', flexDirection:'column', gap:15 }}>
+                <div className="enterprise-field-grid">
+                  <div>
+                    <label style={labelStyle}>Work email *</label>
+                    <input type="email" required placeholder="you@company.com" value={form.email} onChange={set('email')} style={inputStyle}/>
+                  </div>
+                  <div>
+                    <label style={labelStyle}>Company *</label>
+                    <input type="text" required placeholder="Company name" value={form.company} onChange={set('company')} style={inputStyle}/>
+                  </div>
+                </div>
+
+                <div className="enterprise-field-grid">
+                  <div>
+                    <label style={labelStyle}>Website <span style={{ fontWeight:500, textTransform:'none', letterSpacing:0 }}>(optional)</span></label>
+                    <input type="url" placeholder="https://example.com" value={form.website} onChange={set('website')} style={inputStyle}/>
+                  </div>
+                  <div>
+                    <label style={labelStyle}>Monthly orders <span style={{ fontWeight:500, textTransform:'none', letterSpacing:0 }}>(optional)</span></label>
+                    <input type="text" placeholder="e.g. 5,000/month" value={form.monthlyOrders} onChange={set('monthlyOrders')} style={inputStyle}/>
+                  </div>
+                </div>
+
+                <div>
+                  <label style={labelStyle}>Order sources <span style={{ fontWeight:500, textTransform:'none', letterSpacing:0 }}>(optional)</span></label>
+                  <input type="text" placeholder="Stripe, Shopify, Kickstarter CSV..." value={form.sources} onChange={set('sources')} style={inputStyle}/>
+                </div>
+
+                <div>
+                  <label style={labelStyle}>Fulfillment partner <span style={{ fontWeight:500, textTransform:'none', letterSpacing:0 }}>(optional)</span></label>
+                  <input type="text" placeholder="3PL, WMS, warehouse, or CSV export" value={form.fulfillmentPartner} onChange={set('fulfillmentPartner')} style={inputStyle}/>
+                </div>
+
+                <div>
+                  <label style={labelStyle}>Timeline <span style={{ fontWeight:500, textTransform:'none', letterSpacing:0 }}>(optional)</span></label>
+                  <select value={form.timeline} onChange={set('timeline')} style={{ ...inputStyle, color: form.timeline ? '#1A1A2E' : '#9CA3AF', cursor:'pointer' }}>
+                    <option value="">Select...</option>
+                    <option value="asap">As soon as possible</option>
+                    <option value="this_month">This month</option>
+                    <option value="this_quarter">This quarter</option>
+                    <option value="planning">Planning ahead</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label style={labelStyle}>What do you need? *</label>
+                  <textarea required rows={5} placeholder="Tell us about your current workflow, import problems, fulfillment partner requirements, or custom integration needs." value={form.details} onChange={set('details')} style={{ ...inputStyle, resize:'vertical' }}/>
+                </div>
+
+                {state === 'error' && (
+                  <p style={{ fontSize:13, color:'#EF4444', margin:0 }}>Something went wrong. Please try again.</p>
+                )}
+
+                <button type="submit" disabled={state === 'loading'} className="enterprise-submit" style={{ cursor: state === 'loading' ? 'not-allowed' : 'pointer', opacity: state === 'loading' ? 0.6 : 1 }}>
+                  {state === 'loading' ? 'Sending...' : <><span>Get a quote</span><ArrowRight size={14} strokeWidth={2.2}/></>}
+                </button>
+              </form>
+            )}
+          </aside>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+ReactDOM.createRoot(document.getElementById('root')).render(<EnterprisePage/>);
+</script>
+</body>
+</html>

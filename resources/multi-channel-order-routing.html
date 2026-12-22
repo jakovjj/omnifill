@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="/assets/vendor/fonts/inter.css?v=20261221-local-inter">
+  <script defer src="/assets/cookie-consent.js?v=20261221-gdpr-consent"></script>
+  <title>How Small Merchants Route Orders From Multiple Channels | Omnifill</title>
+  <meta name="description" content="A practical workflow for routing Stripe, PayPal, storefront, and campaign orders to a 3PL, WMS, or warehouse-ready CSV export.">
+  <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
+  <link rel="canonical" href="https://omnifill.net/resources/multi-channel-order-routing">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://omnifill.net/resources/multi-channel-order-routing">
+  <meta property="og:title" content="How Small Merchants Route Orders From Multiple Channels">
+  <meta property="og:description" content="Consolidate Stripe, PayPal, storefront, and campaign orders before they reach fulfillment.">
+  <meta property="og:image" content="https://omnifill.net/assets/embed.png">
+  <meta property="article:published_time" content="2026-05-09">
+  <meta property="article:modified_time" content="2026-05-18">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="How Small Merchants Route Orders From Multiple Channels">
+  <meta name="twitter:description" content="A practical workflow for multi-channel order routing and fulfillment handoff.">
+  <meta name="twitter:image" content="https://omnifill.net/assets/embed.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png">
+  <link rel="shortcut icon" href="/assets/favicon.ico">
+  <link rel="stylesheet" href="/assets/resource-background.css?v=20260512-footer-layer">
+  <script defer src="/assets/public-site-home.js?v=20261222-light1"></script>
+  <script defer src="/assets/resource-reading-time.js?v=20260509-auto"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "How Small Merchants Route Orders From Multiple Channels",
+    "description": "A practical workflow for routing Stripe, PayPal, storefront, and campaign orders to a 3PL, WMS, or warehouse-ready CSV export.",
+    "datePublished": "2026-05-09",
+    "dateModified": "2026-05-18",
+    "author": { "@type": "Organization", "name": "Omnifill" },
+    "publisher": { "@type": "Organization", "name": "Omnifill", "logo": { "@type": "ImageObject", "url": "https://omnifill.net/assets/logo.png" } },
+    "mainEntityOfPage": "https://omnifill.net/resources/multi-channel-order-routing"
+  }
+  </script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', sans-serif;
+      color: #1A1A2E;
+      line-height: 1.72;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; }
+    .article-shell { position: relative; z-index: 1; max-width: 980px; margin: 0 auto; padding: 56px 32px 88px; }
+    article { background: rgba(255, 255, 255, 0.9); border: 1px solid rgba(199, 213, 230, 0.9); border-radius: 8px; padding: 42px; box-shadow: 0 20px 50px rgba(17, 24, 39, 0.06); backdrop-filter: blur(5px); }
+    .back { display: inline-flex; margin-bottom: 18px; color: #006FDD; font-size: 13px; font-weight: 800; text-decoration: none; }
+    .eyebrow { color: #006FDD; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 10px; }
+    .published-date { display: flex; align-items: center; gap: 8px; color: #64748B; font-size: 13px; font-weight: 700; margin: -5px 0 18px; }
+    .published-date span + span::before { content: ""; display: inline-block; width: 4px; height: 4px; border-radius: 50%; background: #CBD5E1; margin-right: 8px; vertical-align: middle; }
+    h1, h2 { font-family: 'Manrope', 'Inter', sans-serif; letter-spacing: 0; line-height: 1.15; }
+    h1 { font-size: 42px; margin-bottom: 16px; max-width: 800px; }
+    h2 { font-size: 25px; margin: 34px 0 10px; }
+    p, li { color: #4B5563; font-size: 15px; }
+    p { margin-bottom: 14px; }
+    ol, ul { padding-left: 22px; margin: 10px 0 18px; }
+    li { margin: 7px 0; }
+    .lead { font-size: 18px; color: #334155; max-width: 760px; }
+    .note { background: #EEF6FF; border: 1px solid #BFDBFE; border-radius: 8px; padding: 16px; margin: 24px 0; color: #1D4ED8; font-size: 14px; }
+    .cta { margin-top: 32px; border-top: 1px solid #E5E7EB; padding-top: 24px; }
+    .cta a { display: inline-flex; background: #1E2433; color: #fff; border-radius: 8px; padding: 10px 16px; font-size: 14px; font-weight: 800; text-decoration: none; }
+    @media (max-width: 760px) { .article-shell { padding: 34px 18px 60px; } article { padding: 24px 18px; } h1 { font-size: 31px; } }
+  </style>
+</head>
+<body class="omnifill-resource-bg">
+  <div data-public-header="light"></div>
+  <main class="article-shell omnifill-resource-content">
+    <a class="back" href="/resources/">Back to resources</a>
+    <article data-resource-article>
+      <p class="eyebrow">Order routing workflow</p>
+      <h1>How small merchants route orders from multiple channels</h1>
+      <span class="published-date"><time datetime="2026-05-09">Published May 9, 2026</time><span data-read-time>Read time</span></span>
+      <p class="lead">Once orders come from more than one source, fulfillment gets harder than downloading a single CSV. The practical goal is to collect every paid order into one normalized table, then send clean records to the right warehouse, 3PL, or export profile.</p>
+
+      <h2>Why multi-channel fulfillment gets complicated</h2>
+      <p>Stripe, PayPal, storefronts, and campaign platforms do not describe orders the same way. Field names differ, customer names are stored differently, product names do not always match warehouse SKUs, and each source has its own IDs and payment states.</p>
+      <p>That mismatch usually shows up at the worst time: right before a fulfillment export, when the team is trying to ship.</p>
+
+      <h2>A practical routing workflow</h2>
+      <ol>
+        <li>Import or sync every order source into one workspace.</li>
+        <li>Deduplicate orders by source and source ID so repeat imports do not create duplicate shipments.</li>
+        <li>Normalize customer, address, payment, product, and line item fields.</li>
+        <li>Map store products, reward names, and add-ons to warehouse SKUs.</li>
+        <li>Hold orders with missing addresses, unpaid status, cancelled state, or unmapped SKUs.</li>
+        <li>Route clean orders by region, partner, warehouse, shipping method, or export profile.</li>
+        <li>Export a warehouse-ready CSV or send orders through a supported 3PL or WMS route.</li>
+      </ol>
+
+      <h2>Routing rules should be simple enough to audit</h2>
+      <p>Routing logic should be clear to the operations team. For example, EU orders might go to one partner, US orders to another, and oversized SKUs to a specialist warehouse. When routing is understandable, fulfillment issues are easier to debug.</p>
+
+      <h2>Keep CSV exports available</h2>
+      <p>Even when direct integrations are available, CSV exports remain useful. Some partners still work from files, some teams need backup handoffs, and some workflows require a custom export format for a specific warehouse import template.</p>
+
+      <div class="note">Omnifill routes orders to your 3PL reliably because order data is checked and put into one standard format first.</div>
+
+      <h2>Where Omnifill fits</h2>
+      <p>Omnifill brings orders from multiple payment, storefront, and campaign sources into one normalized order table. From there, teams can review problem records, map products, prepare warehouse-ready CSVs, and route orders to connected partners where supported.</p>
+      <div class="cta">
+        <p>Start with the order routing workflow, then let normalization make the handoff reliable.</p>
+        <a href="/">Explore Omnifill</a>
+      </div>
+    </article>
+  </main>
+  <div data-public-footer></div>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="/assets/vendor/fonts/inter.css?v=20261221-local-inter">
+  <script defer src="/assets/cookie-consent.js?v=20261221-gdpr-consent"></script>
+  <title>What a Warehouse-Ready Order CSV Needs to Include | Omnifill</title>
+  <meta name="description" content="A practical checklist for warehouse-ready order CSV exports, including customer fields, addresses, SKUs, quantities, order IDs, payment state, and shipping instructions.">
+  <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
+  <link rel="canonical" href="https://omnifill.net/resources/warehouse-ready-csv">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://omnifill.net/resources/warehouse-ready-csv">
+  <meta property="og:title" content="What a Warehouse-Ready Order CSV Needs to Include">
+  <meta property="og:description" content="A checklist for CSV exports your 3PL or warehouse team can import without extra cleanup.">
+  <meta property="og:image" content="https://omnifill.net/assets/embed.png">
+  <meta property="article:published_time" content="2026-05-09">
+  <meta property="article:modified_time" content="2026-05-18">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="What a Warehouse-Ready Order CSV Needs to Include">
+  <meta name="twitter:description" content="Fields and cleanup steps for warehouse-ready CSV exports.">
+  <meta name="twitter:image" content="https://omnifill.net/assets/embed.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png">
+  <link rel="shortcut icon" href="/assets/favicon.ico">
+  <link rel="stylesheet" href="/assets/resource-background.css?v=20260512-footer-layer">
+  <script defer src="/assets/public-site-home.js?v=20261222-light1"></script>
+  <script defer src="/assets/resource-reading-time.js?v=20260509-auto"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "What a Warehouse-Ready Order CSV Needs to Include",
+    "description": "A practical checklist for warehouse-ready order CSV exports, including customer fields, addresses, SKUs, quantities, order IDs, payment state, and shipping instructions.",
+    "datePublished": "2026-05-09",
+    "dateModified": "2026-05-18",
+    "author": { "@type": "Organization", "name": "Omnifill" },
+    "publisher": { "@type": "Organization", "name": "Omnifill", "logo": { "@type": "ImageObject", "url": "https://omnifill.net/assets/logo.png" } },
+    "mainEntityOfPage": "https://omnifill.net/resources/warehouse-ready-csv"
+  }
+  </script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', sans-serif;
+      color: #1A1A2E;
+      line-height: 1.72;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; }
+    .article-shell { position: relative; z-index: 1; max-width: 980px; margin: 0 auto; padding: 56px 32px 88px; }
+    article { background: rgba(255, 255, 255, 0.9); border: 1px solid rgba(199, 213, 230, 0.9); border-radius: 8px; padding: 42px; box-shadow: 0 20px 50px rgba(17, 24, 39, 0.06); backdrop-filter: blur(5px); }
+    .back { display: inline-flex; margin-bottom: 18px; color: #006FDD; font-size: 13px; font-weight: 800; text-decoration: none; }
+    .eyebrow { color: #006FDD; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 10px; }
+    .published-date { display: flex; align-items: center; gap: 8px; color: #64748B; font-size: 13px; font-weight: 700; margin: -5px 0 18px; }
+    .published-date span + span::before { content: ""; display: inline-block; width: 4px; height: 4px; border-radius: 50%; background: #CBD5E1; margin-right: 8px; vertical-align: middle; }
+    h1, h2 { font-family: 'Manrope', 'Inter', sans-serif; letter-spacing: 0; line-height: 1.15; }
+    h1 { font-size: 42px; margin-bottom: 16px; max-width: 800px; }
+    h2 { font-size: 25px; margin: 34px 0 10px; }
+    p, li { color: #4B5563; font-size: 15px; }
+    p { margin-bottom: 14px; }
+    ul { padding-left: 22px; margin: 10px 0 18px; }
+    li { margin: 7px 0; }
+    .lead { font-size: 18px; color: #334155; max-width: 760px; }
+    .field-list { display: grid; gap: 10px; margin: 18px 0; }
+    .field { border: 1px solid #E5E7EB; border-radius: 8px; padding: 14px 16px; background: #FAFBFD; }
+    .field strong { display: block; color: #1A1A2E; margin-bottom: 4px; }
+    .cta { margin-top: 32px; border-top: 1px solid #E5E7EB; padding-top: 24px; }
+    .cta a { display: inline-flex; background: #1E2433; color: #fff; border-radius: 8px; padding: 10px 16px; font-size: 14px; font-weight: 800; text-decoration: none; }
+    @media (max-width: 760px) { .article-shell { padding: 34px 18px 60px; } article { padding: 24px 18px; } h1 { font-size: 31px; } }
+  </style>
+</head>
+<body class="omnifill-resource-bg">
+  <div data-public-header="light"></div>
+  <main class="article-shell omnifill-resource-content">
+    <a class="back" href="/resources/">Back to resources</a>
+    <article data-resource-article>
+      <p class="eyebrow">Warehouse CSV exports</p>
+      <h1>What a warehouse-ready order CSV needs to include</h1>
+      <span class="published-date"><time datetime="2026-05-09">Published May 9, 2026</time><span data-read-time>Read time</span></span>
+      <p class="lead">A warehouse-ready CSV is not just a spreadsheet of orders. It is an import file your 3PL or warehouse management system can process consistently.</p>
+
+      <h2>The core fields</h2>
+      <div class="field-list">
+        <div class="field"><strong>Order ID</strong><p>A stable ID for the shipment or order. Keep the original source ID too, so support can trace the record back to Stripe, PayPal, Shopify, WooCommerce, Kickstarter, or another source.</p></div>
+        <div class="field"><strong>Customer and recipient name</strong><p>Use clear recipient fields. If your partner requires first and last name separately, split them before export instead of asking the warehouse to fix them.</p></div>
+        <div class="field"><strong>Complete shipping address</strong><p>Include address lines, city, region, postal code, and country in the format the warehouse expects.</p></div>
+        <div class="field"><strong>SKU and quantity</strong><p>Send warehouse SKUs, not only product titles, pledge names, or store item labels.</p></div>
+        <div class="field"><strong>Shipping method and region</strong><p>Include the service level, destination region, or routing profile when it affects which partner or warehouse should receive the order.</p></div>
+        <div class="field"><strong>Status and payment state</strong><p>Keep unpaid, refunded, cancelled, problem, or on-hold orders out of normal fulfillment exports.</p></div>
+      </div>
+
+      <h2>Common reasons warehouse CSV imports fail</h2>
+      <ul>
+        <li>Column names do not match the 3PL import template.</li>
+        <li>Country and region values are inconsistent across sources.</li>
+        <li>Reward names or product titles are exported instead of warehouse SKUs.</li>
+        <li>Bundles are not expanded into the right line items.</li>
+        <li>Payment status is missing, so cancelled or unpaid orders enter fulfillment.</li>
+        <li>One row mixes multiple products when the warehouse expects one line item per row.</li>
+      </ul>
+
+      <h2>Normalize before you export</h2>
+      <p>Order data from payment processors, storefronts, and campaign platforms rarely arrives in one consistent shape. A good export process normalizes those inputs before the CSV is created.</p>
+      <p>Omnifill focuses on this step: it checks order data from every platform and turns it into warehouse-ready fulfillment records before the CSV is generated.</p>
+
+      <div class="cta">
+        <p>Need to combine multiple sources into one export?</p>
+        <a href="/">See how Omnifill works</a>
+      </div>
+    </article>
+  </main>
+  <div data-public-footer></div>
+</body>
+</html>

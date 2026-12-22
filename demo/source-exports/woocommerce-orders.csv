@@ -1,0 +1,3 @@
+order_id,order_number,order_date,status,currency,order_total,billing_first_name,billing_last_name,billing_email,billing_phone,shipping_first_name,shipping_last_name,shipping_address_1,shipping_city,shipping_state,shipping_postcode,shipping_country,line_item_name,sku,quantity
+8841,WC-8841,2026-05-11,processing,EUR,123.00,Lena,Kowalski,lena.kowalski@example.de,+49 30 5557 1200,Lena,Kowalski,Rosa-Luxemburg-Str. 12,Berlin,Berlin,10178,Deutschland,Deluxe Edition,AST-DLX,1
+8842,WC-8842,2026-05-12,completed,EUR,68.00,Marco,Rossi,marco.rossi@example.it,+39 06 5550 1100,Marco,Rossi,Via Torino 9,Rome,RM,00184,Italia,Metal Coin Upgrade Set,AST-COIN,2

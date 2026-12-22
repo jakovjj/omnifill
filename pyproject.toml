@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "omnifill-addrcheck"
+version = "1.0.0"
+description = "Precision-first shipping address validation"
+requires-python = ">=3.11"
+dependencies = ["pgeocode>=0.5,<0.6", "requests>=2.31,<3"]
+
+[project.scripts]
+addrcheck = "addrcheck.cli:run"
+
+[tool.setuptools]
+packages = ["addrcheck", "addrcheck.providers"]
+
+[tool.setuptools.package-data]
+addrcheck = ["data/*.txt", "data/geonames/*.zip"]

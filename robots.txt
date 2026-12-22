@@ -1,0 +1,18 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin.html
+Disallow: /dashboard.html
+Disallow: /partner-dashboard.html
+Disallow: /kickstarter.html
+Disallow: /clients
+Disallow: /orders
+Disallow: /activity
+Disallow: /settings
+Disallow: /users
+Disallow: /partners
+Disallow: /support
+Disallow: /delivery-logs
+Disallow: /ocf
+
+Sitemap: https://omnifill.net/sitemap.xml

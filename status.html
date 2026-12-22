@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="/assets/vendor/fonts/inter.css?v=20261221-local-inter">
+  <script defer src="/assets/cookie-consent.js?v=20261221-gdpr-consent"></script>
+  <title>Omnifill Status</title>
+  <meta name="description" content="Current status and uptime history for Omnifill services.">
+  <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
+  <link rel="canonical" href="https://omnifill.net/status">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://omnifill.net/status">
+  <meta property="og:title" content="Omnifill Status">
+  <meta property="og:description" content="Current status and uptime history for Omnifill services.">
+  <meta property="og:image" content="https://omnifill.net/assets/embed.png">
+  <meta property="og:image:width" content="1082">
+  <meta property="og:image:height" content="383">
+  <meta property="og:image:alt" content="Omnifill">
+  <meta property="og:site_name" content="Omnifill">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Omnifill Status">
+  <meta name="twitter:description" content="Current status and uptime history for Omnifill services.">
+  <meta name="twitter:image" content="https://omnifill.net/assets/embed.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png">
+  <link rel="shortcut icon" href="assets/favicon.ico">
+  <script src="/assets/vendor/react/react-18.3.1.production.min.js?v=20260519-local-runtime"></script>
+  <script src="/assets/vendor/react-dom/react-dom-18.3.1.production.min.js?v=20260519-local-runtime"></script>
+  <script src="/assets/vendor/babel-standalone/babel-7.29.0.min.js?v=20260519-local-runtime"></script>
+  <script>window.react = window.React;</script>
+  <script src="/assets/vendor/lucide-react/lucide-react-0.511.0.js?v=20260519-lucide-global-fix"></script>
+  <script defer src="/assets/public-site-home.js?v=20261222-light1"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { min-height: 100%; }
+    #root { min-height: 100%; }
+    body { font-family: 'Inter', sans-serif; background: #F8F9FA; color: #1A1A2E; -webkit-font-smoothing: antialiased; }
+    a { text-decoration: none; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #D1D5DB; border-radius: 3px; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+    @keyframes fadeUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+<div data-public-header="light"></div>
+<div id="root"></div>
+<div data-public-footer></div>
+<script type="text/babel">
+const StatusIcons = typeof window !== 'undefined' && window.LucideReact ? window.LucideReact : {};
+const {
+  CheckCircle = () => null,
+  AlertTriangle = () => null,
+  XCircle = () => null,
+  RefreshCw = () => null,
+  ArrowLeft = () => null,
+  Activity = () => null,
+  Wifi = () => null,
+  Server = () => null,
+  Zap = () => null,
+} = StatusIcons;
+
+const COMPONENTS = [
+  { id: 'web',       label: 'Web Application',      Icon: Wifi       },
+  { id: 'dashboard', label: 'Dashboard',             Icon: Server     },
+  { id: 'api',       label: 'API',                   Icon: Zap        },
+  { id: 'stripe',    label: 'Stripe Connectivity',   logo: '/assets/payment_processors/logo/stripe.webp', logoAlt: 'Stripe' },
+  { id: 'paypal',    label: 'PayPal Connectivity',   logo: '/assets/payment_processors/logo/paypal.webp', logoAlt: 'PayPal' },
+];
+
+const CORE_COMPONENT_IDS = new Set(['web', 'dashboard', 'api']);
+
+function StatusDot({ status }) {
+  const colors = { operational:'#73D04B', degraded:'#F59E0B', outage:'#EF4444', unknown:'#9CA3AF' };
+  return (
+    <div style={{
+      width: 10, height: 10, borderRadius: '50%',
+      background: colors[status] || '#9CA3AF',
+      flexShrink: 0,
+      animation: status === 'unknown' ? 'pulse 1.2s ease infinite' : 'none',
+    }}/>
+  );
+}
+
+function StatusLabel({ status }) {
+  const map = {
+    operational: { text: 'Operational',  color: '#16A34A' },
+    degraded:    { text: 'Degraded',     color: '#D97706' },
+    outage:      { text: 'Outage',       color: '#DC2626' },
+    unknown:     { text: 'Checking...', color: '#9CA3AF' },
+  };
+  const m = map[status] || map.unknown;
+  return <span style={{ fontSize: 13, fontWeight: 600, color: m.color }}>{m.text}</span>;
+}
+
+function ComponentIcon({ comp }) {
+  const Icon = comp.Icon;
+  return (
+    <span style={{ width:30, display:'inline-flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+      <Icon size={15} strokeWidth={2} color="#6B7280"/>
+    </span>
+  );
+}
+
+function BarTooltip({ day, visible }) {
+  if (!visible) return null;
+  const color = { operational:'#73D04B', degraded:'#F59E0B', outage:'#EF4444' }[day.status] || '#9CA3AF';
+  const label = { operational:'Operational', degraded:'Degraded', outage:'Outage' }[day.status] || day.status;
+  // Format day label (YYYY-MM-DD -> "May 2")
+  const d = new Date(day.day + 'T12:00:00');
+  const dLabel = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return (
+    <div style={{
+      position: 'absolute', bottom: 'calc(100% + 6px)', left: '50%', transform: 'translateX(-50%)',
+      background: '#1A1A2E', color: '#fff', borderRadius: 6, padding: '5px 9px',
+      fontSize: 11, fontWeight: 500, whiteSpace: 'nowrap', pointerEvents: 'none', zIndex: 10,
+    }}>
+      <span style={{ color }}>{label}</span>
+      <span style={{ color: '#9CA3AF', marginLeft: 5 }}>{dLabel}</span>
+      <div style={{ position:'absolute', top:'100%', left:'50%', transform:'translateX(-50%)', width:0, height:0,
+        borderLeft:'5px solid transparent', borderRight:'5px solid transparent', borderTop:'5px solid #1A1A2E' }}/>
+    </div>
+  );
+}
+
+function UptimeBar({ history }) {
+  const [hovered, setHovered] = React.useState(null);
+  if (!history || history.length === 0) {
+    return (
+      <div style={{ height: 32, display: 'flex', alignItems: 'center' }}>
+        <span style={{ fontSize: 12, color: '#9CA3AF' }}>No data yet - first check running now.</span>
+      </div>
+    );
+  }
+
+  // Fill in any missing days as operational (server was up, just no checks yet in that window)
+  // Build a map of day -> status from history
+  const map = {};
+  history.forEach(r => { map[r.day] = r.status; });
+
+  // Generate last 90 calendar days
+  const days = [];
+  for (let i = 89; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const key = d.toISOString().split('T')[0];
+    days.push({ day: key, status: map[key] || null });
+  }
+
+  const totalChecks = history.reduce((sum, d) => sum + (Number(d.total_checks) || 0), 0);
+  const operationalChecks = history.reduce((sum, d) => sum + (Number(d.operational_checks) || 0), 0);
+  const ops = days.filter(d => d.status === 'operational').length;
+  const known = days.filter(d => d.status !== null).length;
+  const pct = totalChecks > 0
+    ? ((operationalChecks / totalChecks) * 100)
+    : (known > 0 ? ((ops / known) * 100) : null);
+  const hasRecordedDowntime = history.some(d => Number(d.outage_checks) > 0 || Number(d.degraded_checks) > 0 || ['outage', 'degraded'].includes(d.status));
+  const uptimeSummary = pct === null
+    ? null
+    : !hasRecordedDowntime
+      ? 'No monitored downtime'
+      : `${pct.toFixed(1)}% uptime`;
+  const uptimeDetail = pct === null
+    ? null
+    : !hasRecordedDowntime
+      ? `${operationalChecks.toLocaleString()} of ${totalChecks.toLocaleString()} recorded checks were operational.`
+      : `${operationalChecks.toLocaleString()} of ${totalChecks.toLocaleString()} checks were operational`;
+
+  return (
+    <>
+      <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:14 }}>
+        <div style={{ display:'flex', alignItems:'center', gap:8 }}>
+          <Activity size={15} strokeWidth={2} color="#6B7280"/>
+          <span style={{ fontSize:14, fontWeight:600, color:'#374151' }}>90-day history</span>
+        </div>
+        {uptimeSummary && <span style={{ fontSize:13, fontWeight:700, color:'#16A34A' }}>{uptimeSummary}</span>}
+      </div>
+      {uptimeDetail && (
+        <div style={{ fontSize:12, color:'#6B7280', margin:'-6px 0 13px' }}>{uptimeDetail}</div>
+      )}
+      <div style={{ display:'flex', gap:2, alignItems:'flex-end', height:32 }}>
+        {days.map((day, i) => {
+          const color = day.status === 'operational' ? '#73D04B'
+                      : day.status === 'degraded'    ? '#F59E0B'
+                      : day.status === 'outage'      ? '#EF4444'
+                      : '#E5E7EB';
+          const h = (day.status === 'operational' || day.status === null) ? 28 : 22;
+          return (
+            <div key={i} style={{ position:'relative', flex:1 }}
+              onMouseEnter={() => day.status && setHovered(i)}
+              onMouseLeave={() => setHovered(null)}>
+              {day.status && <BarTooltip day={day} visible={hovered === i}/>}
+              <div style={{
+                height: h, background: color, borderRadius: 3,
+                opacity: hovered === null || hovered === i ? 1 : 0.55,
+                transition: 'opacity 0.12s', cursor: day.status ? 'default' : 'auto',
+              }}/>
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ display:'flex', justifyContent:'space-between', marginTop:8 }}>
+        <span style={{ fontSize:11, color:'#9CA3AF' }}>90 days ago</span>
+        <span style={{ fontSize:11, color:'#9CA3AF' }}>Today</span>
+      </div>
+      <div style={{ display:'flex', gap:16, marginTop:14 }}>
+        {[['#73D04B','Operational'],['#F59E0B','Degraded'],['#EF4444','Outage'],['#E5E7EB','No data']].map(([c,l]) => (
+          <div key={l} style={{ display:'flex', alignItems:'center', gap:5 }}>
+            <div style={{ width:10, height:10, borderRadius:2, background:c }}/>
+            <span style={{ fontSize:11, color:'#9CA3AF' }}>{l}</span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function StatusPage() {
+  const [current, setCurrent] = React.useState(null);
+  const [history, setHistory] = React.useState(null);
+  const [lastChecked, setLastChecked] = React.useState(null);
+  const [refreshing, setRefreshing] = React.useState(false);
+
+  const load = async () => {
+    const started = Date.now();
+    setRefreshing(true);
+    try {
+      const [cr, hr] = await Promise.all([
+        fetch('/api/status/current').then(r => r.json()),
+        fetch('/api/status/history').then(r => r.json()),
+      ]);
+      setCurrent(cr);
+      setHistory(hr);
+      setLastChecked(new Date());
+    } catch {
+      // leave previous data in place
+    }
+    const remaining = 450 - (Date.now() - started);
+    if (remaining > 0) {
+      await new Promise(resolve => setTimeout(resolve, remaining));
+    }
+    setRefreshing(false);
+  };
+
+  React.useEffect(() => { load(); }, []);
+
+  const coreComponents = COMPONENTS.filter(c => CORE_COMPONENT_IDS.has(c.id));
+  const statuses = current ? coreComponents.map(c => current[c.id]?.status || 'unknown') : coreComponents.map(() => 'unknown');
+  const allOk      = statuses.every(s => s === 'operational');
+  const anyUnknown = statuses.some(s => s === 'unknown');
+  const anyOutage  = statuses.some(s => s === 'outage');
+  const anyDeg     = statuses.some(s => s === 'degraded');
+
+  const overall = anyUnknown ? 'unknown' : anyOutage ? 'outage' : anyDeg ? 'degraded' : 'operational';
+
+  const bannerBg     = { operational:'linear-gradient(135deg,#F0FDF4,#DCFCE7)', degraded:'linear-gradient(135deg,#FFFBEB,#FEF3C7)', outage:'linear-gradient(135deg,#FFF1F1,#FEE2E2)', unknown:'linear-gradient(135deg,#F9FAFB,#F3F4F6)' }[overall];
+  const bannerBorder = { operational:'#BBF7D0', degraded:'#FDE68A', outage:'#FECACA', unknown:'#E5E7EB' }[overall];
+  const bannerIcon   = { operational:<CheckCircle size={28} color="#16A34A" strokeWidth={1.8}/>, degraded:<AlertTriangle size={28} color="#D97706" strokeWidth={1.8}/>, outage:<XCircle size={28} color="#DC2626" strokeWidth={1.8}/>, unknown:<Activity size={28} color="#9CA3AF" strokeWidth={1.8}/> }[overall];
+  const bannerTitle  = { operational:'All systems operational', degraded:'Some systems degraded', outage:'Service disruption detected', unknown:'Checking systems...' }[overall];
+  const bannerSub    = { operational:'Everything is running smoothly.', degraded:'We are investigating the issue.', outage:'Our team has been notified.', unknown:'Please wait a moment.' }[overall];
+
+  return (
+    <div style={{ minHeight:'100vh', background:'#F8F9FA' }}>
+      <div style={{ maxWidth:720, margin:'0 auto', padding:'0 32px 80px' }}>
+        <div style={{ paddingTop:56, marginBottom:32, animation:'fadeUp 0.4s ease both' }}>
+          <div style={{ marginBottom:8 }}>
+            <a href="/" style={{ display:'inline-flex', alignItems:'center', gap:5, fontSize:13, color:'#9CA3AF', fontWeight:500 }}>
+              <ArrowLeft size={13} strokeWidth={2}/> Homepage
+            </a>
+          </div>
+          <h1 style={{ fontSize:30, fontWeight:800, letterSpacing:'-0.7px', marginBottom:4 }}>System Status</h1>
+          <p style={{ fontSize:14, color:'#6B7280' }}>Live status for all Omnifill services. Checks run every 5 minutes.</p>
+        </div>
+
+        {/* Banner */}
+        <div style={{ background:bannerBg, border:`1px solid ${bannerBorder}`, borderRadius:16, padding:'24px 28px', display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:28, animation:'fadeUp 0.4s ease 0.05s both' }}>
+          <div style={{ display:'flex', alignItems:'center', gap:14 }}>
+            {bannerIcon}
+            <div>
+              <div style={{ fontSize:17, fontWeight:700, letterSpacing:'-0.3px', marginBottom:2 }}>{bannerTitle}</div>
+              <div style={{ fontSize:13, color:'#6B7280' }}>{bannerSub}</div>
+            </div>
+          </div>
+          <button onClick={load} disabled={refreshing} style={{ display:'flex', alignItems:'center', gap:6, background:'#fff', border:'1px solid #E5E7EB', borderRadius:8, padding:'7px 14px', fontSize:13, fontWeight:500, color:'#374151', cursor:refreshing ? 'default' : 'pointer', opacity:refreshing ? 0.6 : 1 }}>
+            <RefreshCw size={13} strokeWidth={2} style={{ animation:refreshing ? 'spin 0.8s linear infinite' : 'none' }}/>
+            Refresh
+          </button>
+        </div>
+
+        {/* Components */}
+        <div style={{ background:'#fff', border:'1px solid #E5E7EB', borderRadius:16, overflow:'hidden', marginBottom:28, animation:'fadeUp 0.4s ease 0.1s both' }}>
+          <div style={{ padding:'16px 24px', borderBottom:'1px solid #F3F4F6', display:'flex', alignItems:'center', gap:8 }}>
+            <Server size={15} strokeWidth={2} color="#6B7280"/>
+            <span style={{ fontSize:14, fontWeight:600, color:'#374151' }}>Components</span>
+          </div>
+          {COMPONENTS.map((comp, i) => {
+            const row    = current?.[comp.id];
+            const status = row?.status || 'unknown';
+            const ms     = row?.latency_ms;
+            const isLast = i === COMPONENTS.length - 1;
+            return (
+              <div key={comp.id} style={{ padding:'10px 24px', borderBottom:isLast ? 'none' : '1px solid #F3F4F6', display:'flex', alignItems:'center', justifyContent:'space-between' }}>
+                <div style={{ display:'flex', alignItems:'center', gap:10 }}>
+                  {comp.logo ? (
+                    <img
+                      src={comp.logo}
+                      alt={comp.logoAlt}
+                      style={{ width:30, maxHeight:15, objectFit:'contain', display:'block', flexShrink:0 }}
+                    />
+                  ) : (
+                    <ComponentIcon comp={comp}/>
+                  )}
+                  <span style={{ fontSize:14, fontWeight:500, color:'#1A1A2E' }}>{comp.label}</span>
+                </div>
+                <div style={{ display:'flex', alignItems:'center', gap:12 }}>
+                  {ms != null && status === 'operational' && (
+                    <span style={{ fontSize:12, color:'#9CA3AF' }}>{ms}ms</span>
+                  )}
+                  <StatusDot status={status}/>
+                  <StatusLabel status={status}/>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* History */}
+        <div style={{ background:'#fff', border:'1px solid #E5E7EB', borderRadius:16, padding:'20px 24px', marginBottom:28, animation:'fadeUp 0.4s ease 0.15s both' }}>
+          <UptimeBar history={history}/>
+        </div>
+
+        {lastChecked && (
+          <p style={{ textAlign:'center', fontSize:12, color:'#9CA3AF' }}>
+            Last refreshed: {lastChecked.toLocaleTimeString()}
+          </p>
+        )}
+      </div>
+
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<StatusPage/>);
+</script>
+</body>
+</html>
