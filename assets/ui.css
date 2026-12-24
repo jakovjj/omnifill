@@ -114,6 +114,8 @@
 button.of-row { cursor: pointer; }
 button.of-row:hover { background: var(--band); }
 .of-row.is-compact { min-height: 44px; }
+.of-warehouses { display: grid; gap: 0 40px; }
+@media (min-width: 1100px) { .of-warehouses { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); } }
 
 /* Orders table */
 .of-table { width: 100%; border-collapse: collapse; }
@@ -275,6 +277,20 @@ pre.of-code { display: block; padding: 10px 12px; background: var(--band); }
 .of-stats button { cursor: pointer; font: inherit; }
 .of-stats button:hover strong { color: var(--blue); }
 .of-stats strong.of-warn { color: var(--warn); }
+.of-stats.is-report { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.of-stats.is-report > button { min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; align-self: start; }
+.of-stats.is-report small b { font-weight: 600; }
+.of-dates { gap: 8px 14px; padding-top: 16px; }
+.of-dates label { display: inline-flex; align-items: center; gap: 10px; color: var(--muted); }
+.of-dates input { width: 156px; }
+.of-only { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; padding-top: 14px; color: var(--text-2); }
+.of-columns.is-rows { gap: 0 40px; }
+.of-columns.is-rows .of-toggle-row { border-bottom: 0; }
+.of-columns.is-rows > .of-row { min-height: 60px; }
+.of-advanced { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
+.of-advanced .of-section-head { padding-bottom: 14px; }
+.of-advanced .of-section-head > .of-link { margin-left: auto; }
+.of-advanced .of-section-head > .of-link + .of-btn { margin-left: 6px; }
 .of-chart { position: relative; height: 260px; }
 .of-popup:has(> .of-heat) { width: min(1120px, 100%); }
 .of-heat { position: relative; flex: 1 1 620px; min-height: 0; overflow: hidden; }
@@ -289,6 +305,8 @@ pre.of-code { display: block; padding: 10px 12px; background: var(--band); }
 .of-heat-tip span { color: var(--muted); font-variant-numeric: tabular-nums; }
 .of-bar { display: grid; grid-template-columns: 24px minmax(90px, 150px) 1fr auto 36px; align-items: center; gap: 12px; min-height: 40px; }
 .of-bar:has(> .of-bar-name:first-child) { grid-template-columns: minmax(90px, 150px) 1fr auto 36px; }
+button.of-bar { width: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: 400 14px/20px Inter, sans-serif; text-align: left; cursor: pointer; }
+button.of-bar:hover .of-bar-name { color: var(--blue); }
 .of-bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .of-bar > :last-child { text-align: right; }
 .of-bar-line { height: 6px; }
@@ -369,15 +387,47 @@ pre.of-code { display: block; padding: 10px 12px; background: var(--band); }
   .of-table tr.is-open { border-bottom: 0; }
   .of-table tr.is-details, .of-table tr.is-details > td { display: block; }
   .of-table tr.is-details > td { padding: 0 0 22px; }
+  .of-stats.is-report { grid-template-columns: 1fr 1fr; }
+  .of-dates input { width: 150px; }
+  .of-advanced .of-section-head { flex-wrap: nowrap; }
+  .of-advanced .of-row > select.of-field:not(.is-medium) { width: 156px; flex: none; }
+  .of-actions:has(> .is-last) .of-field { flex-basis: 40%; }
+  .of-actions > .is-last { order: 1; }
+  .of-section.is-start > .of-row { flex-wrap: wrap !important; padding: 12px 0; }
+  .of-section.is-start > .of-row > .of-row-text { flex-basis: 70%; }
+  .of-section.is-start > .of-row > .of-btn { margin-left: 34px; }
   .of-columns, .of-columns.is-three { grid-template-columns: minmax(0, 1fr); }
   .of-actions .of-field { flex: 1 1 130px; min-width: 0; }
   .of-actions .of-field[type="search"] { flex-basis: 100%; }
   .of-column-row .of-check { flex: 1; }
 }
 
-/* Our own arrow on dropdowns */
-select.of-field:not([multiple]), .of-page select:not([multiple]), .of-side-select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4.2 7.7V12L11.3 17.3V13Z' fill='%234B5563'/%3E%3Cpath d='M12.7 13V17.3L19.8 12V7.7Z' fill='%234B5563' opacity='.6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; background-size: 15px; padding-right: 32px; }
-.of-side-select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4.2 7.7V12L11.3 17.3V13Z' fill='%23A9B6C6'/%3E%3Cpath d='M12.7 13V17.3L19.8 12V7.7Z' fill='%23A9B6C6' opacity='.6'/%3E%3C/svg%3E"); }
+/* Dropdowns: the shape of OfButton, with our arrow in the slanted end. A plain <select> gets this look by itself. */
+select.of-field:not([multiple]), .of-page select:not([multiple]), .of-side-select { --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4.2 7.7V12L11.3 17.3V13Z' fill='%234B5563'/%3E%3Cpath d='M12.7 13V17.3L19.8 12V7.7Z' fill='%234B5563' opacity='.6'/%3E%3C/svg%3E"); --end: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 32' width='28' height='32' preserveAspectRatio='none'%3E%3Cpath d='M7 0H28V32H0Z' fill='%23E5EAF0'/%3E%3C/svg%3E"); appearance: none; border: 0; background: #F1F4F7 var(--arrow) no-repeat right 5px center / 15px; background-image: var(--arrow), var(--end); background-position: right 5px center, right 0 center; background-size: 15px 15px, 28px 100%; padding-right: 36px; color: var(--navy); font-weight: 600; text-overflow: ellipsis; cursor: pointer; }
+select.of-field:not([multiple]):hover:enabled, .of-page select:not([multiple]):hover:enabled { --end: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 32' width='28' height='32' preserveAspectRatio='none'%3E%3Cpath d='M7 0H28V32H0Z' fill='%23D9E0E8'/%3E%3C/svg%3E"); background-color: #E8EDF2; }
+select.of-field:not([multiple]):disabled, .of-page select:not([multiple]):disabled { --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4.2 7.7V12L11.3 17.3V13Z' fill='%239AA4B1'/%3E%3Cpath d='M12.7 13V17.3L19.8 12V7.7Z' fill='%239AA4B1' opacity='.6'/%3E%3C/svg%3E"); --end: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 32' width='28' height='32' preserveAspectRatio='none'%3E%3Cpath d='M7 0H28V32H0Z' fill='%23EDF0F4'/%3E%3C/svg%3E"); background-color: #F5F7F9; color: #6B7583; opacity: 1; cursor: not-allowed; }
+.of-side-select { --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4.2 7.7V12L11.3 17.3V13Z' fill='%23C6D2E0'/%3E%3Cpath d='M12.7 13V17.3L19.8 12V7.7Z' fill='%23C6D2E0' opacity='.6'/%3E%3C/svg%3E"); --end: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 32' width='28' height='32' preserveAspectRatio='none'%3E%3Cpath d='M7 0H28V32H0Z' fill='%2322364D'/%3E%3C/svg%3E"); background-color: #13263B; color: #fff; }
+.of-side-select:hover { --end: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 32' width='28' height='32' preserveAspectRatio='none'%3E%3Cpath d='M7 0H28V32H0Z' fill='%232B425C'/%3E%3C/svg%3E"); background-color: #1A2F47; }
+/* In a toolbar or a row the width stays the same whatever is chosen. */
+@media (min-width: 861px) {
+  :is(.of-actions, .of-filters, .of-section-head) > select.of-field:not(.is-medium, .is-grow) { width: 156px; flex: none; }
+  :is(.of-inline, .of-item, .of-row) > select.of-field:not(.is-medium, .is-grow) { width: 220px; flex: none; }
+}
+/* The open list, in browsers that let us draw it. Others, and phones, show their own. */
+@supports (appearance: base-select) {
+  @media (min-width: 861px) and (hover: hover) {
+    select.of-field:not([multiple]), .of-page select:not([multiple]), .of-side-select, ::picker(select) { appearance: base-select; }
+    :is(select.of-field, .of-page select, .of-side-select):not([multiple]) { display: inline-flex; align-items: center; min-height: 0; overflow: hidden; white-space: nowrap; }
+    :is(.of-field, .of-page select, .of-side-select)::picker-icon { display: none; }
+    ::picker(select) { min-width: anchor-size(width); max-width: 420px; max-height: 340px; position-try-order: normal; margin: 4px 0; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: 0 10px 30px rgba(6, 17, 31, .16); }
+    select option { min-height: 32px; padding: 6px 10px; gap: 8px; border-radius: 6px; font: 400 14px/20px Inter, sans-serif; color: var(--ink); cursor: pointer; }
+    select option:is(:hover, :focus-visible) { background: #F1F4F7; outline: none; }
+    select option:checked { font-weight: 600; color: var(--navy); }
+    select option:disabled { color: #6B7583; cursor: not-allowed; }
+    select option::checkmark { order: 1; margin-left: auto; color: var(--blue); }
+    select optgroup { font: 600 12px/16px Inter, sans-serif; color: var(--muted); padding: 8px 0 0; }
+  }
+}
 /* Export rules of one warehouse: the form, with a small Ops Agent chat beside it. */
 .of-rules { display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 27vw, 400px); height: 100%; }
 .of-rules-form { display: flex; flex-direction: column; min-height: 0; min-width: 0; }

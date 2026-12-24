@@ -920,9 +920,12 @@ const OrdersScreen = ({ orders, products, ordersLoading = false, ordersError = '
   const [openPanel, setOpenPanel] = useState('');
   const [manualOpen, setManualOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
-  const [search, setSearch] = useState(() => takeOpenTarget('orders')?.search || '');
-  const [srcF, setSrcF] = useState('all');
-  const [countryF, setCountryF] = useState('all');
+  const [target] = useState(() => takeOpenTarget('orders') || {});
+  const [search, setSearch] = useState(target.search || '');
+  const [srcF, setSrcF] = useState(target.source || 'all');
+  const [countryF, setCountryF] = useState(target.country || 'all');
+  // What Analytics counted: a period, a product, no orders at zero.
+  const [only, setOnly] = useState(target.only || null);
   const [filter, setFilter] = useState(() => new URLSearchParams(window.location.search).get('filter') || '');
   const [limit, setLimit] = useState(ORDERS_PER_PAGE);
   const [bulkWorking, setBulkWorking] = useState('');
@@ -1054,6 +1057,9 @@ const OrdersScreen = ({ orders, products, ordersLoading = false, ordersError = '
   const matchesFields = order => {
     if (srcF !== 'all' && order.source !== srcF) return false;
     if (countryF !== 'all' && String(order.country || '').trim().toUpperCase() !== countryF) return false;
+    if (only?.from && !(String(order.date || '').slice(0, 10) >= only.from && String(order.date || '').slice(0, 10) <= only.to)) return false;
+    if (only?.productId && !orderItemsForDisplay(order).some(item => String(item.product_id) === only.productId)) return false;
+    if (only?.paid && !Number(order.amount)) return false;
     const text = [order.id, order.source_id, order.first_name, order.last_name, order.email].filter(Boolean).join(' ').toLowerCase();
     return !search.trim() || text.includes(search.trim().toLowerCase());
   };
@@ -1274,7 +1280,7 @@ const OrdersScreen = ({ orders, products, ordersLoading = false, ordersError = '
     return <td key={column.id} className="is-line">{phone()}</td>;
   };
 
-  const emptyText = search || srcF !== 'all' || countryF !== 'all'
+  const emptyText = search || srcF !== 'all' || countryF !== 'all' || only
     ? 'No orders match.'
     : { review:'Nothing needs a fix.', ready:'Nothing is waiting to be sent.', sent:'Nothing has been sent yet.' }[shown] || 'Nothing here.';
 
@@ -1390,6 +1396,9 @@ const OrdersScreen = ({ orders, products, ordersLoading = false, ordersError = '
               { id:'all', label:'All', count:counts.all },
             ]}
           />
+          {only && (
+            <p className="of-only">Only orders {[only.product && `with ${only.product}`, only.from && ofPeriod(only), only.paid && 'above 0'].filter(Boolean).join(', ')}<OfLink onClick={() => { setOnly(null); setSrcF('all'); setCountryF('all'); }}>Show all orders</OfLink></p>
+          )}
           {aiAuditOpen && (
             <OrderAiCheck
               loading={aiAuditLoading}

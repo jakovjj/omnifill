@@ -56,7 +56,7 @@ import { normalizeOpsAgentSettings, opsAgentPreferenceNotes, opsAgentResponseSch
 import { readAuditLog } from './agent-audit-log.js';
 import { ORDER_FILE_TOOL, READ_ROWS_TOOL, readFileRows, describeFileForModel, describeOrderImport, isTableFile, ordersFromFile } from './order-file-import.js';
 import { createWarehouseAgent } from './warehouse-agent.js';
-import { FIXED, HIDDEN_FIELDS as WAREHOUSE_HIDDEN_FIELDS, SEPARATORS, formatDate, normalizeFileFormat } from './file-format.js';
+import { DEFAULT_FORMAT as DEFAULT_EXPORT_MAPPING, FIXED, HIDDEN_FIELDS as WAREHOUSE_HIDDEN_FIELDS, SEPARATORS, formatDate, normalizeFileFormat } from './file-format.js';
 import { formatInstructions, formatTool, formatView, runFormatTool } from './format-agent.js';
 import { AGENT_TOOL_BY_NAME, toolsForScopes, describeToolForMcp } from './agent-tools.js';
 import { ALL_COUNTRY_CODES, NO_COUNTRIES } from './countries.js';
@@ -84,6 +84,7 @@ import {
   splitPersonName,
 } from './person-names.js';
 import { withUtf8Bom } from './csv-encoding.js';
+import { isUnpaidWord } from './payment-status.js';
 import { fitsFilters, readFilters } from './rule-filters.js';
 import {
   OTHERS, choosesOrders, comesBefore, exportItemKey, groupRowsByOrder, hasUnsentItems, isShippingRule, lineBelongs, lineFits, orderHoldReasons, ruleLines, selectListRows,
@@ -3220,7 +3221,10 @@ const tellClientsCoverageEnds = (partnerId, until) => {
   }
 };
 
-const billing = createBilling({ db, freeOrderLimit:FREE_ORDER_LIMIT, isPaid:isPaidSubscription, onCoverageEnds:tellClientsCoverageEnds });
+const isAdminAccount = userId => !!db.prepare(`
+  SELECT 1 FROM users u JOIN admin_users a ON a.email = u.email COLLATE NOCASE WHERE u.id = ?
+`).get(userId);
+const billing = createBilling({ db, freeOrderLimit:FREE_ORDER_LIMIT, isPaid:isPaidSubscription, isAdmin:isAdminAccount, onCoverageEnds:tellClientsCoverageEnds });
 
 const dayOffset = (days) => new Date(Date.now() + days * 24 * 3600 * 1000).toISOString().slice(0, 10);
 
@@ -3271,10 +3275,7 @@ const getPlanState = (user, sub) => {
   };
 };
 
-const planUser = userId => db.prepare(`
-  SELECT id AS user_id, email, EXISTS(SELECT 1 FROM admin_users a WHERE a.email = users.email COLLATE NOCASE) AS is_admin
-  FROM users WHERE id = ?
-`).get(userId);
+const planUser = userId => db.prepare(`SELECT id AS user_id, email FROM users WHERE id = ?`).get(userId);
 const planForUser = userId => {
   const user = planUser(userId);
   return user ? billing.sellerPlan(user, getSubscription(user.email)) : null;
@@ -8934,6 +8935,47 @@ const requirePartner = (req, res, next) => {
   next();
 };
 
+// The name goes into invites to clients, so it cannot carry a link or an address.
+const WAREHOUSE_NAME_LINK_RE = /https?:|www\.|\/\/|@|\.(?:com|net|org|io|co|eu|info|biz|shop|xyz|ru|cz|de)\b/i;
+const readWarehouseName = value => {
+  const name = cleanPartnerText(value, 120).replace(/[<>\u0000-\u001f]/g, '').trim();
+  if (!name) return { error:'The workspace needs a name.' };
+  if (WAREHOUSE_NAME_LINK_RE.test(name)) return { error:'Use only the name of your warehouse, without a website or email.' };
+  return { name };
+};
+
+// A warehouse opens its own workspace. One per account. A closed one stays closed.
+app.post('/api/partner/workspace', authRateLimit, requireAuth, (req, res) => {
+  const { name, error } = readWarehouseName(req.body?.name);
+  if (error) return res.status(400).json({ error });
+  const userId = req.user.user_id;
+  if (db.prepare(`SELECT 1 FROM partner_users WHERE user_id = ?`).get(userId)) {
+    return res.status(409).json({ error:'This account already belongs to a workspace. If you cannot open it, write to contact@omnifill.net.' });
+  }
+  if (!db.prepare(`SELECT email_verified FROM users WHERE id = ?`).get(userId)?.email_verified) {
+    return res.status(403).json({ error:'Confirm your email first.' });
+  }
+  db.exec('BEGIN');
+  try {
+    const { lastInsertRowid } = db.prepare(`
+      INSERT INTO partners (name, slug, client_limit, subscription_seat_limit, created_by, name_chosen_at) VALUES (?, ?, ?, 0, ?, datetime('now'))
+    `).run(name, makeUniquePartnerSlug(name), PARTNER_DEFAULT_CLIENT_LIMIT, userId);
+    db.prepare(`INSERT INTO partner_users (partner_id, user_id, role) VALUES (?, ?, 'owner')`).run(lastInsertRowid, userId);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    console.error('Create workspace error:', err);
+    return res.status(500).json({ error:'The workspace could not be created. Try again.' });
+  }
+  if (smtpConfigured()) {
+    smtpSend({
+      to:ENTERPRISE_NOTIFY_EMAIL, subject:`New warehouse workspace: ${name}`, replyTo:req.user.email,
+      text:`${name} opened a warehouse workspace.\n\nEmail: ${req.user.email}\n\nIt has no plan yet, so it can set up and invite clients but receives no orders.`,
+    }).catch(err => console.error('Workspace notice failed:', err.message || err));
+  }
+  res.status(201).json({ ok:true });
+});
+
 const partnerClientUsage = partnerId => db.prepare(`
   SELECT COUNT(*) AS count
   FROM partner_clients
@@ -9839,24 +9881,20 @@ const saveWarehouseFormat = (partnerId, { format, separator }) => {
 // A client who accepts the invitation of a warehouse has nothing left to set up: the
 // warehouse stands in their list, ready to receive. Nothing is sent until they press Send or turn on automatic sending.
 // The first warehouse gets every order. One that joins later gets nothing until the seller
-// sets its export rule. Orders no rule takes stay with the seller.
+// sets its export rule. Orders no rule takes stay with the seller. Only a warehouse with the
+// same name is taken to be the same one, so orders never go to another company unasked.
 const connectInvitedWarehouse = (userId, partnerId) => {
   const partner = activeWarehouseLink(userId, partnerId);
   if (!partner) return;
   const rules = exportRulesForUser(userId).filter(rule => rule.criteria?.allOrders !== true);
   if (rules.some(rule => rule.partnerId === partner.id)) return;
   const own = rules.filter(rule => !rule.partnerId && !rule.sftpConnectionId && !rule.shipbobConnectionId);
-  const active = rules.filter(rule => rule.active && isShippingRule(rule, rules));
   const sameName = own.find(rule => rule.name.trim().toLowerCase() === partner.name.trim().toLowerCase());
-  // Someone whose only warehouse takes every order can only mean this one.
-  const only = active.length === 1 && own.includes(active[0]) && !choosesOrders(active[0]) ? active[0] : null;
-  let ruleId = (sameName || only)?.id;
+  let ruleId = sameName?.id;
   if (!ruleId) {
     ruleId = insertExportRule(userId, normalizeExportRulePayload({
       name:partner.name, destination:partner.name, criteria:criteriaForNewWarehouse(userId, true),
     })).lastInsertRowid;
-  } else if (only) {
-    setRuleCriteria(only, { takesRest:true });
   }
   db.prepare(`UPDATE export_rules SET partner_id = ?, partner_linked_at = datetime('now'), partner_auto_send = 0, updated_at = datetime('now') WHERE id = ? AND user_id = ?`)
     .run(partner.id, ruleId, userId);
@@ -9868,14 +9906,17 @@ const setRuleCriteria = (rule, changes) => db.prepare(`UPDATE export_rules SET c
 const warehouseRules = userId => shippingRulesFrom(exportRulesForUser(userId)).filter(rule => rule.criteria?.allOrders !== true);
 const mainWarehouse = rules => rules.find(rule => rule.criteria?.takesRest) || rules.find(rule => !choosesOrders(rule));
 
+// A new warehouse holds incomplete orders until the seller turns that off.
+const HOLD_INCOMPLETE = { requireProduct:true, requireShippingAddress:true };
+
 // Which orders a warehouse gets when it is added. The first one an account has gets every
 // order, and so does the first one that joins through Omnifill unless another file takes all.
 const criteriaForNewWarehouse = (userId, invited = false) => {
   const rules = warehouseRules(userId);
   const main = mainWarehouse(rules);
-  if (!main && !rules.some(rule => !invited || rule.partnerId)) return { takesRest:true };
+  if (!main && !rules.some(rule => !invited || rule.partnerId)) return { takesRest:true, ...HOLD_INCOMPLETE };
   if (main && !main.criteria?.takesRest) setRuleCriteria(main, { takesRest:true });
-  return { countries:[NO_COUNTRIES_SELECTED] };
+  return { countries:[NO_COUNTRIES_SELECTED], ...HOLD_INCOMPLETE };
 };
 
 // There is one default warehouse. The one before it takes nothing until the seller chooses its orders.
@@ -10131,8 +10172,8 @@ app.get('/api/partner/setup', requirePartner, (req, res) => {
 app.put('/api/partner/setup', requirePartner, requirePartnerManager, (req, res) => {
   const partnerId = req.partner.partner.id;
   if ('name' in req.body) {
-    const name = cleanPartnerText(req.body.name, 120);
-    if (!name) return res.status(400).json({ error:'The workspace needs a name.' });
+    const { name, error } = readWarehouseName(req.body.name);
+    if (error) return res.status(400).json({ error });
     db.prepare(`UPDATE partners SET name = ?, name_chosen_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`).run(name, partnerId);
   }
   if ('logo' in req.body) {
@@ -11217,7 +11258,7 @@ app.get('/api/admin/users', requireAuth, (req, res) => {
       orderCount: row.order_count,
       lastOrderAt: row.last_order_at,
       subscription: sub,
-      plan: getPlanState({ user_id: row.id, is_admin: row.is_admin }, rawSub),
+      plan: getPlanState({ user_id: row.id }, rawSub),
       integrations: {
         stripe: !!row.stripe_account_id,
         paypal: !!row.paypal_account_email,
@@ -11831,19 +11872,6 @@ const prepareCommercialInvoice = ({ orderRow, profile, invoiceNumber, invoiceDat
   };
 };
 
-const DEFAULT_EXPORT_MAPPING = [
-  { header: 'OrderNumber', field: 'order_id' },
-  { header: 'RecipientName', field: 'full_name' },
-  { header: 'Email', field: 'email' },
-  { header: 'Phone', field: 'phone' },
-  { header: 'Address1', field: 'address_line1' },
-  { header: 'City', field: 'city' },
-  { header: 'PostalCode', field: 'postal_code' },
-  { header: 'Country', field: 'country' },
-  { header: 'SKU', field: 'sku' },
-  { header: 'ItemName', field: 'product_name' },
-  { header: 'Quantity', field: 'quantity' },
-];
 const WAREHOUSE_FORMAT_FIELDS = Object.keys(EXPORT_FIELDS).filter(key => !WAREHOUSE_HIDDEN_FIELDS.includes(key));
 // The Ops Agent of the warehouse side. Its routes are with the warehouse workspace.
 const fileFormatTool = formatTool({
@@ -13129,7 +13157,8 @@ const holdExplanation = (order, refund) => {
   if (raw === 'email_bounced') {
     return { label:'Email bounced', detail:`The confirmation to ${order.email || 'this customer'} came back, so check the contact details before this ships.` };
   }
-  if (['unpaid', 'failed', 'requires_action'].includes(raw)) return { label:'Not paid', detail:`${source} says this payment has not gone through.` };
+  if (['unpaid', 'failed', 'requires_action'].includes(raw)) return { label:'Not paid', detail:order.source === 'manual' || order.source === 'import'
+    ? 'It came in as not paid yet. Upload the file again once it is, or clear the hold.' : `${source} says this payment has not gone through.` };
   if (raw && raw !== 'problem') return { label:'On hold', detail:`${source} marks it as "${order.status_raw}".` };
   const day = value => new Date(value).toLocaleDateString('en-GB', { day:'numeric', month:'long', timeZone:'UTC' });
   if (order.held_by) return { label:'On hold', detail:`${order.held_by === 'agent' ? 'Your AI app' : 'You'} put it on hold on ${day(order.held_at)}.` };
@@ -14672,7 +14701,8 @@ app.get('/api/admin/fulfillment-logs', requireAuth, (req, res) => {
 
 app.post('/api/export-rules', requireAuth, (req, res) => {
   try {
-    const rule = normalizeExportRulePayload(req.body);
+    const criteria = req.body?.criteria || {};
+    const rule = normalizeExportRulePayload({ ...req.body, criteria:criteria.allOrders === true ? criteria : { ...HOLD_INCOMPLETE, ...criteria } });
     // "Add a warehouse" in the dashboard: it must not take orders away from the others.
     if (req.body?.newWarehouse === true) rule.criteria = normalizeExportRulePayload({ ...req.body, criteria:criteriaForNewWarehouse(req.user.user_id) }).criteria;
     const result = insertExportRule(req.user.user_id, rule);
@@ -16368,7 +16398,10 @@ const saveImportedOrder = (userId, order, options = {}) => {
   // An order that is already here and now says "refunded" goes through the refund rules
   // below, so one that was already sent is not quietly hidden.
   const refundKind = existing ? refundKindFromStatus(order.status) : null;
-  const statusOcf = normalizeOcfStatus(refundKind ? 'unpaid' : order.status);
+  // Saved as "unpaid" whatever the file calls it, so it is held as not paid and is let
+  // through when the same order comes in again as paid.
+  const unpaid = isUnpaidWord(order.status) && !getOcfCustomRuleCache().statusAliases.has(ocfAliasKey(order.status));
+  const statusOcf = normalizeOcfStatus(refundKind || unpaid ? 'unpaid' : order.status);
   const rawJsonPayload = order.rawJson ?? order.rawPayload ?? order.raw_payload ?? null;
 
   const userNormRow = db.prepare(`SELECT address_normalization_mode FROM users WHERE id = ?`).get(userId);
@@ -17155,38 +17188,56 @@ app.post('/api/connectors/adobe-commerce/:connectionId/sync', requireAuth, async
 
 // ── Analytics ─────────────────────────────────────────────────────────────────
 
+const ANALYTICS_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const analyticsDayShift = (day, days) => {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+const analyticsYearBefore = day => {
+  const [year, month, date] = day.split('-').map(Number);
+  // 29 February has no match in most years.
+  const last = new Date(Date.UTC(year - 1, month, 0)).getUTCDate();
+  return `${year - 1}-${String(month).padStart(2, '0')}-${String(Math.min(date, last)).padStart(2, '0')}`;
+};
+
+// What the seller picked on the Analytics page. `where` and `params` go into a query on orders.
 const analyticsFiltersFromRequest = req => {
-  const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+  const realDay = value => ANALYTICS_DATE.test(String(value || '')) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
   const { from, to } = req.query;
+  let period = null;
+  if (realDay(from) && realDay(to) && from <= to) period = { from, to };
+  else if (['7', '30', '90'].includes(req.query.range)) {
+    // Today is one of the days.
+    const today = new Date().toISOString().slice(0, 10);
+    period = { from:analyticsDayShift(today, 1 - Number(req.query.range)), to:today };
+  }
   const productIds = String(req.query.product_ids || '')
     .split(',')
     .map(id => Number.parseInt(id, 10))
     .filter(id => Number.isInteger(id) && id > 0);
+  const source = String(req.query.source || '').trim();
+  const marks = productIds.map(() => '?').join(',');
+  const whereFor = dates => ({
+    where:[
+      dates && 'AND o.date BETWEEN ? AND ?',
+      source && 'AND o.source = ?',
+      req.query.zero === '0' && `AND CAST(COALESCE(NULLIF(o.amount, ''), 0) AS REAL) != 0`,
+      productIds.length && `AND EXISTS (
+        SELECT 1 FROM order_items picked
+        WHERE picked.user_id = o.user_id AND picked.order_id = o.id AND picked.product_id IN (${marks})
+      )`,
+    ].filter(Boolean).join(' '),
+    params:[...(dates ? [dates.from, dates.to] : []), ...(source ? [source] : []), ...productIds],
+  });
 
-  let dateWhere;
-  let orderDateWhere;
-  if (from && to && dateRe.test(from) && dateRe.test(to) && from <= to) {
-    dateWhere = `AND date BETWEEN '${from}' AND '${to}'`;
-    orderDateWhere = `AND o.date BETWEEN '${from}' AND '${to}'`;
-  } else {
-    const valid = ['7', '30', '90', 'all'];
-    const range = valid.includes(req.query.range) ? req.query.range : 'all';
-    dateWhere = range === 'all' ? '' : `AND date >= date('now', '-${range} days')`;
-    orderDateWhere = range === 'all' ? '' : `AND o.date >= date('now', '-${range} days')`;
+  let previous = null;
+  if (period && req.query.compare === 'year') previous = { from:analyticsYearBefore(period.from), to:analyticsYearBefore(period.to) };
+  else if (period && req.query.compare === 'before') {
+    const days = Math.round((Date.parse(period.to) - Date.parse(period.from)) / 86400000) + 1;
+    previous = { from:analyticsDayShift(period.from, -days), to:analyticsDayShift(period.from, -1) };
   }
-  const productWhere = productIds.length ? `AND EXISTS (
-    SELECT 1 FROM order_items oi
-    WHERE oi.user_id = orders.user_id AND oi.order_id = orders.id
-      AND oi.product_id IN (${productIds.map(() => '?').join(',')})
-  )` : '';
-  const topProductWhere = productIds.length ? `AND oi.product_id IN (${productIds.map(() => '?').join(',')})` : '';
-  return {
-    dateWhere,
-    orderDateWhere,
-    productIds,
-    productWhere,
-    topProductWhere,
-  };
+  return { period, previous, productIds, whereFor };
 };
 
 const ANALYTICS_EXCHANGE_RATE_TTL_MS = 6 * 60 * 60 * 1000;
@@ -17278,162 +17329,133 @@ app.get('/api/analytics/exchange-rates', requireAuth, async (req, res) => {
   res.json({ base:requestedBase, date:exchange.date, rates, stale:exchange.stale });
 });
 
+// Orders with their money after refunds. A cancelled or fully refunded order brought in nothing.
+const analyticsOrders = (userId, { where, params }) => {
+  const refunded = new Map();
+  for (const row of db.prepare(`
+    SELECT order_id, LOWER(COALESCE(currency, '')) AS currency, SUM(amount) AS amount
+    FROM order_refunds WHERE user_id = ? AND order_id IS NOT NULL AND amount > 0
+    GROUP BY order_id, LOWER(COALESCE(currency, ''))
+  `).all(userId)) refunded.set(row.order_id, [...(refunded.get(row.order_id) || []), row]);
+  return db.prepare(`
+    SELECT o.id, o.date, o.source, o.country, o.status, o.amount, o.refund_state AS refundState,
+           LOWER(COALESCE(NULLIF(o.currency, ''), 'usd')) AS currency
+    FROM orders o WHERE o.user_id = ? AND o.deleted = 0 AND o.status != 'ignored' ${where}
+  `).all(userId, ...params).map(row => {
+    const paid = Number(row.amount) || 0;
+    return { ...row, paid, refunds:row.refundState === 'full' ? [{ currency:row.currency, amount:paid }] : refunded.get(row.id) || [] };
+  });
+};
+
 app.get('/api/analytics', requireAuth, async (req, res) => {
   const userId = req.user.user_id;
-  const {
-    dateWhere,
-    orderDateWhere,
-    productIds,
-    productWhere,
-    topProductWhere,
-  } = analyticsFiltersFromRequest(req);
-  const params = [userId, ...productIds];
+  const { period, previous, productIds, whereFor } = analyticsFiltersFromRequest(req);
+  const filter = whereFor(period);
+  const rows = analyticsOrders(userId, filter);
 
-  const kpi = db.prepare(`
-           SELECT COUNT(*) AS totalOrders,
-                  SUM(CAST(amount AS REAL)) AS totalRevenue,
-                  AVG(CAST(amount AS REAL)) AS avgOrderValue,
-                  SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) AS readyToRouteCount,
-                  SUM(CASE WHEN status = 'routed' THEN 1 ELSE 0 END) AS routedCount
-    FROM orders WHERE user_id = ? AND deleted = 0 AND status != 'ignored' ${dateWhere} ${productWhere}
-  `).get(...params);
-
-  const dominantCur = db.prepare(`
-    SELECT LOWER(COALESCE(NULLIF(currency, ''), 'usd')) AS currency
-    FROM orders WHERE user_id = ? AND deleted = 0 AND status != 'ignored' ${dateWhere} ${productWhere}
-      AND currency IS NOT NULL AND currency != ''
-    GROUP BY LOWER(COALESCE(NULLIF(currency, ''), 'usd'))
-    ORDER BY COUNT(*) DESC LIMIT 1
-  `).get(...params);
-
-  const revenueByCurrency = db.prepare(`
-    SELECT LOWER(COALESCE(NULLIF(currency, ''), 'usd')) AS currency,
-           COUNT(*) AS count,
-           SUM(CAST(amount AS REAL)) AS revenue
-    FROM orders WHERE user_id = ? AND deleted = 0 AND status != 'ignored' ${dateWhere} ${productWhere}
-      AND amount IS NOT NULL AND amount != ''
-    GROUP BY LOWER(COALESCE(NULLIF(currency, ''), 'usd'))
-    ORDER BY COUNT(*) DESC, ABS(SUM(CAST(amount AS REAL))) DESC
-  `).all(...params);
-
-  const preferredAnalyticsCurrency = String(req.user.preferred_analytics_currency || '').toLowerCase();
-  const preferredRevenueCurrency = preferredAnalyticsCurrency
-    ? revenueByCurrency.find(row => row.currency === preferredAnalyticsCurrency)
-    : null;
-  const primaryRevenueCurrency = preferredRevenueCurrency || revenueByCurrency[0] || null;
-  const analyticsRevenueCurrency = preferredAnalyticsCurrency || primaryRevenueCurrency?.currency || dominantCur?.currency || 'usd';
-
-  const revenueRows = db.prepare(`
-    SELECT date, source, country, amount,
-           LOWER(COALESCE(NULLIF(currency, ''), 'usd')) AS currency
-    FROM orders
-    WHERE user_id = ? AND deleted = 0 AND status != 'ignored' ${dateWhere} ${productWhere}
-  `).all(...params);
-
-  const convertedRevenueMixing = req.user.converted_revenue_mixing !== 0;
-  const exchange = convertedRevenueMixing
-    ? await loadAnalyticsExchangeRates(analyticsRevenueCurrency)
-    : { date:null, rates:{ [analyticsRevenueCurrency]:1 }, stale:false };
-  const convertedAmount = row => convertedAnalyticsAmount(
-    row.amount,
-    row.currency,
-    analyticsRevenueCurrency,
-    exchange.rates,
-    convertedRevenueMixing,
-  );
-  const collapseRevenueRows = (rows, keyForRow, label) => {
-    const grouped = new Map();
-    for (const row of rows) {
-      const key = keyForRow(row);
-      if (!key) continue;
-      const current = grouped.get(key) || { [label]:key, count:0, revenue:0 };
-      current.count += 1;
-      current.revenue += convertedAmount(row);
-      grouped.set(key, current);
-    }
-    return [...grouped.values()];
+  const currencyCounts = new Map();
+  for (const row of rows) if (row.amount !== null && row.amount !== '') currencyCounts.set(row.currency, (currencyCounts.get(row.currency) || 0) + 1);
+  const mostUsedCurrency = [...currencyCounts].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const usualCurrency = () => db.prepare(`
+    SELECT LOWER(currency) AS currency FROM orders
+    WHERE user_id = ? AND deleted = 0 AND status != 'ignored' AND currency IS NOT NULL AND currency != ''
+    GROUP BY LOWER(currency) ORDER BY COUNT(*) DESC LIMIT 1
+  `).get(userId)?.currency;
+  const currency = String(req.user.preferred_analytics_currency || '').toLowerCase() || mostUsedCurrency || usualCurrency() || 'usd';
+  const mixing = req.user.converted_revenue_mixing !== 0;
+  const exchange = mixing ? await loadAnalyticsExchangeRates(currency) : { date:null, rates:{ [currency]:1 }, stale:false };
+  const convert = (amount, from) => convertedAnalyticsAmount(amount, from, currency, exchange.rates, mixing);
+  const refundOf = row => {
+    const amount = row.refunds.reduce((sum, refund) => sum + convert(refund.amount, refund.currency || row.currency), 0);
+    return Math.min(amount, convert(row.paid, row.currency));
   };
-  const ordersOverTime = collapseRevenueRows(revenueRows, row => row.date, 'date')
-    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  const bySource = collapseRevenueRows(revenueRows, row => row.source || 'other', 'source')
-    .sort((a, b) => b.count - a.count);
+  const revenueOf = row => convert(row.paid, row.currency) - refundOf(row);
+  const rounded = value => parseFloat((value || 0).toFixed(2));
 
-  const byStatus = db.prepare(`
-    SELECT status, COUNT(*) AS count FROM orders WHERE user_id = ? AND deleted = 0 AND status != 'ignored' ${dateWhere} ${productWhere}
-    GROUP BY status
-  `).all(...params);
+  const totalsOf = list => {
+    const revenue = list.reduce((sum, row) => sum + revenueOf(row), 0);
+    // Orders at zero, such as free replacements, would pull the average down.
+    const paidCount = list.filter(row => convert(row.paid, row.currency) > 0).length;
+    return { totalOrders:list.length, totalRevenue:rounded(revenue), avgOrderValue:paidCount ? rounded(revenue / paidCount) : 0 };
+  };
+  const collapse = (list, keyOf, label) => {
+    const groups = new Map();
+    for (const row of list) {
+      const key = keyOf(row);
+      if (!key) continue;
+      const group = groups.get(key) || { [label]:key, count:0, revenue:0 };
+      group.count += 1;
+      group.revenue += revenueOf(row);
+      groups.set(key, group);
+    }
+    return [...groups.values()].map(group => ({ ...group, revenue:rounded(group.revenue) }));
+  };
+  const revenueByCurrency = [...currencyCounts].sort((a, b) => b[1] - a[1]).map(([code, count]) => ({
+    currency:code,
+    count,
+    revenue:rounded(rows.filter(row => row.currency === code).reduce((sum, row) => (
+      sum + row.paid - Math.min(row.paid, row.refunds.filter(refund => (refund.currency || code) === code).reduce((total, refund) => total + refund.amount, 0))
+    ), 0)),
+  }));
 
-  const byCountry = collapseRevenueRows(
-    revenueRows.filter(row => row.country && !['n/a', 'na'].includes(String(row.country).toLowerCase())),
-    row => row.country,
-    'country',
-  ).sort((a, b) => b.count - a.count).slice(0, 18);
-
-  const productRevenueRows = db.prepare(`
-	    SELECT p.id, p.name, p.image_data AS imageData, o.id AS orderId,
-	           COALESCE(oi.quantity, 1) AS quantity,
-	           CAST(COALESCE(oi.amount, o.amount) AS REAL) AS amount,
-	           LOWER(COALESCE(NULLIF(oi.currency, ''), NULLIF(o.currency, ''), 'usd')) AS currency
-	    FROM orders o
-	    JOIN order_items oi ON oi.order_id = o.id AND oi.user_id = o.user_id
-	    JOIN products p ON p.id = oi.product_id AND p.user_id = oi.user_id
-			    WHERE o.user_id = ? AND o.deleted = 0 AND o.status != 'ignored' ${orderDateWhere} ${topProductWhere}
-	  `).all(...params);
-  const productTotals = new Map();
-  for (const row of productRevenueRows) {
-    const current = productTotals.get(row.id) || {
-      id:row.id, name:row.name, imageData:row.imageData || null, orderIds:new Set(), quantity:0, revenue:0,
-    };
-    current.orderIds.add(row.orderId);
-    current.quantity += Number(row.quantity || 0);
-    current.revenue += convertedAmount(row);
-    productTotals.set(row.id, current);
+  const orderById = new Map(rows.map(row => [row.id, row]));
+  const products = new Map();
+  for (const item of db.prepare(`
+    SELECT p.id, p.name, p.image_data AS imageData, o.id AS orderId,
+           COALESCE(oi.quantity, 1) AS quantity,
+           CAST(COALESCE(oi.amount, o.amount) AS REAL) AS amount,
+           LOWER(COALESCE(NULLIF(oi.currency, ''), NULLIF(o.currency, ''), 'usd')) AS currency
+    FROM orders o
+    JOIN order_items oi ON oi.order_id = o.id AND oi.user_id = o.user_id
+    JOIN products p ON p.id = oi.product_id AND p.user_id = oi.user_id
+    WHERE o.user_id = ? AND o.deleted = 0 AND o.status != 'ignored' ${filter.where}
+      ${productIds.length ? `AND oi.product_id IN (${productIds.map(() => '?').join(',')})` : ''}
+  `).all(userId, ...filter.params, ...productIds)) {
+    const product = products.get(item.id) || { id:item.id, name:item.name, imageData:item.imageData || null, orderIds:new Set(), quantity:0, revenue:0 };
+    const order = orderById.get(item.orderId);
+    const orderAmount = order ? convert(order.paid, order.currency) : 0;
+    product.orderIds.add(item.orderId);
+    product.quantity += Number(item.quantity || 0);
+    // A refund does not say which item it was for, so every item carries its share.
+    product.revenue += convert(item.amount, item.currency) * (orderAmount > 0 ? revenueOf(order) / orderAmount : 1);
+    products.set(item.id, product);
   }
-  const topProduct = [...productTotals.values()]
-    .sort((a, b) => b.revenue - a.revenue || b.orderIds.size - a.orderIds.size || a.name.localeCompare(b.name))[0] || null;
+  const byProduct = [...products.values()].map(({ orderIds, ...product }) => ({
+    ...product, orderCount:orderIds.size, revenue:rounded(product.revenue), currency,
+  })).sort((a, b) => b.quantity - a.quantity || a.name.localeCompare(b.name));
+  const topProduct = [...byProduct].sort((a, b) => b.revenue - a.revenue || b.orderCount - a.orderCount || a.name.localeCompare(b.name))[0] || null;
 
-  const total     = kpi.totalOrders   || 0;
-  const routed = kpi.routedCount || 0;
-  const primaryRevenue = convertedRevenueMixing
-    ? revenueRows.reduce((sum, row) => sum + convertedAmount(row), 0)
-    : primaryRevenueCurrency?.revenue || 0;
-  const primaryRevenueCount = convertedRevenueMixing
-    ? revenueRows.filter(row => row.amount !== null && row.amount !== '').length
-    : primaryRevenueCurrency?.count || 0;
-
+  const countStatus = status => rows.filter(row => row.status === status).length;
+  const totals = totalsOf(rows);
+  const days = [...rows.map(row => row.date).filter(day => ANALYTICS_DATE.test(String(day || ''))), new Date().toISOString().slice(0, 10)].sort();
   res.json({
-    kpis: {
-      totalRevenue:    parseFloat(primaryRevenue.toFixed(2)),
-      totalOrders:     total,
-      readyToRouteOrders: kpi.readyToRouteCount || 0,
-      topProduct: topProduct ? {
-        id: topProduct.id,
-        name: topProduct.name,
-        imageData: topProduct.imageData || null,
-        orderCount: topProduct.orderIds.size,
-        quantity: topProduct.quantity || 0,
-        revenue: parseFloat((topProduct.revenue || 0).toFixed(2)),
-        currency: analyticsRevenueCurrency,
-      } : null,
-      fulfillmentRate: total > 0 ? parseFloat((routed / total).toFixed(3)) : 0,
-      avgOrderValue:   primaryRevenueCount > 0 ? parseFloat((primaryRevenue / primaryRevenueCount).toFixed(2)) : 0,
-      currency:        analyticsRevenueCurrency,
+    hasOrders:Boolean(rows.length || db.prepare('SELECT 1 FROM orders WHERE user_id = ? AND deleted = 0 LIMIT 1').get(userId)),
+    period:period || (rows.length ? { from:days[0], to:days.at(-1) } : null),
+    previous:previous ? { ...previous, ...totalsOf(analyticsOrders(userId, whereFor(previous))) } : null,
+    kpis:{
+      ...totals,
+      refunds:rounded(rows.reduce((sum, row) => sum + refundOf(row), 0)),
+      readyToRouteOrders:countStatus('paid'),
+      topProduct,
+      fulfillmentRate:rows.length ? parseFloat((countStatus('routed') / rows.length).toFixed(3)) : 0,
+      currency,
     },
-    convertedRevenueMixing,
-    exchangeRateDate: convertedRevenueMixing ? exchange.date : null,
-    exchangeRatesStale: convertedRevenueMixing ? exchange.stale : false,
-    unconvertedCurrencies: convertedRevenueMixing
-      ? [...new Set(revenueRows.map(row => analyticsCurrencyCode(row.currency)).filter(currency => !Number.isFinite(exchange.rates[currency])))]
+    convertedRevenueMixing:mixing,
+    exchangeRateDate:exchange.date,
+    exchangeRatesStale:exchange.stale,
+    unconvertedCurrencies:mixing
+      ? [...new Set(rows.map(row => analyticsCurrencyCode(row.currency)).filter(code => !Number.isFinite(exchange.rates[code])))]
       : [],
-    revenueByCurrency: revenueByCurrency.map(r => ({
-      currency: r.currency || 'usd',
-      count: r.count,
-      revenue: parseFloat((r.revenue || 0).toFixed(2)),
-    })),
-    ordersOverTime: ordersOverTime.map(r => ({ date: r.date, count: r.count, revenue: parseFloat((r.revenue || 0).toFixed(2)) })),
-    bySource:       bySource.map(r  => ({ source: r.source,   count: r.count, revenue: parseFloat((r.revenue || 0).toFixed(2)) })),
-    byStatus:       byStatus.map(r  => ({ status: r.status,   count: r.count })),
-    byCountry:      byCountry.map(r => ({ country: r.country, count: r.count, revenue: parseFloat((r.revenue || 0).toFixed(2)) })),
+    revenueByCurrency,
+    ordersOverTime:collapse(rows, row => row.date, 'date').sort((a, b) => String(a.date).localeCompare(String(b.date))),
+    bySource:collapse(rows, row => row.source || 'other', 'source').sort((a, b) => b.count - a.count),
+    byStatus:[...new Set(rows.map(row => row.status))].map(status => ({ status, count:countStatus(status) })),
+    byCountry:collapse(
+      rows.filter(row => row.country && !['n/a', 'na'].includes(String(row.country).trim().toLowerCase())),
+      row => String(row.country).trim().toUpperCase(),
+      'country',
+    ).sort((a, b) => b.count - a.count),
+    byProduct,
   });
 });
 
@@ -17547,8 +17569,8 @@ const shippingMapLocationsFromEntries = entries => {
 
 app.get('/api/analytics/shipping-map', requireAuth, async (req, res) => {
   const userId = req.user.user_id;
-  const { dateWhere, productIds, productWhere } = analyticsFiltersFromRequest(req);
-  const params = [userId, ...productIds];
+  const { period, whereFor } = analyticsFiltersFromRequest(req);
+  const { where, params } = whereFor(period);
   purgeExpiredShippingGeocodes();
   const rows = db.prepare(`
     SELECT address_line1 AS addressLine1,
@@ -17559,13 +17581,13 @@ app.get('/api/analytics/shipping-map', requireAuth, async (req, res) => {
            MAX(address_check_lat) AS checkLat,
            MAX(address_check_lng) AS checkLng,
            COUNT(*) AS count
-    FROM orders
-    WHERE user_id = ? AND deleted = 0 AND status != 'ignored' ${dateWhere} ${productWhere}
+    FROM orders o
+    WHERE user_id = ? AND deleted = 0 AND status != 'ignored' ${where}
       AND address_line1 IS NOT NULL AND TRIM(address_line1) != ''
     GROUP BY address_line1, city, state, postal_code, country
     ORDER BY count DESC
     LIMIT ${ANALYTICS_MAP_MAX_LOCATIONS + 1}
-  `).all(...params);
+  `).all(userId, ...params);
   const truncated = rows.length > ANALYTICS_MAP_MAX_LOCATIONS;
   const entries = rows.slice(0, ANALYTICS_MAP_MAX_LOCATIONS)
 	    .map(row => {

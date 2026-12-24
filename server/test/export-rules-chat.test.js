@@ -94,7 +94,7 @@ test('the chat on an export rules page sets the rules of that warehouse and shar
       const outside = (await change({ exceptCountries:['EU'], productIds:[] })).countries;
       assert.deepEqual([outside.length, outside.includes('DE'), outside.includes('US')], [ALL_COUNTRY_CODES.length - EU_COUNTRY_CODES.length, false, true]);
       const told = JSON.parse((await say('Hello', { ruleId })).reply).rules;
-      assert.deepEqual(told.find(rule => rule.id === ruleId).gets, { countries:{ allExcept:ALL_COUNTRY_CODES.filter(code => EU_COUNTRY_CODES.includes(code)) } });
+      assert.deepEqual(told.find(rule => rule.id === ruleId).gets, { countries:{ allExcept:ALL_COUNTRY_CODES.filter(code => EU_COUNTRY_CODES.includes(code)) }, requireProduct:true, requireShippingAddress:true });
       assert.equal(told.find(rule => rule.id === main).gets, 'default warehouse: every order no other warehouse takes');
 
       // One memory for every chat of the account, and for nobody else.

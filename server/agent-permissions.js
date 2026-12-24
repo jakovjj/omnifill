@@ -37,7 +37,7 @@ const AGENT_ROUTE_POLICIES = [
   route('GET', '/api/version', 'dashboard.read', 'App version'),
   route('GET', '/api/status/current', 'dashboard.read', 'Service status'),
   route('GET', '/api/status/history', 'dashboard.read', 'Service status history'),
-  route('GET', '/api/analytics', 'dashboard.read', 'Revenue and order analytics (query: from, to as YYYY-MM-DD, product_ids)'),
+  route('GET', '/api/analytics', 'dashboard.read', 'Revenue and order analytics after refunds (query: from, to as YYYY-MM-DD, product_ids, source, compare=before or year, zero=0 leaves out orders at 0)'),
   route('GET', '/api/analytics/exchange-rates', 'dashboard.read', 'Exchange rates used by analytics'),
   route('GET', '/api/analytics/shipping-map', 'dashboard.read', 'Shipping destinations map data'),
   route('GET', '/api/order-table-settings', 'dashboard.read', 'Order table column settings'),

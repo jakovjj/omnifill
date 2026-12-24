@@ -98,12 +98,31 @@ test('never offers a conflicting street type even when every other field matches
   assert.equal(decision.suggestedAddress, null);
 });
 
-test('returns a closest plausible result for a postcode disagreement', () => {
+test('holds an order whose postal code belongs to another place and suggests the right one', () => {
   const order = { address_line1:'Testna 5A', city:'Zagreb', postal_code:'10020', country:'HR' };
   const decision = resolveAddressCandidates({ order, candidates:[place({ line:'Testna ulica 5A', route:'Testna ulica', number:'5A', postal:'10000' })] });
-  assert.equal(decision.decision, 'closest_plausible');
-  assert.equal(decision.status, 'review');
+  assert.equal(decision.decision, 'postal_code_mismatch');
+  assert.equal(decision.status, 'invalid');
   assert.equal(decision.confirmable, true);
+  assert.equal(decision.suggestedAddress.postal_code, '10000');
+  assert.match(decision.reason, /typed 10020, Google has 10000/);
+  const fixed = resolveAddressCandidates({ order:{ ...order, ...decision.suggestedAddress }, candidates:[place({ line:'Testna ulica 5A', route:'Testna ulica', number:'5A', postal:'10000' })] });
+  assert.equal(fixed.status, 'valid');
+  assert.equal(resolveAddressCandidates({ order, manuallyConfirmed:true }).status, 'valid');
+});
+
+test('a postal code Google did not confirm needs a second source', () => {
+  const order = { address_line1:'Testna ulica 5A', city:'Zagreb', postal_code:'10020', country:'HR' };
+  const validated = level => {
+    const candidate = place({ line:'Testna ulica 5A', route:'Testna ulica', number:'5A', postal:'10020' });
+    return { ...candidate, quality:{ ...candidate.quality, postalUnconfirmed:true, postalSuspicious:level === 'suspicious' } };
+  };
+  const found = postal => place({ line:'Testna ulica 5A', route:'Testna ulica', number:'5A', postal });
+  const statusOf = candidates => resolveAddressCandidates({ order, candidates }).status;
+  assert.equal(statusOf([validated('plausible'), found('10000')]), 'invalid');
+  assert.equal(statusOf([validated('suspicious'), found('10020')]), 'valid');
+  assert.equal(statusOf([validated('suspicious')]), 'invalid');
+  assert.equal(statusOf([validated('plausible')]), 'valid');
 });
 
 test('offers a changed street as closest when all delivery-location fields are exact', () => {

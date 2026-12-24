@@ -1,5 +1,5 @@
 // ─── ANALYTICS ──────────────────────────────────────────────────
-const REPORT_RANGES = [['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['all', 'All time']];
+const REPORT_RANGES = [['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['all', 'All time'], ['custom', 'Custom dates']];
 
 // From few orders to many: the colour gets darker all the way, so it also reads without colour vision.
 const HEAT_COLORS = [
@@ -244,7 +244,7 @@ const createHeatLayer = (maps, map, onMove) => {
 };
 
 // Where parcels went, as a heatmap on a real map.
-const ShippingMapPopup = ({ range, productId, period, onClose }) => {
+const ShippingMapPopup = ({ query, period, onClose }) => {
   const [data, setData] = useState(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
@@ -259,7 +259,6 @@ const ShippingMapPopup = ({ range, productId, period, onClose }) => {
   useEffect(() => {
     let active = true;
     let retryTimer = null;
-    const query = new URLSearchParams({ range, ...(productId ? { product_ids:productId } : {}) });
     const load = attempt => {
       api('GET', `/api/analytics/shipping-map?${query}`).then(({ ok, data:body }) => {
         if (!active) return;
@@ -273,7 +272,7 @@ const ShippingMapPopup = ({ range, productId, period, onClose }) => {
     };
     load(0);
     return () => { active = false; if (retryTimer) clearTimeout(retryTimer); };
-  }, [range, productId]);
+  }, [query]);
 
   useEffect(() => {
     if (!data?.browserApiKey) return undefined;
@@ -390,78 +389,307 @@ const ShippingMapPopup = ({ range, productId, period, onClose }) => {
   );
 };
 
-const AnalyticsScreen = ({ products = [] }) => {
+const isoDate = d => d.toISOString().slice(0, 10);
+const parseIsoDay = iso => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ''))) return null;
+  const d = new Date(`${iso}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+const addDays = (d, days) => {
+  const next = new Date(d);
+  next.setUTCDate(next.getUTCDate() + days);
+  return next;
+};
+
+// Settings most sellers never need. Kept in this browser.
+const REPORT_SETTINGS_KEY = 'omnifill_analytics_settings';
+const REPORT_COMPARE = [['before', 'Period before'], ['year', 'A year earlier'], ['none', 'Nothing']];
+const REPORT_GROUPS = [['auto', 'Automatic'], ['day', 'Day'], ['week', 'Week'], ['month', 'Month']];
+const REPORT_SETTINGS = { compare:'before', group:'auto', source:'', zero:true };
+const readReportSettings = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(REPORT_SETTINGS_KEY) || '{}');
+    const known = (options, value, normal) => (options.some(([id]) => id === value) ? value : normal);
+    return {
+      compare:known(REPORT_COMPARE, saved.compare, 'before'),
+      group:known(REPORT_GROUPS, saved.group, 'auto'),
+      source:PLATFORM_CFG[saved.source] ? saved.source : '',
+      zero:saved.zero !== false,
+    };
+  } catch { return { ...REPORT_SETTINGS }; }
+};
+
+const reportDays = ({ from, to }) => Math.round((parseIsoDay(to) - parseIsoDay(from)) / 86400000) + 1;
+const reportGroupFor = (period, group) => {
+  if (group !== 'auto' || !period) return group === 'auto' ? 'day' : group;
+  const days = reportDays(period);
+  return days <= 31 ? 'day' : days <= 190 ? 'week' : 'month';
+};
+
+// One bar per day, week or month, empty ones included. Weeks count back from the last day, so the newest bar is a whole week.
+const groupReportDays = (rows, period, group) => {
+  if (!period) return [];
+  const bars = [];
+  const end = parseIsoDay(period.to);
+  const start = parseIsoDay(period.from);
+  if (group === 'month') {
+    for (let first = start; first <= end;) {
+      const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0));
+      bars.push({ from:isoDate(first), to:isoDate(last > end ? end : last) });
+      first = addDays(last, 1);
+    }
+  } else {
+    const step = group === 'week' ? 7 : 1;
+    for (let last = end; last >= start; last = addDays(last, -step)) {
+      const first = addDays(last, 1 - step);
+      bars.unshift({ from:isoDate(first < start ? start : first), to:isoDate(last) });
+    }
+  }
+  const month = bar => parseIsoDay(bar.from).toLocaleDateString('en-GB', { timeZone:'UTC', month:'short', year:'numeric' });
+  let at = 0;
+  const sorted = [...rows].filter(row => row.date >= period.from && row.date <= period.to).sort((a, b) => a.date.localeCompare(b.date));
+  return bars.map(bar => {
+    const sum = { count:0, revenue:0 };
+    for (; at < sorted.length && sorted[at].date <= bar.to; at += 1) { sum.count += sorted[at].count; sum.revenue += sorted[at].revenue; }
+    return {
+      ...bar, ...sum,
+      label:group === 'month' ? month(bar) : ofDate(bar.from),
+      title:bar.from === bar.to ? ofDate(bar.from) : `${ofDate(bar.from)} to ${ofDate(bar.to)}`,
+    };
+  });
+};
+
+const reportBeforeText = (period, compare) => {
+  if (compare === 'year') return 'a year earlier';
+  const days = reportDays(period);
+  return days === 1 ? 'the day before' : `the ${days} days before`;
+};
+
+// How a number moved, such as "12% more than the 30 days before".
+const ReportChange = ({ now, before, words, than }) => {
+  if (!before) return <small>{now ? `None ${than === 'a year earlier' ? than : `in ${than}`}` : ''}</small>;
+  const change = Math.round(((now - before) / before) * 100);
+  if (!change) return <small>About the same as {than}</small>;
+  return <small><b className={change > 0 ? 'of-ok' : 'of-bad'}>{Math.abs(change).toLocaleString('en-US')}% {change > 0 ? 'more' : words}</b> than {than}</small>;
+};
+
+const reportCsv = (data, bars, groupName) => {
+  const currency = data.kpis.currency.toUpperCase();
+  const cell = value => {
+    const text = String(value ?? '');
+    // Stops a spreadsheet from reading a name as a formula.
+    const safe = typeof value === 'string' && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+    return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  const rows = [
+    ['Group', 'Name', 'From', 'To', 'Orders', 'Units', `Revenue ${currency}`],
+    ['Total', '', data.period?.from, data.period?.to, data.kpis.totalOrders, data.byProduct.reduce((sum, row) => sum + row.quantity, 0), data.kpis.totalRevenue.toFixed(2)],
+    ...bars.map(bar => [groupName, bar.title, bar.from, bar.to, bar.count, '', bar.revenue.toFixed(2)]),
+    ...data.byProduct.map(row => ['Product', row.name, '', '', row.orderCount, row.quantity, row.revenue.toFixed(2)]),
+    ...data.bySource.map(row => ['Source', PLATFORM_CFG[row.source]?.label || row.source, '', '', row.count, '', row.revenue.toFixed(2)]),
+    ...data.byCountry.map(row => ['Country', countryDisplayName(row.country), '', '', row.count, '', row.revenue.toFixed(2)]),
+  ];
+  return `\uFEFF${rows.map(row => row.map(cell).join(',')).join('\r\n')}`;
+};
+
+const REPORT_SHOPS = ['stripe', 'paypal', 'shopify', 'woocommerce', 'adobe_commerce'];
+const AnalyticsStart = ({ onNavigate }) => (
+  <>
+    <section className="of-section is-start">
+      <h2>Add your first orders</h2>
+      <OfRow Icon={Plug} title="Connect a shop or payment account" detail="New orders come in by themselves">
+        <span className="of-inline of-desk">{REPORT_SHOPS.map(source => <OfSourceLogo key={source} source={source}/>)}</span>
+        <OfButton primary Icon={Plug} onClick={() => onNavigate?.('sources')}>Open Sources</OfButton>
+      </OfRow>
+      <OfRow Icon={SmartCsvIcon} title="Smart CSV upload" detail="Any order file works. Ops Agent reads the columns and shows you the orders before adding them">
+        <OfButton Icon={SmartCsvIcon} onClick={() => { setOpenTarget('ops-agent', { upload:true }); onNavigate?.('ops-agent'); }}>Upload a file</OfButton>
+      </OfRow>
+    </section>
+    <section className="of-section">
+      <h2>What you will see here</h2>
+      <div className="of-columns is-rows">
+        <OfRow Icon={BarChart2} title="Orders and revenue" detail="Per day, week or month, compared with the period before"/>
+        <OfRow Icon={Package} title="Units sold" detail="How many of each product"/>
+        <OfRow Icon={MapPin} title="Countries" detail="Where your orders go, also on a map"/>
+        <OfRow Icon={Truck} title="Waiting to be sent" detail="How many orders, and how old the oldest one is"/>
+      </div>
+    </section>
+  </>
+);
+
+const AnalyticsScreen = ({ orders = [], products = [], ordersLoading = false, onNavigate }) => {
   const [range, setRange] = useState('30');
+  const [dates, setDates] = useState({ from:'', to:'' });
   const [productId, setProductId] = useState('');
-  const [metric, setMetric] = useState('revenue');
+  const [metric, setMetric] = useState('orders');
+  const [settings, setSettings] = useState(readReportSettings);
+  const [advanced, setAdvanced] = useState(false);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [mapOpen, setMapOpen] = useState(false);
+  const advancedRef = useRef(null);
+
+  const change = next => setSettings(current => {
+    const saved = { ...current, ...next };
+    try { localStorage.setItem(REPORT_SETTINGS_KEY, JSON.stringify(saved)); } catch {}
+    return saved;
+  });
+  const today = isoDate(new Date());
+  const datesOk = range !== 'custom' || (parseIsoDay(dates.from) && parseIsoDay(dates.to) && dates.from <= dates.to);
+  const filters = new URLSearchParams({
+    ...(range === 'custom' ? dates : { range }),
+    ...(productId ? { product_ids:productId } : {}),
+    ...(settings.source ? { source:settings.source } : {}),
+    ...(settings.zero ? {} : { zero:'0' }),
+  }).toString();
+  const query = `${filters}${settings.compare === 'none' ? '' : `&compare=${settings.compare}`}`;
 
   useEffect(() => {
+    if (!datesOk) return undefined;
     let active = true;
     setError('');
-    const query = new URLSearchParams({ range, ...(productId ? { product_ids:productId } : {}) });
     api('GET', `/api/analytics?${query}`).then(({ ok, data:body }) => {
       if (!active) return;
-      if (ok) setData(body);
-      else setError(body?.error || 'The report could not be loaded. Try again.');
-    }).catch(() => { if (active) setError('The report could not be loaded. Try again.'); });
+      if (ok) setData({ ...body, filters });
+      else setError('Analytics could not be loaded. Try again.');
+    }).catch(() => { if (active) setError('Analytics could not be loaded. Try again.'); });
     return () => { active = false; };
-  }, [range, productId]);
+  }, [query, datesOk, attempt]);
 
   const kpis = data?.kpis;
+  const period = data?.period;
   const currency = kpis?.currency || 'usd';
+  const group = reportGroupFor(period, settings.group);
+  const bars = useMemo(() => groupReportDays(data?.ordersOverTime || [], period, group), [data, group]);
+  const chart = useMemo(() => bars.map(bar => ({ ...bar, value:metric === 'revenue' ? bar.revenue : bar.count })), [bars, metric]);
+
+  const product = products.find(item => String(item.id) === productId);
+  const showOrders = (picked = {}) => {
+    const { product:pickedProduct = product, ...rest } = picked;
+    setOpenTarget('orders', {
+      source:settings.source || undefined,
+      ...rest,
+      only:{ ...(range === 'all' ? {} : period), ...(pickedProduct ? { productId:String(pickedProduct.id), product:pickedProduct.name } : {}), ...(settings.zero ? {} : { paid:true }) },
+    });
+    onNavigate?.('orders', 'filter=all');
+  };
   const valueOf = row => Number((metric === 'revenue' ? row.revenue : row.count) || 0);
-  const daily = useMemo(
-    () => fillDailyAnalytics(data?.ordersOverTime || [], range, null).map(row => ({ date:row.date, value:valueOf(row) })),
-    [data, metric],
-  );
   const ranked = rows => rows.map(row => ({ ...row, value:valueOf(row) })).filter(row => row.value > 0).sort((a, b) => b.value - a.value);
-  const sources = ranked(data?.bySource || []).map(row => ({ ...row, id:row.source, name:PLATFORM_CFG[row.source]?.label || row.source, icon:<OfSourceLogo source={row.source}/> }));
-  const countries = ranked(data?.byCountry || []).map(row => ({ ...row, id:row.country || 'none', name:row.country ? countryDisplayName(row.country) : 'No country', icon:<OfFlag country={row.country}/> }));
+  const units = (data?.byProduct || []).filter(row => row.quantity > 0).map(row => ({
+    id:row.id, name:row.name, value:row.quantity, icon:<ProductThumb src={row.imageData} size={28}/>, onClick:() => showOrders({ product:row }),
+  }));
+  const sources = ranked(data?.bySource || []).map(row => ({
+    ...row, id:row.source, name:PLATFORM_CFG[row.source]?.label || row.source, icon:<OfSourceLogo source={row.source}/>, onClick:() => showOrders({ source:row.source }),
+  }));
+  const countries = ranked(data?.byCountry || []).map(row => ({
+    ...row, id:row.country, name:countryDisplayName(row.country), icon:countryFlagSrc(row.country) ? <OfFlag country={row.country}/> : <span/>, onClick:() => showOrders({ country:row.country }),
+  }));
   const money = metric === 'revenue' ? currency : '';
   const word = metric === 'revenue' ? 'Revenue' : 'Orders';
-  const otherCurrencies = (data?.revenueByCurrency || []).filter(row => row.currency && row.currency !== currency);
+  const otherCurrencies = (data?.revenueByCurrency || []).filter(row => row.currency !== currency);
+
+  const waiting = useMemo(() => orders.filter(order => !order.deleted && orderStateOf(order) === 'ready').map(order => String(order.date || '').slice(0, 10)).filter(Boolean).sort(), [orders]);
+  const age = waiting.length ? Math.max(0, reportDays({ from:waiting[0], to:today }) - 1) : 0;
+  const ageText = age === 0 ? 'today' : age === 1 ? 'yesterday' : `${age} days ago`;
+  const usedSources = [...new Set([...orders.map(order => order.source).filter(Boolean), settings.source].filter(Boolean))];
+  const isStandard = Object.keys(REPORT_SETTINGS).every(key => settings[key] === REPORT_SETTINGS[key]);
+  const previous = data?.previous;
+  const compared = (now, before, words) => (previous
+    ? <ReportChange now={now} before={before} words={words} than={reportBeforeText(period, settings.compare)}/>
+    : null);
+
+  const pickRange = value => {
+    if (value === 'custom') setDates({ from:period?.from || isoDate(addDays(new Date(), -29)), to:period?.to || today });
+    setRange(value);
+  };
+  const openAdvanced = () => {
+    setAdvanced(true);
+    requestAnimationFrame(() => advancedRef.current?.scrollIntoView({ block:'center', behavior:'smooth' }));
+  };
+  const download = () => {
+    saveTextFile(reportCsv(data, bars, group[0].toUpperCase() + group.slice(1)), `omnifill-analytics-${period.from}-to-${period.to}.csv`);
+  };
+
+  if (data && !data.hasOrders) return <OfPage><OfHead title="Analytics"/><AnalyticsStart onNavigate={onNavigate}/></OfPage>;
+
+  const latest = kpis && !kpis.totalOrders ? orders.filter(order => !order.deleted && orderStateOf(order) !== 'ignored').sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 5) : [];
+  const filtered = productId || settings.source || !settings.zero;
 
   return (
     <OfPage>
-      <OfHead title="Analytics">
-        <select className="of-field is-medium" aria-label="Period" value={range} onChange={event => setRange(event.target.value)}>
+      <OfHead title="Analytics" sub={!isStandard && <OfLink onClick={openAdvanced}>Advanced settings on</OfLink>}>
+        {kpis?.totalOrders > 0 && <OfLink className="of-link is-last" onClick={download}>Download</OfLink>}
+        <select className="of-field" aria-label="Period" value={range} onChange={event => pickRange(event.target.value)}>
           {REPORT_RANGES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
         {products.length > 1 && (
-          <select className="of-field is-medium" aria-label="Product" value={productId} onChange={event => setProductId(event.target.value)}>
+          <select className="of-field" aria-label="Product" value={productId} onChange={event => setProductId(event.target.value)}>
             <option value="">All products</option>
-            {[...products].sort((a, b) => a.name.localeCompare(b.name)).map(product => <option key={product.id} value={product.id}>{product.name}</option>)}
+            {[...products].sort((a, b) => a.name.localeCompare(b.name)).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         )}
-        <select className="of-field is-medium" aria-label="Show" value={metric} onChange={event => setMetric(event.target.value)}>
-          <option value="revenue">Show revenue</option>
+        <select className="of-field" aria-label="Show" value={metric} onChange={event => setMetric(event.target.value)}>
           <option value="orders">Show orders</option>
+          <option value="revenue">Show revenue</option>
         </select>
       </OfHead>
-      {error && <p className="of-bad" role="alert">{error}</p>}
+      {range === 'custom' && (
+        <div className="of-inline of-dates">
+          <label>From<input className="of-field" type="date" max={dates.to || today} value={dates.from} onChange={event => setDates({ ...dates, from:event.target.value })}/></label>
+          <label>to<input className="of-field" type="date" min={dates.from} max={today} value={dates.to} onChange={event => setDates({ ...dates, to:event.target.value })}/></label>
+          {!datesOk && <span className="of-bad" role="alert">{dates.from && dates.to ? 'The first date must be before the last one.' : 'Pick both dates.'}</span>}
+        </div>
+      )}
+      {error && <p className="of-bad of-inline" role="alert">{error}<OfLink onClick={() => setAttempt(attempt + 1)}>Try again</OfLink></p>}
       {!data && !error && <p className="of-muted">Loading</p>}
-      {kpis && kpis.totalOrders === 0 && <p className="of-muted">No orders in this period.</p>}
+      {kpis && (
+        <div className="of-stats is-report">
+          <div><span>Orders</span><strong>{kpis.totalOrders.toLocaleString('en-US')}</strong>{compared(kpis.totalOrders, previous?.totalOrders, 'fewer')}</div>
+          <div>
+            <span>Revenue</span>
+            <strong>{reportMoney(kpis.totalRevenue, currency)}</strong>
+            {compared(kpis.totalRevenue, previous?.totalRevenue, 'less')}
+            {kpis.refunds > 0 && <small>{reportMoney(kpis.refunds, currency)} refunded, already taken off</small>}
+            {otherCurrencies.length > 0 && <small>Received in {[...(data.revenueByCurrency || [])].map(row => row.currency.toUpperCase()).join(', ')}</small>}
+          </div>
+          <div><span>Average order</span><strong>{reportMoney(kpis.avgOrderValue, currency)}</strong>{kpis.avgOrderValue > 0 && compared(kpis.avgOrderValue, previous?.avgOrderValue, 'less')}</div>
+          <button type="button" onClick={() => onNavigate?.('orders', 'filter=ready')}>
+            <span>Waiting to be sent</span>
+            <strong>{ordersLoading && !orders.length ? '…' : waiting.length.toLocaleString('en-US')}</strong>
+            <small>{!waiting.length ? 'Right now' : waiting.length === 1 ? `Ordered ${ageText}` : `Oldest ordered ${ageText}`}</small>
+          </button>
+        </div>
+      )}
+      {kpis && !kpis.totalOrders && (
+        <>
+          <section className="of-section">
+            <h2>No orders {filtered ? 'match' : 'in this period'}</h2>
+            <OfRow Icon={Clock3} title={filtered ? 'Your filters leave nothing to show' : `Nothing was ordered ${ofPeriod(period || dates)}`} detail={latest.length ? `Your last order came in on ${ofDate(latest[0].date)}` : ''}>
+              {filtered
+                ? <OfButton onClick={() => { setProductId(''); change({ source:'', zero:true }); }}>Clear filters</OfButton>
+                : range !== 'all' && <OfButton onClick={() => setRange('all')}>Show all time</OfButton>}
+            </OfRow>
+          </section>
+          {latest.length > 0 && (
+            <section className="of-section">
+              <h2>Latest orders</h2>
+              <OfOrderTable orders={latest} onOpen={order => onNavigate?.('orders', `order=${order.id}`)}/>
+            </section>
+          )}
+        </>
+      )}
       {kpis?.totalOrders > 0 && (
         <>
-          <div className="of-stats">
-            <div><span>Orders</span><strong>{kpis.totalOrders.toLocaleString('en-US')}</strong></div>
-            <div>
-              <span>Revenue</span>
-              <strong>{reportMoney(kpis.totalRevenue, currency)}</strong>
-              {otherCurrencies.length > 0 && <small>Received in {[currency, ...otherCurrencies.map(row => row.currency)].map(code => code.toUpperCase()).join(', ')}</small>}
-            </div>
-            <div><span>Average order</span><strong>{reportMoney(kpis.avgOrderValue, currency)}</strong></div>
-            {kpis.topProduct && <div><span>Best seller</span><strong className="is-text of-with-picture">{kpis.topProduct.imageData && <ProductThumb src={kpis.topProduct.imageData} size={28}/>}{kpis.topProduct.name}</strong><small>{ofPlural(kpis.topProduct.orderCount, 'order')}, {reportMoney(kpis.topProduct.revenue, kpis.topProduct.currency)}</small></div>}
-          </div>
           <section className="of-section">
-            <h2>{word} per day</h2>
-            <ReportChart rows={daily} metric={metric} currency={currency}/>
+            <h2>{word} per {group}</h2>
+            <ReportChart bars rows={chart} metric={metric} currency={currency} label={`${word} per ${group}`}/>
           </section>
           <div className="of-columns">
-            <section className="of-section"><h2>{word} by source</h2><ReportBars rows={sources} money={money}/></section>
+            <div>
+              {units.length > 0 && <section className="of-section"><h2>Units sold by product</h2><ReportBars rows={units}/></section>}
+              <section className="of-section"><h2>{word} by source</h2><ReportBars rows={sources} money={money}/></section>
+            </div>
             <section className="of-section">
               <div className="of-section-head"><h2>{word} by country</h2><OfLink onClick={() => setMapOpen(true)}>Show on a map</OfLink></div>
               <ReportBars rows={countries} money={money}/>
@@ -469,11 +697,43 @@ const AnalyticsScreen = ({ products = [] }) => {
           </div>
         </>
       )}
+      {data && (
+        <section className="of-section of-advanced" ref={advancedRef}>
+          <div className="of-section-head">
+            <div><h2>Advanced settings</h2>{!advanced && <p className="of-muted">Comparison, chart, source and orders at 0</p>}</div>
+            {!isStandard && <OfLink onClick={() => change(REPORT_SETTINGS)}>Reset</OfLink>}
+            <OfButton Icon={Settings} aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>{advanced ? 'Close' : 'Open'}</OfButton>
+          </div>
+          {advanced && (
+            <div className="of-columns is-rows">
+              <OfRow title="Compare with" detail={range === 'all' ? 'Not used while All time is chosen' : 'The change under each number'}>
+                <select className="of-field" aria-label="Compare with" value={settings.compare} onChange={event => change({ compare:event.target.value })}>
+                  {REPORT_COMPARE.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </OfRow>
+              <OfRow title="Group chart by" detail="Automatic fits the period">
+                <select className="of-field" aria-label="Group chart by" value={settings.group} onChange={event => change({ group:event.target.value })}>
+                  {REPORT_GROUPS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </OfRow>
+              <OfRow title="Source" detail="Only orders from one source">
+                <select className="of-field" aria-label="Source" value={settings.source} onChange={event => change({ source:event.target.value })}>
+                  <option value="">All sources</option>
+                  {usedSources.map(source => <option key={source} value={source}>{PLATFORM_CFG[source]?.label || source}</option>)}
+                </select>
+              </OfRow>
+              <button type="button" className="of-row of-toggle-row" role="switch" aria-checked={settings.zero} onClick={() => change({ zero:!settings.zero })}>
+                <span className="of-row-text"><span className="of-strong">Orders at {reportMoney(0, currency).replace('.00', '')}</span><p>{settings.zero ? 'Counted as orders, but never in the average' : 'Left out everywhere on this page'}</p></span>
+                <i className="of-toggle" aria-hidden="true"/>
+              </button>
+            </div>
+          )}
+        </section>
+      )}
       {mapOpen && (
         <ShippingMapPopup
-          range={range}
-          productId={productId}
-          period={[REPORT_RANGES.find(([value]) => value === range)?.[1], products.find(product => String(product.id) === productId)?.name].filter(Boolean).join(', ')}
+          query={data.filters}
+          period={[range === 'custom' ? `${ofDate(period.from)} to ${ofDate(period.to)}` : REPORT_RANGES.find(([value]) => value === range)?.[1], product?.name, PLATFORM_CFG[settings.source]?.label].filter(Boolean).join(', ')}
           onClose={() => setMapOpen(false)}
         />
       )}

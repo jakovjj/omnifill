@@ -164,14 +164,14 @@ const HomeToday = ({ orders, rules, sources, sync, syncing, setupSteps, onNaviga
               {rule.matchCount > 0 ? (
                 <>
                   <span className="of-strong">{ofPlural(rule.matchCount, 'order')}</span>
-                  <OfButton primary onClick={() => { setOpenTarget('warehouses', { id:rule.id }); onNavigate('warehouses'); }}>Review and send</OfButton>
+                  <OfButton primary onClick={() => onNavigate('warehouses', `warehouse=${rule.id}`)}>Review and send</OfButton>
                 </>
               ) : rule.overLimitCount > 0
                 ? <OfButton onClick={() => onNavigate('settings', 'tab=plan')}>{ofPlural(rule.overLimitCount, 'order')} over your free plan</OfButton>
                 : (rule.criteria?.countries || []).includes('__NONE__')
                   ? <OfButton primary onClick={() => onNavigate('warehouses', `rules=${rule.id}`)}>Set export rules</OfButton>
                   : ofOutsideDates(orders, rule) > 0
-                    ? <OfButton onClick={() => { setOpenTarget('warehouses', { id:rule.id }); onNavigate('warehouses'); }}>{ofPlural(ofOutsideDates(orders, rule), 'order')} outside its dates</OfButton>
+                    ? <OfButton onClick={() => onNavigate('warehouses', `warehouse=${rule.id}`)}>{ofPlural(ofOutsideDates(orders, rule), 'order')} outside its dates</OfButton>
                     : <span className="of-ok">Nothing waiting</span>}
             </OfRow>
           ))}

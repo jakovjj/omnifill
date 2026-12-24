@@ -99,10 +99,12 @@ const usePartnerAuth = () => {
 // The screen itself is shared by all three portals: see assets/dashboard/00a-auth-screen.js.
 const PartnerAuthScreen = ({ auth }) => {
   const [switchAccount] = useState(() => consumePendingAccountSwitch());
+  const [signup] = useState(() => new URLSearchParams(window.location.search).get('onboarding') === 'warehouse');
   const SharedAuthScreen = window.OmnifillAuthScreen;
   return (
     <SharedAuthScreen
       portal="partner"
+      initialSignup={signup}
       initialEmail={switchAccount?.email || ''}
       onSignup={auth.signup}
       onLogin={auth.login}
@@ -990,6 +992,18 @@ const WhAnalytics = ({ orders }) => {
   );
 };
 
+// ── First visit: no workspace yet ──
+const WhCreate = ({ auth, onCreated }) => {
+  const SharedAuthScreen = window.OmnifillAuthScreen;
+  const create = async name => {
+    const { ok, data } = await api('POST', '/api/partner/workspace', { name });
+    if (!ok) return { error:data?.error || 'The workspace could not be created. Try again.' };
+    await onCreated();
+    return {};
+  };
+  return <SharedAuthScreen portal="partner" workspaceFor={auth.user.email} onCreateWorkspace={create} onSwitchAccount={auth.logout}/>;
+};
+
 // ── Frame ──
 const WhShell = ({ auth }) => {
   const [screen, setScreen] = useState(whScreenFromPath);
@@ -1088,16 +1102,15 @@ const WhShell = ({ auth }) => {
     },
   };
 
+  if (blocked === 'access' && !me) return <WhCreate auth={auth} onCreated={load}/>;
   if (blocked && !me) {
     return (
       <OfPage>
         <div className="of-stack is-narrow">
-          <h1>{blocked === 'access' ? 'This page is for warehouses' : 'The page could not load'}</h1>
-          {blocked === 'access'
-            ? <p>{auth.user.email} does not belong to a warehouse workspace yet. Write to <a href="mailto:contact@omnifill.net?subject=Warehouse%20workspace">contact@omnifill.net</a> and we set one up. If your warehouse already has one, ask its owner to add you under Settings.</p>
-            : <p>Check your connection and try again.</p>}
+          <h1>The page could not load</h1>
+          <p>Check your connection and try again.</p>
           <div className="of-inline is-wide">
-            {blocked === 'access' ? <a className="of-btn" href="https://dashboard.omnifill.net">Open the seller dashboard</a> : <OfButton Icon={RefreshCw} onClick={() => load().catch(() => {})}>Try again</OfButton>}
+            <OfButton Icon={RefreshCw} onClick={() => load().catch(() => {})}>Try again</OfButton>
             <OfLink Icon={LogOut} onClick={auth.logout}>Sign out</OfLink>
           </div>
         </div>

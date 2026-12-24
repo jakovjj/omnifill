@@ -58,9 +58,10 @@ test('a warehouse workspace sees and handles only the orders sent to it', async 
       db.prepare(`INSERT INTO partner_users (partner_id, user_id, role) VALUES (?, ?, 'owner')`).run(id, id + 1);
     }
     db.prepare(`INSERT INTO partner_clients (partner_id, email, user_id, status, accepted_at) VALUES (1, 'u1@example.com', 1, 'active', datetime('now'))`).run();
+    db.exec(`INSERT INTO products (id, user_id, name, sku) VALUES (1, 1, 'Box', 'BOX')`);
     const order = db.prepare(`
-      INSERT INTO orders (id, user_id, source, source_id, first_name, last_name, email, address_line1, city, postal_code, country, product, qty, amount, currency, status, date)
-      VALUES (?, 1, 'stripe', ?, 'Clara', 'Weiss', 'c@example.com', 'Hauptstrasse 1', 'Berlin', '10719', ?, 'Box', 1, '49.90', 'eur', 'paid', '2026-01-10')`);
+      INSERT INTO orders (id, user_id, source, source_id, first_name, last_name, email, address_line1, city, postal_code, country, product, product_id, qty, amount, currency, status, date)
+      VALUES (?, 1, 'stripe', ?, 'Clara', 'Weiss', 'c@example.com', 'Hauptstrasse 1', 'Berlin', '10719', ?, 'Box', 1, 1, '49.90', 'eur', 'paid', '2026-01-10')`);
     for (const [id, country] of [['DE1', 'DE'], ['DE2', 'DE'], ['US1', 'US']]) order.run(id, `src-${id}`, country);
     db.exec(`INSERT INTO partner_subscriptions (partner_id, status) SELECT id, 'active' FROM partners`);
     db.close();
@@ -157,9 +158,10 @@ test('accepting a warehouse invitation leaves nothing to set up', async () => {
       db.prepare(`INSERT INTO partner_client_invites (client_id, partner_id, email, token_hash, sent_by, expires_at) VALUES (?, 1, ?, ?, 5, datetime('now', '+1 day'))`)
         .run(id, `u${id}@example.com`, createHash('sha256').update(inviteToken(id)).digest('hex'));
     }
+    db.exec(`INSERT INTO products (id, user_id, name, sku) VALUES (1, 1, 'Box', 'BOX')`);
     db.prepare(`
-      INSERT INTO orders (id, user_id, source, source_id, first_name, last_name, address_line1, city, postal_code, country, product, qty, status, date)
-      VALUES ('DE1', 1, 'stripe', 'src-DE1', 'Clara', 'Weiss', 'Hauptstrasse 1', 'Berlin', '10719', 'DE', 'Box', 1, 'paid', '2026-01-10')`).run();
+      INSERT INTO orders (id, user_id, source, source_id, first_name, last_name, address_line1, city, postal_code, country, product, product_id, qty, status, date)
+      VALUES ('DE1', 1, 'stripe', 'src-DE1', 'Clara', 'Weiss', 'Hauptstrasse 1', 'Berlin', '10719', 'DE', 'Box', 1, 1, 'paid', '2026-01-10')`).run();
     db.exec(`INSERT INTO partner_subscriptions (partner_id, status) SELECT id, 'active' FROM partners`);
     db.close();
 
@@ -182,10 +184,12 @@ test('accepting a warehouse invitation leaves nothing to set up', async () => {
       await accept(2);
       assert.deepEqual((await rulesOf(2)).map(rule => [rule.name, rule.partnerId]), [['northdock', 1]]);
 
-      // So is the only warehouse someone has, when it takes every order.
+      // Another name is another company. The seller's own warehouse keeps every order, and the new one waits for its rules.
       await addRule(3, 'My warehouse', []);
       await accept(3);
-      assert.deepEqual((await rulesOf(3)).map(rule => [rule.name, rule.partnerId]), [['My warehouse', 1]]);
+      const [invited, mine] = await rulesOf(3);
+      assert.deepEqual([mine.name, mine.partnerId, mine.criteria.countries, invited.name, invited.partnerId], ['My warehouse', null, [], 'Northdock', 1]);
+      assert.deepEqual([mine.criteria.takesRest, invited.criteria.takesRest, invited.criteria.countries], [true, undefined, ['__NONE__']]);
 
       // Another warehouse keeps its countries, and its orders never move over.
       await addRule(4, 'EU warehouse', ['DE', 'FR']);
@@ -272,9 +276,10 @@ test('a warehouse sees ready orders before they are sent, and they can go out by
       db.prepare(`INSERT INTO partner_users (partner_id, user_id, role) VALUES (?, ?, 'owner')`).run(id, id + 1);
     }
     db.prepare(`INSERT INTO partner_clients (partner_id, email, user_id, status, accepted_at) VALUES (1, 'u1@example.com', 1, 'active', datetime('now'))`).run();
+    db.exec(`INSERT INTO products (id, user_id, name, sku) VALUES (1, 1, 'Box', 'BOX')`);
     const order = db.prepare(`
-      INSERT INTO orders (id, user_id, source, source_id, first_name, last_name, email, address_line1, city, postal_code, country, product, qty, amount, currency, status, date)
-      VALUES (?, 1, 'stripe', ?, 'Clara', 'Weiss', 'c@example.com', ?, 'Berlin', '10719', ?, 'Box', 2, '49.90', 'eur', ?, '2026-01-10')`);
+      INSERT INTO orders (id, user_id, source, source_id, first_name, last_name, email, address_line1, city, postal_code, country, product, product_id, qty, amount, currency, status, date)
+      VALUES (?, 1, 'stripe', ?, 'Clara', 'Weiss', 'c@example.com', ?, 'Berlin', '10719', ?, 'Box', 1, 2, '49.90', 'eur', ?, '2026-01-10')`);
     for (const [id, street, country, status] of [
       ['OK1', 'Hauptstrasse 1', 'DE', 'paid'], ['OK2', 'Hauptstrasse 2', 'DE', 'paid'],
       ['NOSTREET', '', 'DE', 'paid'], ['HELD', 'Hauptstrasse 3', 'DE', 'problem'], ['IGNORED', 'Hauptstrasse 4', 'DE', 'ignored'], ['US1', 'Main St 1', 'US', 'paid'],
@@ -407,6 +412,10 @@ test('a seller can use several warehouses, and each order goes to one of them', 
       // The first one gets everything. The second gets nothing until the seller chooses.
       assert.deepEqual(await join(1), { warehouse:'Northdock' });
       assert.deepEqual(await join(2), { warehouse:'Southdock', needsRules:true, main:'Northdock' });
+      // It holds an incomplete order until the seller turns that off.
+      assert.deepEqual(await takes('Northdock'), { ready:['DE1', 'FR1', 'POSTER', 'US1'], held:['UNKNOWN'] });
+      for (const rule of Object.values(await rules())) assert.deepEqual([rule.criteria.requireProduct, rule.criteria.requireShippingAddress], [true, true]);
+      await change('Northdock', { takesRest:true });
       assert.deepEqual(await takes('Northdock'), { ready:['DE1', 'FR1', 'POSTER', 'UNKNOWN', 'US1'], held:[] });
       assert.deepEqual(await takes('Southdock'), { ready:[], held:[] });
       assert.deepEqual((await as(3)('GET', '/api/partner/work')).data.incoming, []);
@@ -475,6 +484,50 @@ test('a seller can use several warehouses, and each order goes to one of them', 
       // And it can be invited again. No mail server answers here, so the invitation is made but not sent.
       assert.equal((await as(4)('POST', '/api/partner/clients', { emails:['u1@example.com'] })).data.results[0].status, 'email_failed');
     }, { SMTP_HOST:'127.0.0.1', SMTP_PORT:'9', EMAIL_ENABLED:'true' });
+  } finally {
+    rmSync(dir, { recursive:true, force:true });
+  }
+});
+
+test('a warehouse opens its own workspace, and unpaid orders from a file wait until they are paid', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'omnifill-own-'));
+  const dbPath = path.join(dir, 'test.db');
+  try {
+    await withServer(dbPath, async () => {});
+    const db = new DatabaseSync(dbPath);
+    for (const id of [1, 2]) {
+      db.prepare(`INSERT INTO users (id, username, email, password_hash, email_verified) VALUES (?, ?, ?, 'x', 1)`).run(id, `u${id}`, `u${id}@example.com`);
+      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(tokenFor(id), id);
+    }
+    await withServer(dbPath, async () => {
+      const warehouse = as(2);
+      assert.equal((await warehouse('GET', '/api/partner/me')).status, 403);
+      for (const name of ['', 'Win at evil.com', 'https://x', 'me@x']) assert.equal((await warehouse('POST', '/api/partner/workspace', { name })).status, 400, name);
+      assert.equal((await warehouse('POST', '/api/partner/workspace', { name:'  Harbor   Storage ' })).status, 201);
+      const { data } = await warehouse('GET', '/api/partner/me');
+      assert.equal(data.partner.name, 'Harbor Storage');
+      assert.equal(data.role, 'owner');
+      assert.equal(data.receives, false);
+      assert.equal((await warehouse('POST', '/api/partner/workspace', { name:'Second' })).status, 409);
+
+      const seller = as(1);
+      const order = (sourceId, status) => ({ source:'manual', source_id:sourceId, status, firstName:'Ana', lastName:'Test', addressLine1:'Testna 1', city:'Zagreb', postalCode:'10000', country:'HR', product:'Box', qty:1 });
+      const send = async (...orders) => assert.equal((await seller('POST', '/api/orders/import', { orders })).status, 200);
+      const stateOf = id => { const row = db.prepare(`SELECT status, status_raw FROM orders WHERE source_id = ?`).get(id); return `${row.status}/${row.status_raw}`; };
+      await send(order('a', 'pending'), order('b', 'processing'), order('c', 'Partially paid'), order('d', 'paid'));
+      assert.deepEqual(['a', 'b', 'c', 'd'].map(stateOf), ['problem/unpaid', 'paid/processing', 'problem/unpaid', 'paid/paid']);
+      await send(order('a', 'paid'), order('d', 'pending'));
+      assert.deepEqual(['a', 'd'].map(stateOf), ['paid/paid', 'paid/paid']);
+
+      // A new warehouse's file has the whole address.
+      await send({ ...order('e', 'paid'), addressLine2:'Flat 4', state:'California', country:'US' });
+      const { rule } = (await seller('POST', '/api/export-rules', { name:'US', criteria:{ countries:['US'], requireProduct:false } })).data;
+      const { csv } = (await seller('POST', `/api/export-rules/${rule.id}/csv`, { markRouted:false })).data;
+      const [columns, row] = csv.replace('\uFEFF', '').split(/\r?\n/).map(line => line.split(','));
+      const cell = name => row[columns.indexOf(name)];
+      assert.deepEqual([columns.length, cell('Address1'), cell('Address2'), cell('State'), cell('Country')], [13, 'Testna 1', 'Flat 4', 'CA', 'US']);
+    });
+    db.close();
   } finally {
     rmSync(dir, { recursive:true, force:true });
   }

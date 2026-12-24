@@ -524,6 +524,7 @@ const EXPORT_FIELD_DEFS = [
   { key:'blank',         label:'Blank Column',   hint:'Empty placeholder column for partner templates', value:() => '' },
 ];
 
+// The first one is what a new warehouse starts with, the same as DEFAULT_FORMAT in server/file-format.js.
 const EXPORT_PROFILES = [
   {
     id:'generic_3pl',
@@ -535,8 +536,8 @@ const EXPORT_PROFILES = [
     required:['order_id','full_name','address_line1','city','country','product_name','quantity'],
     mapping:[
       ['OrderNumber','order_id'], ['RecipientName','full_name'], ['Email','email'], ['Phone','phone'],
-      ['Address1','address_line1'], ['City','city'], ['PostalCode','postal_code'], ['Country','country'],
-      ['SKU','sku'], ['ItemName','product_name'], ['Quantity','quantity'], ['Currency','currency']
+      ['Address1','address_line1'], ['Address2','address_line2'], ['City','city'], ['State','state'],
+      ['PostalCode','postal_code'], ['Country','country'], ['SKU','sku'], ['ItemName','product_name'], ['Quantity','quantity']
     ],
   },
   {
@@ -696,8 +697,8 @@ const EXPORT_PROFILES = [
     cadence:'Per label batch',
     required:['full_name','address_line1','city','postal_code','country'],
     mapping:[
-      ['Name','full_name'], ['Company','source'], ['Street1','address_line1'], ['City','city'],
-      ['Zip','postal_code'], ['Country','country'], ['Phone','phone'], ['Email','email'],
+      ['Name','full_name'], ['Company','company'], ['Street1','address_line1'], ['Street2','address_line2'], ['City','city'],
+      ['State','state'], ['Zip','postal_code'], ['Country','country'], ['Phone','phone'], ['Email','email'],
       ['OrderId','order_id'], ['SKU','sku'], ['Quantity','quantity']
     ],
   },
@@ -711,8 +712,8 @@ const EXPORT_PROFILES = [
     required:['order_id','full_name','address_line1','city','country','product_name','quantity'],
     mapping:[
       ['Order Number','order_id'], ['Receiver Name','full_name'], ['Receiver Email','email'], ['Receiver Phone','phone'],
-      ['Address Line 1','address_line1'], ['City','city'], ['Postal Code','postal_code'], ['Country','country'],
-      ['Item SKU','sku'], ['Item Description','product_name'], ['Item Quantity','quantity'], ['Currency','currency']
+      ['Address Line 1','address_line1'], ['Address Line 2','address_line2'], ['City','city'], ['State','state'],
+      ['Postal Code','postal_code'], ['Country','country'], ['Item SKU','sku'], ['Item Description','product_name'], ['Item Quantity','quantity'], ['Currency','currency']
     ],
   },
   {
@@ -740,8 +741,9 @@ const EXPORT_PROFILES = [
     cadence:'Backend integration needed',
     required:['order_id','full_name','address_line1','city','country','sku','quantity'],
     mapping:[
-      ['reference_id','order_id'], ['recipient.name','full_name'], ['recipient.email','email'],
-      ['recipient.address.address1','address_line1'], ['recipient.address.city','city'],
+      ['reference_id','order_id'], ['recipient.name','full_name'], ['recipient.email','email'], ['recipient.phone_number','phone'],
+      ['recipient.address.address1','address_line1'], ['recipient.address.address2','address_line2'],
+      ['recipient.address.city','city'], ['recipient.address.state','state'],
       ['recipient.address.zip_code','postal_code'], ['recipient.address.country','country'],
       ['products.reference_id','sku'], ['products.name','product_name'], ['products.quantity','quantity']
     ],

@@ -207,12 +207,25 @@
               <li><strong>Home</strong> shows what needs you today.</li>
               <li><strong>Orders</strong> has every order, sorted into Needs a fix, Ready, and Sent.</li>
               <li><strong>Warehouses</strong> is where you send batches and find old ones.</li>
-              <li><strong>Analytics</strong> shows sales over time, best sellers, and a heatmap of where parcels went.</li>
+              <li><strong>Analytics</strong> shows orders and revenue over time, units sold, and a heatmap of where parcels went.</li>
               <li><strong>Ops Agent</strong> is an assistant you can ask or give work to.</li>
               <li><strong>Products</strong> has your SKUs, stock, and bundles.</li>
               <li><strong>Sources</strong> has your connected shops and file uploads.</li>
               <li><strong>Settings</strong> has your sign-in, business details, emails, AI, and plan.</li>
             </ul>
+          </div>
+        </details>
+        <details id="analytics">
+          <summary>How are the numbers in Analytics counted?</summary>
+          <div class="details-body">
+            <ul>
+              <li><strong>Orders:</strong> every order in the period, except ignored ones. Today counts as one of the days.</li>
+              <li><strong>Revenue:</strong> what buyers paid, minus refunds.</li>
+              <li><strong>Average order:</strong> revenue divided by orders. Orders at 0, such as free replacements, are left out.</li>
+              <li><strong>Waiting to be sent:</strong> orders that are ready right now, whatever period you pick.</li>
+            </ul>
+            <p>The line under each number compares it with the same number of days before. Click a product, source, or country to see its orders. <strong>Download</strong> saves everything on the page as a CSV file.</p>
+            <p><strong>Advanced settings</strong> at the bottom of the page let you compare with a year earlier, group the chart by day, week, or month, show one source, or leave out orders at 0.</p>
           </div>
         </details>
       </section>
@@ -319,7 +332,7 @@
           <div class="details-body">
             <p>Open the order and you see the reason. Usually it is one of these:</p>
             <ul>
-              <li><strong>The address looks wrong or incomplete.</strong> Use the suggestion, type a new address, or keep it as it is.</li>
+              <li><strong>The address looks wrong or incomplete.</strong> That includes a postal code that belongs to another place. Use the suggestion, type a new address, or keep it as it is.</li>
               <li><strong>A product is not matched.</strong> Choose which product it is.</li>
               <li><strong>It looks like a duplicate.</strong> Keep it or ignore it.</li>
               <li><strong>Part of it was refunded.</strong> Decide if it still ships.</li>
@@ -330,7 +343,7 @@
         <details id="address-changes">
           <summary>Does Omnifill change addresses without asking?</summary>
           <div class="details-body">
-            <p>No. It suggests a correction, and you decide.</p>
+            <p>No. It suggests a correction, and you decide. An order with a wrong postal code waits until you do.</p>
           </div>
         </details>
         <details id="duplicate-review">
@@ -364,6 +377,7 @@
           <summary>What if my warehouse only takes CSV files?</summary>
           <div class="details-body">
             <p>That is fine, and it is how most people start. Choose the columns your warehouse wants, their order, the separator and the date style under File format, download the file, and email it to them. If you have a file the warehouse gave you, press Copy from file there and Ops Agent copies its format.</p>
+            <p>Until you change it, the file has one row for each product and these columns: order number, name, email, phone, address line 1 and 2, city, state, postal code, country, SKU, product name and quantity. A field an order does not have stays empty.</p>
             <p>Omnifill can also send orders for you:</p>
             <ul>
               <li>straight to a warehouse that uses Omnifill</li>
@@ -390,7 +404,7 @@
         <details id="undo-batch">
           <summary>I sent a batch by mistake. Can I undo it?</summary>
           <div class="details-body">
-            <p>Yes. Choose <strong>Undo</strong> next to the batch, and its orders are ready to send again. If the warehouse already has the file, tell them too. If your warehouse uses Omnifill, you can undo until it downloads the batch.</p>
+            <p>Yes, for the last batch. Open the warehouse and choose <strong>Mark as not sent</strong> next to it. Its orders are ready to send again. This does not take back a file, so if the warehouse already has it, tell them too. If your warehouse uses Omnifill, you can do this until it downloads the batch.</p>
           </div>
         </details>
         <details id="export-rule-filters">
@@ -417,6 +431,13 @@
             <p>You can set export rules for your first warehouse too. Orders that fit no export rule stay in your account, and you find them on Home under <strong>Not in any warehouse yet</strong>.</p>
             <p>To change the default warehouse, open the export rules of another one and turn on <strong>Default warehouse</strong>. The old one then gets nothing until you set its export rules.</p>
             <p>An order with items from two warehouses is split, and stays open until both parts are sent. If an order fits the export rules of two warehouses, the one you added first gets it, and you see a notice on both. Between two files you download yourself, the file you make first gets it. An item never goes to both.</p>
+          </div>
+        </details>
+        <details id="hold-incomplete">
+          <summary>What happens to incomplete orders?</summary>
+          <div class="details-body">
+            <p>A new warehouse does not get them. An order waits under <strong>Needs review</strong> until every item has a product and the order has a name, street, city, postal code and country. Then it goes out with the next orders.</p>
+            <p>To change this, open the warehouse, then <strong>Export rules</strong> and <strong>Hold incomplete orders</strong>. Warehouses added before 24 December 2026 keep the setting they had.</p>
           </div>
         </details>
         <details id="customer-lists">
@@ -674,7 +695,7 @@
           <summary>How does my warehouse get started?</summary>
           <div class="details-body">
             <ol>
-              <li>Create a login at <a href="https://partner.omnifill.net">partner.omnifill.net</a> and write to <a href="mailto:contact@omnifill.net">contact@omnifill.net</a> so we can set up your workspace.</li>
+              <li>Create an account at <a href="https://partner.omnifill.net/?onboarding=warehouse">partner.omnifill.net</a> and name your warehouse. Your workspace opens right away.</li>
               <li>Open <strong>Import format</strong> and upload a file you import today. <a href="#warehouse-format">Ops Agent copies its format</a>, and every client’s batch then comes like that.</li>
               <li>Under <strong>Clients</strong>, press <strong>Invite a client</strong>. You see the email before it goes out and can add a message. They accept from that email and are connected to you. No answer? Use <strong>Send the invite again</strong> in the three dots next to them.</li>
             </ol>
@@ -744,7 +765,7 @@
           <div class="details-body">
             <p>Ask your warehouse to invite you and press <strong>Accept invitation</strong> in the email. Create your account there, or sign in if you have one. That is all, you are connected.</p>
             <p>You can connect to several warehouses. If you already have one, it keeps its orders. See <a href="#many-warehouses">using more than one warehouse</a>. Nothing is sent until you press <strong>Send</strong> or turn on automatic sending.</p>
-            <p>To send automatically, open <strong>Warehouses</strong> and tick <strong>Send ready orders automatically</strong>. Orders that are ready then go out within minutes. Orders that need a review wait for you. If you undo a batch, automatic sending turns off.</p>
+            <p>To send automatically, open your warehouse under <strong>Warehouses</strong> and tick <strong>Send ready orders automatically</strong>. Orders that are ready then go out within minutes. Orders that need a review wait for you. If you undo a batch, automatic sending turns off.</p>
             <p>After each batch you see when it was picked up, how many orders shipped, and their tracking numbers.</p>
           </div>
         </details>

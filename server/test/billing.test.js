@@ -248,7 +248,7 @@ test('plans, limits and who pays, from checkout to Settings', async () => {
       const plan = async user => (await user('GET', '/api/billing')).data;
 
       const newRule = async (user, name, country) => (await user('POST', '/api/export-rules', {
-        name, destination:name, active:true, criteria:{ countries:[country], paidOnly:true, excludeRouted:true }, mapping:[{ header:'Street', field:'address_line1' }, { header:'Ref', field:'order_id' }],
+        name, destination:name, active:true, criteria:{ countries:[country], paidOnly:true, excludeRouted:true, requireProduct:false }, mapping:[{ header:'Street', field:'address_line1' }, { header:'Ref', field:'order_id' }],
       })).data.rule.id;
 
       // Free plan: every order comes in, 50 a month go out. A file without marking shows no more than that.
@@ -312,7 +312,7 @@ test('plans, limits and who pays, from checkout to Settings', async () => {
 
       // A warehouse without a plan receives nothing. The file counts on the seller's plan.
       const made = await client('POST', '/api/export-rules', {
-        name:'EU', destination:'EU', active:true, criteria:{ countries:['DE'], paidOnly:true, excludeRouted:true }, mapping:[{ header:'Ref', field:'order_id' }],
+        name:'EU', destination:'EU', active:true, criteria:{ countries:['DE'], paidOnly:true, excludeRouted:true, requireProduct:false }, mapping:[{ header:'Ref', field:'order_id' }],
       });
       const ruleId = made.data.rule.id;
       assert.equal((await client('PUT', `/api/export-rules/${ruleId}/partner`, { partnerId:1 })).status, 200);
@@ -356,7 +356,7 @@ test('plans, limits and who pays, from checkout to Settings', async () => {
 
       // Orders the client sends somewhere else use up the client's own plan.
       const own = await client('POST', '/api/export-rules', {
-        name:'US', destination:'US', active:true, criteria:{ countries:['US'], paidOnly:true, excludeRouted:true }, mapping:[{ header:'Street', field:'address_line1' }, { header:'Ref', field:'order_id' }],
+        name:'US', destination:'US', active:true, criteria:{ countries:['US'], paidOnly:true, excludeRouted:true, requireProduct:false }, mapping:[{ header:'Street', field:'address_line1' }, { header:'Ref', field:'order_id' }],
       });
       await importOrders(client, 'f', 5, 'US');
       await client('POST', `/api/export-rules/${own.data.rule.id}/csv`, { markRouted:true });
@@ -386,6 +386,58 @@ test('plans, limits and who pays, from checkout to Settings', async () => {
     });
   } finally {
     stripeServer.close();
+    rmSync(dir, { recursive:true, force:true });
+  }
+});
+
+test('a connected app sees its owner\'s real plan, without admin rights', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'omnifill-app-plan-'));
+  const dbPath = path.join(dir, 'test.db');
+  try {
+    await withServer(dbPath, async () => {});
+    const db = new DatabaseSync(dbPath);
+    const month = new Date().toISOString().slice(0, 7);
+    // 1 is on Free, 2 is an admin. Both sent 60 orders this month.
+    for (const id of [1, 2]) {
+      db.prepare(`INSERT INTO users (id, username, email, password_hash, email_verified) VALUES (?, ?, ?, 'x', 1)`).run(id, `u${id}`, `u${id}@example.com`);
+      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(tokenFor(id), id);
+      for (let i = 0; i < 60; i += 1) db.prepare(`INSERT INTO warehouse_orders (partner_id, user_id, order_id, month, covered) VALUES (0, ?, ?, ?, 0)`).run(id, `u${id}-${i}`, month);
+    }
+    db.prepare(`INSERT OR IGNORE INTO admin_users (email) VALUES ('U2@example.com')`).run();
+    db.close();
+
+    await withServer(dbPath, async () => {
+      const connect = async id => {
+        const user = as(id);
+        await user('PATCH', '/api/agent-interface/settings', { enabled:true, allowedScopes:['dashboard.read', 'routing.read'] });
+        const { data } = await user('POST', '/api/agent-interface/tokens', { name:'App', scopes:['dashboard.read', 'routing.read'] });
+        assert.ok(data.createdToken);
+        return async (name, args = {}) => {
+          const response = await fetch(`http://127.0.0.1:${PORT}/api/mcp`, {
+            method:'POST',
+            headers:{ authorization:`Bearer ${data.createdToken.token}`, 'content-type':'application/json', accept:'application/json, text/event-stream' },
+            body:JSON.stringify({ jsonrpc:'2.0', id:1, method:'tools/call', params:{ name, arguments:args } }),
+          });
+          const { result } = await response.json();
+          return result.isError ? result : JSON.parse(result.content[0].text);
+        };
+      };
+      const [seller, admin] = [await connect(1), await connect(2)];
+      const unlimited = { paid:true, orderLimit:null, ordersRemaining:null, ordersUsed:60 };
+      const free = { paid:false, orderLimit:50, ordersRemaining:0, ordersUsed:60 };
+      for (const [app, id, expected] of [[admin, 2, unlimited], [seller, 1, free]]) {
+        const account = await app('omnifill_get_account');
+        assert.equal(account.isAdmin, false);
+        const own = (await as(id)('GET', '/api/auth/me')).data;
+        assert.deepEqual(account.plan, own.plan);
+        for (const { plan } of [account, await app('omnifill_list_export_rules')]) {
+          for (const [key, value] of Object.entries(expected)) assert.equal(plan[key], value, key);
+        }
+      }
+      const refused = await admin('omnifill_api_request', { method:'GET', path:'/api/admin/users' });
+      assert.equal(refused.isError, true, 'no admin pages through an app');
+    });
+  } finally {
     rmSync(dir, { recursive:true, force:true });
   }
 });

@@ -894,7 +894,8 @@ const OpsAgentScreen = ({ rule = null, desk = null, onClose, onNavigate, onDataC
   const openEntity = useCallback(entity => {
     if (desk?.onEntity) { desk.onEntity(entity); return; }
     if (entity.type === 'order') { setOpenOrderId(entity.id); return; }
-    const screen = { orders:'orders', product:'products', rule:'warehouses' }[entity.type];
+    if (entity.type === 'rule') { onNavigate?.('warehouses', `warehouse=${entity.id}`); return; }
+    const screen = { orders:'orders', product:'products' }[entity.type];
     if (!screen) return;
     setOpenTarget(screen, { id:entity.id, search:entity.search });
     onNavigate?.(screen);

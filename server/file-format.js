@@ -11,6 +11,14 @@ const DATE_FORMATS = ['YYYY-MM-DD', 'YYYY/MM/DD', 'YYYYMMDD', 'DD.MM.YYYY', 'D.M
 const HIDDEN_FIELDS = ['amount', 'currency', 'status'];
 const FIXED = 'fixed';
 
+// What a file has until someone changes its format: all a parcel needs, one row for each product.
+// The same as the first ready-made format in assets/dashboard/00-shared.js. Saved formats keep their own copy.
+const DEFAULT_FORMAT = [
+  ['OrderNumber', 'order_id'], ['RecipientName', 'full_name'], ['Email', 'email'], ['Phone', 'phone'],
+  ['Address1', 'address_line1'], ['Address2', 'address_line2'], ['City', 'city'], ['State', 'state'], ['PostalCode', 'postal_code'], ['Country', 'country'],
+  ['SKU', 'sku'], ['ItemName', 'product_name'], ['Quantity', 'quantity'],
+].map(([header, field]) => ({ header, field }));
+
 const formatDate = (value, format) => {
   const [, year, month, day] = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})/) || [];
   if (!year || !DATE_FORMATS.includes(format)) return value;
@@ -73,7 +81,7 @@ const countryFieldOf = values => (values.every(value => /^[A-Z]{2}$/i.test(value
 // What a parcel cannot do without. The agent says when a file has no column for one of these.
 const NEEDED = [
   ['order number', ['order_id', 'source_id']], ['name', ['full_name', 'last_name']], ['street', ['address_line1', 'street_name']], ['second address line', ['address_line2', 'unit']],
-  ['city', ['city']], ['postal code', ['postal_code', 'postal_code_5']], ['country', COUNTRY_FIELDS], ['product', ['sku', 'product_name']], ['quantity', ['quantity']],
+  ['city', ['city']], ['state', ['state']], ['postal code', ['postal_code', 'postal_code_5']], ['country', COUNTRY_FIELDS], ['product', ['sku', 'product_name']], ['quantity', ['quantity']],
 ];
 const missingIn = columns => NEEDED.filter(([, keys]) => !columns.some(column => keys.includes(column.field))).map(([name]) => name);
 
@@ -129,4 +137,4 @@ const buildFormat = ({ file = null, args = {}, fields, hidden = [], currentSepar
   };
 };
 
-export { DATE_FORMATS, FIXED, HIDDEN_FIELDS, SEPARATORS, buildFormat, dateFormatsOf, formatDate, normalizeFileFormat, readSample };
+export { DATE_FORMATS, DEFAULT_FORMAT, FIXED, HIDDEN_FIELDS, SEPARATORS, buildFormat, dateFormatsOf, formatDate, normalizeFileFormat, readSample };

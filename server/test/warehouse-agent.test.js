@@ -109,9 +109,10 @@ test('the chat of a warehouse works on its own orders, and changes wait for a ye
       INSERT INTO partner_clients (partner_id, email, user_id, status, accepted_at) VALUES (1, 'u1@example.com', 1, 'active', datetime('now'));
       INSERT INTO partner_subscriptions (partner_id, status) VALUES (1, 'active'), (2, 'active');
     `);
+    db.exec(`INSERT INTO products (id, user_id, name, sku) VALUES (1, 1, 'Box', 'BOX')`);
     for (const number of ['1', '2']) {
-      db.prepare(`INSERT INTO orders (id, user_id, source, source_id, first_name, last_name, address_line1, city, postal_code, country, product, qty, amount, currency, status, date)
-        VALUES (?, 1, 'stripe', ?, 'Clara', 'Weiss', 'Example street 1', 'Berlin', '10115', 'DE', 'Box', 1, '49.90', 'eur', 'paid', '2026-01-10')`).run(`O${number}`, `src-${number}`);
+      db.prepare(`INSERT INTO orders (id, user_id, source, source_id, first_name, last_name, address_line1, city, postal_code, country, product, product_id, qty, amount, currency, status, date)
+        VALUES (?, 1, 'stripe', ?, 'Clara', 'Weiss', 'Example street 1', 'Berlin', '10115', 'DE', 'Box', 1, 1, '49.90', 'eur', 'paid', '2026-01-10')`).run(`O${number}`, `src-${number}`);
     }
     db.close();
 

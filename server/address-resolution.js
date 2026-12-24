@@ -191,6 +191,7 @@ export const candidateFromAddressValidation = result => {
   const dpv = clean(result.uspsData?.dpvConfirmation).toUpperCase();
   const components = result.address.addressComponents || [];
   const compMap = componentMap(components);
+  const postalLevel = clean(compMap.get('postal_code')?.confirmationLevel).toUpperCase();
   const hasConfirmedCore = ['SUB_PREMISE', 'PREMISE', 'PREMISE_PROXIMITY', 'ROUTE'].includes(granularity)
     && (compMap.has('route') || compMap.has('premise') || compMap.has('street_number'))
     && Boolean(clean(postal.postalCode) || compMap.has('postal_code'))
@@ -223,7 +224,9 @@ export const candidateFromAddressValidation = result => {
     formatted:result.address.formattedAddress,
     location:result.geocode?.location,
     quality:{ complete:!!verdict.addressComplete, nextAction, granularity, providerConfirmed:true,
-      invalid, reviewRequired, hasSuspicious:suspicious },
+      invalid, reviewRequired, hasSuspicious:suspicious,
+      // Google can hand back the typed postal code without having confirmed it.
+      postalUnconfirmed:/^UNCONFIRMED/.test(postalLevel), postalSuspicious:postalLevel === 'UNCONFIRMED_AND_SUSPICIOUS' },
   });
   // postalAddress is the validation API's canonical field-level result. In
   // particular, regionCode is an ISO code while the country component can be
@@ -351,20 +354,38 @@ const candidateAddressLine1 = (candidate, suffix) => {
   return withRoutingSuffix(base, suffix);
 };
 
-const safeSuggestion = (input, ranked) => {
-  const compatible = ranked.filter(item => item.comparison.streetIdentity === 'exact'
-    && item.comparison.streetType !== 'conflict' && item.comparison.houseNumber === 'exact'
-    && item.comparison.country === 'exact');
+// Google knows this street and house number in this country.
+const isSameDoor = item => item.comparison.streetIdentity === 'exact'
+  && item.comparison.streetType !== 'conflict' && item.comparison.houseNumber === 'exact'
+  && item.comparison.country === 'exact';
+
+// The typed postal code belongs to another place, or Google doubts it and nothing else
+// confirms it. A parcel with a wrong code gets lost, so such an order is held.
+const postalCodeProblem = (input, ranked) => {
+  const usable = ranked.filter(item => !item.candidate.quality?.invalid && item.comparison.country === 'exact');
+  const confirmed = usable.some(item => item.comparison.postcode === 'exact' && !item.candidate.quality?.postalUnconfirmed
+    && (item.comparison.streetIdentity === 'exact' || (item.comparison.houseNumber === 'exact' && item.comparison.city === 'exact')));
+  if (confirmed) return null;
+  const other = usable.find(item => isSameDoor(item) && item.comparison.postcode === 'different');
+  if (other) {
+    return { match:other, reason:`The postal code does not match this address. The customer typed ${input.original.postal_code}, Google has ${other.candidate.fields.postal_code}.` };
+  }
+  const doubted = usable.find(item => item.comparison.postcode === 'exact' && item.candidate.quality?.postalSuspicious);
+  return doubted ? { match:doubted, reason:`Google could not confirm the postal code ${input.original.postal_code} for this address.` } : null;
+};
+
+const safeSuggestion = (input, ranked, otherPostalCode = null) => {
+  const compatible = ranked.filter(isSameDoor);
   if (!compatible.length) return null;
   const strongest = field => compatible.find(item => item.comparison[field] === 'exact') || compatible[0];
   const street = compatible[0];
-  const postcode = strongest('postcode');
+  const postcode = otherPostalCode || strongest('postcode');
   const city = strongest('city');
   const fields = {
     address_line1:candidateAddressLine1(street.candidate, input.comparison.routingSuffix),
     city:city.candidate.fields.city || input.original.city,
     state:city.candidate.fields.state || input.original.state,
-    postal_code:postcode.comparison.postcode === 'exact' ? postcode.candidate.fields.postal_code : input.original.postal_code,
+    postal_code:otherPostalCode || postcode.comparison.postcode === 'exact' ? postcode.candidate.fields.postal_code : input.original.postal_code,
     country:input.original.country,
   };
   return { fields, provenance:{ address_line1:street.candidate.source, city:city.candidate.source,
@@ -386,13 +407,14 @@ export const resolveAddressCandidates = ({ order, candidates = [], providerError
     const comparison = compareAddressCandidate(input, candidate);
     return { candidate, comparison, score:scoreAddressCandidate(candidate, comparison) };
   }).sort((a, b) => b.score - a.score);
-  const safe = safeSuggestion(input, rankedCandidates);
+  const postalProblem = manuallyConfirmed ? null : postalCodeProblem(input, rankedCandidates);
+  const safe = safeSuggestion(input, rankedCandidates, postalProblem?.match.comparison.postcode === 'different' ? postalProblem.match : null);
   const exact = rankedCandidates.find(item => item.score >= 85 && item.comparison.postcode === 'exact'
     && item.comparison.city === 'exact' && !item.candidate.quality?.invalid && !item.candidate.quality?.reviewRequired);
   // Deliverability-first match: Google found a valid map pin in the right
   // country, street, and postal code without a conflicting street type or house
-  // number (e.g. borough/hamlet city alias or rural/named house). Postcode or
-  // street-name disagreements still fall through to `closest_plausible`.
+  // number (e.g. borough/hamlet city alias or rural/named house). Another postal
+  // code is caught by postalCodeProblem, other street names fall through to `closest_plausible`.
   const deliverableMatch = !exact && rankedCandidates.find(item => {
     const c = item.candidate;
     const cmp = item.comparison;
@@ -416,6 +438,15 @@ export const resolveAddressCandidates = ({ order, candidates = [], providerError
   });
   if (manuallyConfirmed) return { decision:'manual_confirmation', status:'valid', action:'accept_confirmed', confirmable:false,
     reason:null, suggestionAvailable:false, suggestedAddress:null, rankedCandidates };
+  if (postalProblem) {
+    const { candidate } = postalProblem.match;
+    const hasSuggestion = !!safe && suggestionDiffers(input, safe.fields);
+    return { decision:'postal_code_mismatch', status:'invalid', action:hasSuggestion ? 'use_closest_address' : 'fix', confirmable:true,
+      reason:postalProblem.reason, suggestionAvailable:hasSuggestion, suggestedAddress:hasSuggestion ? safe.fields : null,
+      fieldProvenance:hasSuggestion ? safe.provenance : candidate.provenance,
+      formatted:hasSuggestion ? Object.values(safe.fields).filter(Boolean).join(', ') : candidate.formatted,
+      lat:candidate.location.lat, lng:candidate.location.lng, rankedCandidates };
+  }
   const verified = exact || deliverableMatch;
   if (verified) {
     const hasSuggestion = !!safe && suggestionDiffers(input, safe.fields);

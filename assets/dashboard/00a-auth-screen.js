@@ -110,21 +110,24 @@
   const AuthScreen = ({
     portal = 'dashboard', initialEmail = '', initialSignup = false, offer = '', invite = null, notice = '',
     onSignup, onLogin, onVerifyEmail, onVerifyMfa, onTransferAuth, onResendVerification, onForgotPassword, onResetPassword,
-    onJoin, onConnect, onDecline, onSwitchAccount,
+    onJoin, onConnect, onDecline, onSwitchAccount, workspaceFor, onCreateWorkspace,
   }) => {
     const config = PORTALS[portal] || PORTALS.dashboard;
     const look = invite ? PORTALS.partner : config;
     const firstStep = invite?.signedInAs ? 'connect' : invite && !invite.hasAccount ? 'signup' : 'signin';
     const [params] = useState(takeAuthParams);
-    // signin | signup | verify | forgot | reset | mfa | transfer, and for an invitation: connect | decline
+    // signin | signup | verify | forgot | reset | mfa | transfer, for an invitation: connect | decline,
+    // and for a signed-in warehouse that has no workspace yet: workspace
     const [step, setStep] = useState(() => {
       if (params.mfaToken) return 'mfa';
       if (params.transferToken) return 'transfer';
       if (invite) return firstStep;
+      if (workspaceFor) return 'workspace';
       return initialSignup && config.canSignUp ? 'signup' : 'signin';
     });
     const [email, setEmail] = useState(invite?.email || initialEmail);
     const [password, setPassword] = useState('');
+    const [warehouseName, setWarehouseName] = useState('');
     const [confirm, setConfirm] = useState('');
     const [code, setCode] = useState('');
     const [recoveryMode, setRecoveryMode] = useState(false);
@@ -249,6 +252,10 @@
       else if (step === 'reset') submitReset();
       else if (step === 'connect') submitInvite(onConnect);
       else if (step === 'decline') submitInvite(onDecline);
+      else if (step === 'workspace') {
+        if (!warehouseName.trim()) setError('Enter the name of your warehouse.');
+        else run(async () => handleResult(await onCreateWorkspace(warehouseName.trim())));
+      }
       else submitCredentials();
     };
 
@@ -263,6 +270,7 @@
         ? { title: 'Enter a recovery code', subtitle: 'One of the codes you saved when you turned on two-step sign-in.', button: 'Continue' }
         : { title: 'Enter your 6-digit code', subtitle: 'It’s in your authenticator app.', button: 'Continue' },
       transfer: { title: 'Signing you in…' },
+      workspace: { title: 'Name your warehouse', subtitle: 'Your clients see it in invites and in their dashboard. You can change it later.', button: 'Create workspace' },
       ...(invite ? inviteCopy(invite) : {}),
     }[step];
     const credentials = step === 'signin' || step === 'signup';
@@ -306,6 +314,11 @@
                     placeholder={signingUp ? passwordHint : ''} value={password} onChange={event => setPassword(event.target.value)}/>
                 )}
 
+                {step === 'workspace' && (
+                  <Field label="Warehouse name" type="text" autoComplete="organization" maxLength={120} value={warehouseName} autoFocus
+                    onChange={event => setWarehouseName(event.target.value)}/>
+                )}
+
                 {step === 'verify' && <CodeInput label="Verification code" value={code} onChange={setCode} onComplete={submitVerify} invalid={!!error} autoFocus/>}
                 {step === 'mfa' && !recoveryMode && <CodeInput label="Authenticator code" value={code} onChange={setCode} onComplete={submitMfa} invalid={!!error} autoFocus/>}
                 {step === 'mfa' && recoveryMode && (
@@ -331,6 +344,7 @@
                 <div className="auth-links">
                   {step === 'connect' && <><button type="button" onClick={onSwitchAccount}>Use another account</button>{decline}</>}
                   {step === 'decline' && back}
+                  {step === 'workspace' && <><button type="button" onClick={() => window.location.assign('https://dashboard.omnifill.net')}>I sell products</button><button type="button" onClick={onSwitchAccount}>Sign out</button></>}
                   {step === 'signin' && (
                     <>
                       <button type="button" onClick={() => goTo('forgot')}>Forgot password?</button>
@@ -352,6 +366,10 @@
                     </>
                   )}
                 </div>
+
+                {step === 'workspace' && (
+                  <p className="auth-legal">Does your warehouse already use Omnifill? Ask its owner to add {workspaceFor} under Settings.</p>
+                )}
 
                 {signingUp && (
                   <p className="auth-legal">

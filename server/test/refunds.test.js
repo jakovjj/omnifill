@@ -170,7 +170,7 @@ test('a file that says refunded stops the order, or warns when a warehouse alrea
         city:'Berlin', postal_code:'10719', country:'DE', product:'Box', qty:1, amount:'49.90', currency:'eur', status, date:'2026-01-10',
       })) });
       const orders = async () => Object.fromEntries((await seller('GET', '/api/orders')).data.map(order => [order.source_id, order]));
-      const rule = async destination => (await seller('POST', '/api/export-rules', { name:destination, destination, active:true, criteria:{ countries:['DE'] }, mapping:[{ header:'Ref', field:'order_id' }, { header:'Street', field:'address_line1' }] })).data.rule.id;
+      const rule = async destination => (await seller('POST', '/api/export-rules', { name:destination, destination, active:true, criteria:{ countries:['DE'], requireProduct:false }, mapping:[{ header:'Ref', field:'order_id' }, { header:'Street', field:'address_line1' }] })).data.rule.id;
 
       await file(['S1', 'S2'], 'paid');
       const ruleId = await rule('EU');

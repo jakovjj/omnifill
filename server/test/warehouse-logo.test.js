@@ -58,8 +58,9 @@ test('a warehouse logo shows wherever its clients see the warehouse', async () =
       INSERT INTO partner_subscriptions (partner_id, status) VALUES (1, 'active');
       INSERT INTO partner_clients (id, partner_id, email, user_id, status, accepted_at) VALUES (1, 1, 'u1@example.com', 1, 'active', datetime('now'));
       INSERT INTO partner_clients (id, partner_id, email, status) VALUES (2, 1, 'new@example.com', 'pending');
-      INSERT INTO orders (id, user_id, source, source_id, first_name, last_name, email, address_line1, city, postal_code, country, product, qty, amount, currency, status, date)
-      VALUES ('DE1', 1, 'stripe', 'src-1', 'Clara', 'Weiss', 'c@example.com', 'Hauptstrasse 1', 'Berlin', '10719', 'DE', 'Box', 1, '49.90', 'eur', 'paid', '2026-01-10');
+      INSERT INTO products (id, user_id, name, sku) VALUES (1, 1, 'Box', 'BOX');
+      INSERT INTO orders (id, user_id, source, source_id, first_name, last_name, email, address_line1, city, postal_code, country, product, product_id, qty, amount, currency, status, date)
+      VALUES ('DE1', 1, 'stripe', 'src-1', 'Clara', 'Weiss', 'c@example.com', 'Hauptstrasse 1', 'Berlin', '10719', 'DE', 'Box', 1, 1, '49.90', 'eur', 'paid', '2026-01-10');
     `);
     db.prepare(`INSERT INTO partner_client_invites (client_id, partner_id, email, token_hash, status, expires_at) VALUES (2, 1, 'new@example.com', ?, 'pending', datetime('now', '+1 day'))`)
       .run(createHash('sha256').update(invite).digest('hex'));

@@ -42,9 +42,9 @@ const useSlidingView = target => {
 };
 
 // Green goes to this warehouse, blue to another one that chose it.
-const RulesMap = ({ name, chosen, taken, restName, counts, onToggle }) => {
+const RulesMap = ({ name, chosen, taken, restName, counts, onToggle, startAt = 'World' }) => {
   const [map, setMap] = useState(null);
-  const [region, setRegion] = useState(0);
+  const [region, setRegion] = useState(() => Math.max(0, RULES_MAP_VIEWS.findIndex(([label]) => label === startAt)));
   const [hover, setHover] = useState(null);
   const boxRef = useRef(null);
   const view = useSlidingView(RULES_MAP_VIEWS[region][1]);

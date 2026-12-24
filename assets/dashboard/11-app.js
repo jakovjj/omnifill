@@ -512,7 +512,7 @@ const Dashboard = ({ tweaks, setTweak, user, notice, onLogout, onUserChange }) =
     orders:    <OrdersScreen orders={ordersWithProductImages} products={products} ordersLoading={loadingOrders} ordersError={ordersError} onUpdateOrder={handleUpdateOrder} onProductsChanged={refreshOrdersAndProducts} onRefresh={() => syncLiveSources({ dueOnly:false })} syncing={syncing} dateFormat={tweaks.dateFormat} onSetDateFormat={v => setTweak('dateFormat', v)} onNavigate={setScreen}/>,
     products:  <ProductsScreen products={products} orders={ordersWithProductImages} ordersLoading={loadingOrders || loadingProducts} onProductsChanged={refreshOrdersAndProducts}/>,
     warehouses: <ExportScreen orders={ordersWithProductImages} products={products} ordersLoading={loadingOrders} onOrdersChanged={refreshFulfillmentSetup} onNavigate={setScreen} agentProps={{ onUpdateOrder:handleUpdateOrder, dateFormat:tweaks.dateFormat, dashboardContext:assistantContext }}/>,
-    analytics: <AnalyticsScreen products={products}/>,
+    analytics: <AnalyticsScreen orders={ordersWithProductImages} products={products} ordersLoading={loadingOrders} onNavigate={setScreen}/>,
     help:      <SupportScreen user={user} screen={screen} orders={ordersWithProductImages} products={products}/>,
     settings:  <SettingsScreen user={user} onUserChange={onUserChange} onNavigate={setScreen}/>,
     'adobe-commerce-setup': <AdobeCommerceSetupScreen onNavigate={setScreen}/>,

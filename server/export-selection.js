@@ -134,11 +134,12 @@ export const selectShippingRows = ({ rows, rule, sends, matches, includeSent = f
   return result;
 };
 
-// A list (ad audience, mailing list) only remembers its own exports.
+// A list (ad audience, mailing list) only remembers its own exports. It has nowhere to show a
+// held order, so the "Hold incomplete orders" options do not count here.
 export const selectListRows = ({ rows, rule, sends, matches, includeSent = false }) => {
   const result = { rows:[], held:[], alreadySentIds:[] };
   for (const [orderId, orderRows] of groupRowsByOrder(rows)) {
-    const matched = orderRows.filter(row => matches(row, rule));
+    const matched = orderRows.filter(row => matches(row, lenient(rule)));
     if (!matched.length) continue;
     const sent = (sends.get(orderId) || []).some(send => send.ruleId === rule.id);
     if (sent) result.alreadySentIds.push(orderId);

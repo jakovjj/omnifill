@@ -76,6 +76,8 @@ export const createGoogleAddressProvider = ({ apiKey, referer = '', fetchImpl = 
     const validationResolvedOnMap = !!first
       && !first.quality?.invalid
       && !first.quality?.reviewRequired
+      // One more look decides whether an unconfirmed postal code is the right one.
+      && !first.quality?.postalUnconfirmed
       && hasCoords
       && validationComparison?.country === 'exact'
       && validationComparison?.streetType !== 'conflict'

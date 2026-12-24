@@ -67,8 +67,9 @@ export const readStripeSubscription = (data, { prices = {} } = {}) => {
   };
 };
 
+// isAdmin(userId) is asked here, not read from the request: a connected app has no admin rights, but its owner's plan is the same.
 // onCoverageEnds(partnerId, date) tells the clients that from that day they pay for themselves.
-export const createBilling = ({ db, now = () => new Date(), freeOrderLimit = 50, isPaid, onCoverageEnds = () => {} }) => {
+export const createBilling = ({ db, now = () => new Date(), freeOrderLimit = 50, isPaid, isAdmin = () => false, onCoverageEnds = () => {} }) => {
   for (const column of ['tier TEXT', 'price_cents INTEGER', 'ends INTEGER NOT NULL DEFAULT 0', 'next_tier TEXT', 'given TEXT']) {
     try { db.exec(`ALTER TABLE subscriptions ADD COLUMN ${column}`); } catch {}
   }
@@ -190,13 +191,14 @@ export const createBilling = ({ db, now = () => new Date(), freeOrderLimit = 50,
   const sellerTerms = (sub, paid) => (!paid ? { ...PLANS.free, included:freeOrderLimit } : ['business', 'scale'].includes(sub?.tier) ? PLANS[sub.tier] : UNLIMITED);
 
   const sellerPlan = (user, sub) => {
-    const paid = !!user.is_admin || isPaid(sub);
+    const admin = isAdmin(user.user_id);
+    const paid = admin || isPaid(sub);
     // An admin, or a plan that has ended: nothing of the old plan counts.
     const running = isPaid(sub) ? sub : null;
     const terms = sellerTerms(running, paid);
     const warehouses = connectedWarehouses(user.user_id);
     return {
-      paid, running, terms, warehouses, used:sellerOrders(user.user_id),
+      admin, paid, running, terms, warehouses, used:sellerOrders(user.user_id),
       addressChecksPerDay: terms.addressChecksPerDay || (warehouses.some(warehouse => warehouse.pays) ? PLANS.warehouse.addressChecksPerDay : null),
     };
   };
@@ -373,7 +375,7 @@ export const createBilling = ({ db, now = () => new Date(), freeOrderLimit = 50,
     return {
       ...view,
       // What comes back when a paid plan is cancelled: access given by hand, or an admin's.
-      freeAccess: !!user.is_admin || !!sub?.given,
+      freeAccess: plan.admin || !!sub?.given,
       warehouses: plan.warehouses.map(({ id, name, pays, until }) => ({ id, name, pays, until, orders:coveredOrders(user.user_id, id) })),
       messages: { used:messagesUsed(user.user_id), included:plan.terms.messages },
       upgrade: plan.paid ? null : { ...PLANS.business.price, included:PLANS.business.included, extraCents:PLANS.business.extraCents, messages:PLANS.business.messages },

@@ -16,6 +16,8 @@ const ofDate = value => {
   });
 };
 
+const ofPeriod = ({ from, to }) => (from === to ? `from ${ofDate(from)}` : `from ${ofDate(from)} to ${ofDate(to)}`);
+
 // The bar across the top. On phones the menu bar takes its place.
 const OfTopBar = ({ children }) => (
   <header className="of-topbar">
@@ -498,21 +500,25 @@ const ReportBars = ({ rows, money }) => {
   const total = rows.reduce((sum, row) => sum + row.value, 0) || 1;
   return (
     <>
-      {(all ? rows : rows.slice(0, 6)).map(row => (
-        <div key={row.id} className="of-bar">
-          {row.icon}
-          <span className="of-bar-name">{row.name}</span>
-          <span className="of-bar-line"><i style={{ width:`${Math.max(1, (row.value / most) * 100)}%` }}/></span>
-          <span className="of-strong">{money ? reportMoney(row.value, money) : row.value.toLocaleString('en-US')}</span>
-          <span className="of-muted">{Math.round((row.value / total) * 100)}%</span>
-        </div>
-      ))}
+      {(all ? rows : rows.slice(0, 6)).map(row => {
+        const Element = row.onClick ? 'button' : 'div';
+        return (
+          <Element key={row.id} className="of-bar" {...(row.onClick ? { type:'button', title:'Show these orders', onClick:row.onClick } : {})}>
+            {row.icon}
+            <span className="of-bar-name">{row.name}</span>
+            <span className="of-bar-line"><i style={{ width:`${Math.max(1, (row.value / most) * 100)}%` }}/></span>
+            <span className="of-strong">{money ? reportMoney(row.value, money) : row.value.toLocaleString('en-US')}</span>
+            <span className="of-muted">{Math.round((row.value / total) * 100)}%</span>
+          </Element>
+        );
+      })}
       {rows.length > 6 && <OfLink onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${rows.length}`}</OfLink>}
     </>
   );
 };
 
-const ReportChart = ({ rows, metric, currency }) => {
+// A line per day, or bars when a row has its own label, such as a week.
+const ReportChart = ({ rows, metric, currency, bars = false, label = metric === 'revenue' ? 'Revenue per day' : 'Orders per day' }) => {
   const canvas = useRef(null);
   const [problem, setProblem] = useState('');
   useEffect(() => {
@@ -524,10 +530,13 @@ const ReportChart = ({ rows, metric, currency }) => {
       const line = getComputedStyle(canvas.current).getPropertyValue('--chart').trim();
       const tick = { font:{ family:'Inter, sans-serif', size:12 }, color:'#5B6675' };
       chart = new window.Chart(canvas.current, {
-        type:'line',
+        type:bars ? 'bar' : 'line',
         data:{
-          labels:rows.map(row => ofDate(row.date)),
-          datasets:[{
+          labels:rows.map(row => row.label || ofDate(row.date)),
+          datasets:[bars ? {
+            data:rows.map(row => row.value),
+            backgroundColor:line, hoverBackgroundColor:line, borderRadius:4, maxBarThickness:96, categoryPercentage:0.9, barPercentage:rows.length > 45 ? 0.8 : 0.92,
+          } : {
             data:rows.map(row => row.value),
             borderColor:line, borderWidth:2, tension:0.08, fill:false,
             pointRadius:rows.length > 30 ? 0 : 3, pointHoverRadius:4, pointHitRadius:18,
@@ -537,9 +546,9 @@ const ReportChart = ({ rows, metric, currency }) => {
         options:{
           responsive:true, maintainAspectRatio:false, animation:false,
           interaction:{ mode:'index', intersect:false },
-          plugins:{ legend:{ display:false }, tooltip:{ displayColors:false, callbacks:{ label:item => format(item.raw) } } },
+          plugins:{ legend:{ display:false }, tooltip:{ displayColors:false, callbacks:{ title:([item]) => rows[item.dataIndex].title || item.label, label:item => format(item.raw) } } },
           scales:{
-            x:{ grid:{ display:false }, border:{ color:'#E5EAF0' }, ticks:{ ...tick, maxTicksLimit:8, maxRotation:0 } },
+            x:{ grid:{ display:false }, border:{ color:'#E5EAF0' }, ticks:{ ...tick, maxTicksLimit:bars ? 14 : 8, maxRotation:0 } },
             y:{
               beginAtZero:true, grid:{ color:'#E5EAF0' }, border:{ display:false },
               ticks:{ ...tick, maxTicksLimit:6, precision:0, callback:value => metric === 'revenue' ? reportMoney(value, currency).replace(/\.00$/, '') : value },
@@ -549,8 +558,8 @@ const ReportChart = ({ rows, metric, currency }) => {
       });
     }).catch(() => { if (active) setProblem('The chart could not be loaded.'); });
     return () => { active = false; chart?.destroy(); };
-  }, [rows, metric, currency]);
-  return problem ? <p className="of-bad">{problem}</p> : <div className="of-chart"><canvas ref={canvas} role="img" aria-label={metric === 'revenue' ? 'Revenue per day' : 'Orders per day'}/></div>;
+  }, [rows, metric, currency, bars]);
+  return problem ? <p className="of-bad">{problem}</p> : <div className="of-chart"><canvas ref={canvas} role="img" aria-label={label}/></div>;
 };
 
 // A tab left open keeps running the old page. Say so once a newer one is live.

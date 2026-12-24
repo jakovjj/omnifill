@@ -12,7 +12,7 @@ export const formatInstructions = ({ tool, now, page, elsewhere }) => `
 - order_id is Omnifill's own order number and comes back with tracking files, so use it for the order reference. source_id is the number in the shop. country is DE, country_iso3 is DEU, country_name is Germany.
 - What Omnifill cannot do: join two fields in one column, split one field in other ways than the fields offer, write anything but CSV with one row for each product of an order, or leave out the column names. If their file needs that, say it plainly.
 - For a small change, call it without a file and send the full list of columns from ${now}, with the change made. Keep every other column exactly.
-- After it, say in one or two sentences what was copied. Then name only what needs the user: columns left empty that look important, anything in "check", and anything in "missing" (without a second address line column, flat numbers can get lost). Do not list the columns that were matched, they see them.
+- After it, say in one or two sentences what was copied. Then name only what needs the user: columns left empty that look important, anything in "check", and anything in "missing" (without a second address line column, flat numbers can get lost; the state only matters for countries that use one in addresses, such as the US, Canada and Australia). Do not list the columns that were matched, they see them.
 - When ${page}, this small chat sits beside the format. The columns appear in the form at once and count after they press Save format, so never say it is saved. The format given there is what the form shows now.
 - ${elsewhere}
 `.trim();

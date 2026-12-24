@@ -1,6 +1,8 @@
 // Turns an attached order file into orders. The Ops Agent only decides what the columns
 // mean. The rows are read here, so a long file is complete and no value is retyped by a model.
 
+import { isShippingColumn, isUnpaidWord } from './payment-status.js';
+
 const TABLE_FILE_RE = /\.(csv|tsv|txt|xlsx)$/i;
 const FULL_TABLE_ROWS = 50;
 const SAMPLE_ROWS = 15;
@@ -207,6 +209,7 @@ const ordersFromFile = (file, args = {}, { normalizeStatus, isStated, statedText
   const statusOf = value => {
     const mapped = statusValues.get(value.toLowerCase());
     if (mapped) return mapped;
+    if (isUnpaidWord(value)) return isShippingColumn(columns.status) ? 'paid' : 'unpaid';
     return value && normalizeStatus(value).known ? value : null;
   };
 

@@ -82,6 +82,9 @@ test('a list remembers only its own exports and never affects a warehouse', () =
   const list = rule(9, {}, { mapping:[{ field:'email' }] });
   assert.deepEqual(ids(selectListRows({ rows, rule:list, sends, matches }).rows), ['B:1']);
   assert.deepEqual(ids(selectShippingRows({ rows, rule:rule(1), sends, matches }).rows), ['A:1']);
+  // It cannot show a held order, so it never drops one for being incomplete.
+  const strict = rule(9, { requireShippingAddress:true }, { mapping:[{ field:'email' }] });
+  assert.deepEqual(ids(selectListRows({ rows:[line('C', 1, { address_line1:'' })], rule:strict, sends, matches }).rows), ['C:1']);
 });
 
 test('the order list holds an order for the same reasons as the exports', () => {

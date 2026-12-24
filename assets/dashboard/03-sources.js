@@ -252,6 +252,11 @@ const splitSmartName = fullName => {
   return { firstName:parts[0] || '', lastName:parts.slice(1).join(' ') || '' };
 };
 
+// "Pending" in a column about shipping says nothing about the money.
+const smartStatusFrom = (header, value) => (
+  !value || (/fulfil|shipping|shipment|delivery/i.test(header) && /^(pending|on[ _-]?hold|no|false)$/i.test(value)) ? 'paid' : value
+);
+
 const smartOrdersFromRows = (rows, mapping, source) => {
   const valueFor = (row, key) => {
     const header = mapping[key];
@@ -297,7 +302,7 @@ const smartOrdersFromRows = (rows, mapping, source) => {
         qty: quantity,
         amount: smartMoneyAmount(amountRaw),
         currency,
-        status: valueFor(row, 'status') || 'paid',
+        status: smartStatusFrom(mapping.status, valueFor(row, 'status')),
         rawJson: { smartCsv: true, source, rowNumber: index + 1, row, mapping },
         items: [],
       });

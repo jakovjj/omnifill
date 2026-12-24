@@ -3,7 +3,7 @@ const EXPORT_RULE_INITIAL = {
   name: '',
   destination: '',
   active: true,
-  criteria: { productIds: [], sources: [], countries: [], states: [], paidOnly: true, excludeRouted: true, datePreset: '', dateFrom: '', dateTo: '', minQuantity: '', maxQuantity: '', notProductIds: [], notSources: [], postalCodes: [], notPostalCodes: [], minValue: '', maxValue: '', valueCurrency: '', minWeight: '', maxWeight: '', requireProduct: false, requireShippingAddress: false },
+  criteria: { productIds: [], sources: [], countries: [], states: [], paidOnly: true, excludeRouted: true, datePreset: '', dateFrom: '', dateTo: '', minQuantity: '', maxQuantity: '', notProductIds: [], notSources: [], postalCodes: [], notPostalCodes: [], minValue: '', maxValue: '', valueCurrency: '', minWeight: '', maxWeight: '', requireProduct: true, requireShippingAddress: true },
   mapping: EXPORT_PROFILES[0].mapping.map(([header, field]) => ({ header, field })),
   separator: 'comma',
 };
@@ -173,7 +173,13 @@ const ExportBatchList = ({ ruleId, shipping, refreshKey, onChanged, onError }) =
             : <span className="of-warn">Downloaded, {ofPlural(batch.openCount, 'order')} not marked as sent</span>}</>}
         >
           {!batch.sent && <OfButton disabled={busy} onClick={() => run(batch, 'mark-sent', data => onChanged(`${ofPlural(data.orderCount, 'order')} marked as sent.`))}>Mark as sent</OfButton>}
-          {batch.canUndo && <OfLink disabled={busy} title={batch.method === 'partner' ? 'Possible until the warehouse picks it up' : 'For a file that never reached the warehouse'} onClick={() => run(batch, 'undo', data => onChanged(`Undone. ${ofPlural(data.orderCount, 'order')} can be sent again.${data.autoStopped ? ' Automatic sending is off now.' : ''}`))}>Undo</OfLink>}
+          {batch.canUndo && (
+            <OfConfirm
+              label="Mark as not sent" yes="Mark as not sent" disabled={busy}
+              question={`${ofPlural(batch.orderCount, 'order')} can then be sent again.`}
+              onConfirm={() => run(batch, 'undo', data => onChanged(`${ofPlural(data.orderCount, 'order')} marked as not sent.${data.autoStopped ? ' Automatic sending is off now.' : ''}`))}
+            />
+          )}
           <OfLink Icon={Download} disabled={busy} onClick={() => run(batch, 'csv', data => saveTextFile(data.csv, data.filename))}>Download again</OfLink>
         </OfRow>
       ))}
@@ -414,6 +420,93 @@ const ExportInvoiceBatch = ({ rule, onClose, onNavigate, onComplete }) => {
   );
 };
 
+// What waits at a warehouse, so the list already says which one to open.
+const warehouseWaiting = (rule, orders) => {
+  const outside = ofOutsideDates(orders, rule);
+  if (rule.matchCount) return [rule.shipping ? 'of-ok' : 'of-muted', `${ofPlural(rule.matchCount, 'order')} ${rule.shipping ? 'ready' : 'not downloaded yet'}`];
+  if (rule.heldCount) return ['of-warn', `${rule.heldCount} held until fixed`];
+  if (rule.overLimitCount) return ['of-warn', `${ofPlural(rule.overLimitCount, 'order')} over your free plan`];
+  if (outside) return ['of-warn', `${ofPlural(outside, 'order')} outside its dates`];
+  return ['of-muted', 'Nothing waiting'];
+};
+
+// All warehouses and their last batches, beside a map of who ships where. Pointing at a warehouse shows its countries in green.
+const WarehousesOverview = ({ rules, orders, onOpen, onAdd, addDisabled }) => {
+  const warehouses = rules.filter(rule => rule.shipping && rule.criteria?.allOrders !== true);
+  const [pointedId, setPointedId] = useState(null);
+  const [batches, setBatches] = useState(null);
+  const ids = warehouses.map(rule => rule.id).join();
+  useEffect(() => {
+    let current = true;
+    Promise.all(warehouses.map(rule => api('GET', `/api/export-rules/${rule.id}/batches`).then(({ ok, data }) => (ok ? data.batches || [] : []).map(batch => ({ ...batch, rule })))))
+      .then(lists => { if (current) setBatches(lists.flat().filter(batch => batch.sent).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 5)); });
+    return () => { current = false; };
+  }, [ids]);
+  const nameOf = rule => rule.name || rule.destination;
+  const chosenBy = rule => {
+    const countries = rule.criteria?.countries || [];
+    return countries.includes(NO_COUNTRIES_SELECTED) ? [] : countries.length ? countries : ALL_COUNTRY_CODES;
+  };
+  const shown = warehouses.find(rule => rule.id === pointedId) || warehouses[0];
+  const taken = new Map(warehouses.filter(rule => rule !== shown && !rule.criteria?.takesRest).flatMap(rule => chosenBy(rule).map(code => [code, nameOf(rule)])));
+  const rest = warehouses.find(rule => rule !== shown && rule.criteria?.takesRest);
+  if (rest) for (const code of ALL_COUNTRY_CODES) if (!taken.has(code)) taken.set(code, nameOf(rest));
+  const counts = {};
+  for (const order of orders) if (!isIgnoredDashboardOrder(order)) counts[order.country] = (counts[order.country] || 0) + 1;
+  const countries = !shown ? ALL_COUNTRY_CODES.filter(code => counts[code]) : shown.criteria?.takesRest ? ALL_COUNTRY_CODES.filter(code => !taken.has(code)) : chosenBy(shown);
+  // A map of one continent when nobody ships further.
+  const continents = [...new Set([...countries, ...taken.keys()].map(code => ALL_COUNTRIES.find(country => country.code === code)?.continent))];
+  return (
+    <div className="of-warehouses">
+      <div>
+        <section className="of-section" onPointerLeave={() => setPointedId(null)}>
+          <h2>{warehouses.length > 1 ? `${warehouses.length} warehouses` : warehouses.length ? 'Your warehouse' : 'Add your first warehouse'}</h2>
+          {!warehouses.length && (
+            <>
+              <OfRow Icon={SlidersHorizontal} title="Choose its orders" detail="By country, product, shop and more"/>
+              <OfRow Icon={FileSpreadsheet} title="Set its file format" detail="Pick the columns, or copy them from a file it already takes"/>
+              <OfRow Icon={Zap} title="Send the first batch" detail="Download the file, or connect SFTP, ShipBob or a warehouse that uses Omnifill"/>
+              <div style={{ padding:'14px 0 28px' }}><OfButton primary Icon={Plus} onClick={onAdd} disabled={addDisabled}>Add a warehouse</OfButton></div>
+            </>
+          )}
+          {rules.map(rule => {
+            const [tone, text] = warehouseWaiting(rule, orders);
+            const isList = rule.criteria?.allOrders === true;
+            return (
+              <div key={rule.id} onPointerEnter={() => setPointedId(rule.id)} onFocus={() => setPointedId(rule.id)}>
+                <OfRow
+                  Icon={isList ? FileSpreadsheet : Warehouse} logo={rule.partnerLogo} title={nameOf(rule)}
+                  detail={isList ? 'A file of all your orders' : [homeRuleRegion(rule), rule.lastSentAt ? `Last batch ${ofDate(rule.lastSentAt)}` : 'No batches yet'].join('. ')}
+                  onClick={() => onOpen(rule.id)}
+                >
+                  <span className={tone}>{text}</span>
+                  <ChevronRight size={18} strokeWidth={1.8}/>
+                </OfRow>
+              </div>
+            );
+          })}
+        </section>
+        {warehouses.length > 0 && batches && (
+          <section className="of-section">
+            <h2>Latest batches</h2>
+            {!batches.length && <OfRow Icon={FileText} title="No batches yet" detail="Every batch you send shows up here, with its date and orders"/>}
+            {batches.map(batch => (
+              <OfRow key={batch.id} Icon={FileText} title={exportTime(batch.createdAt)} detail={`${nameOf(batch.rule)}. ${EXPORT_METHOD_LABELS[batch.method] || 'Sent'}`} onClick={() => onOpen(batch.rule.id)}>
+                <span className="of-muted">{ofPlural(batch.orderCount, 'order')}</span>
+                <ChevronRight size={18} strokeWidth={1.8}/>
+              </OfRow>
+            ))}
+          </section>
+        )}
+      </div>
+      <section className="of-section">
+        <h2>{warehouses.length > 1 ? 'Where they ship' : shown ? 'Where it ships' : 'Where your orders go'}</h2>
+        <RulesMap startAt={continents.length === 1 ? continents[0] : 'World'} name={shown ? nameOf(shown) : 'Countries you sell to'} chosen={new Set(countries)} taken={taken} restName="" counts={counts} onToggle={null}/>
+      </section>
+    </div>
+  );
+};
+
 // The Ops Agent can save rules while the form next to it has unsaved picks. Picks it did not touch stay.
 const keepUnsavedPicks = (form, before, saved) => {
   const changed = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
@@ -432,6 +525,9 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
   const [rulesPageId] = useState(() => Number(new URLSearchParams(window.location.search).get('rules')) || null);
   // /warehouses?format=12 is its file format page.
   const [formatPageId] = useState(() => Number(new URLSearchParams(window.location.search).get('format')) || null);
+  // /warehouses?warehouse=12 is one warehouse. Without any of them the page lists all warehouses.
+  const [warehousePageId] = useState(() => Number(new URLSearchParams(window.location.search).get('warehouse')) || null);
+  const pageId = rulesPageId || formatPageId || warehousePageId;
   const [chatOpen, setChatOpen] = useState(false);
   const [rules, setRules] = useState([]);
   const [fields, setFields] = useState(EXPORT_FIELD_DEFS.map(f => ({ key:f.key, label:f.label })));
@@ -518,11 +614,7 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
           if (opts.before) setForm(form => keepUnsavedPicks(form, opts.before, ruleToForm(nextSelected)));
           else if (!opts.preserveForm) setForm(ruleToForm(nextSelected));
         } else {
-          const firstRule = nextRules.find(rule => rule.criteria?.allOrders !== true) || nextRules[0] || null;
-          setSelectedId(firstRule?.id || null);
-          if (firstRule && !opts.preserveForm) {
-            setForm(ruleToForm(firstRule));
-          }
+          setSelectedId(null);
         }
       } else if (!silent) {
         setLoadError(data?.error || 'Your warehouses could not load. Nothing was changed.');
@@ -542,7 +634,7 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
     setCsvFormatsLoading(false);
   }, []);
 
-  useEffect(() => { loadRules(rulesPageId || formatPageId || takeOpenTarget('warehouses')?.id || null); }, []);
+  useEffect(() => { loadRules(pageId); }, []);
   useEffect(() => { loadCsvFormats(); }, []);
 
   useEffect(() => {
@@ -611,18 +703,7 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
       setCreateError(data?.error || 'Could not add the warehouse.');
       return;
     }
-    const created = data.rule;
-    setRules(prev => [created, ...prev.filter(rule => rule.id !== created.id)]);
-    setSelectedId(created.id);
-    setForm(ruleToForm(created));
-    await loadRules(created.id, { silent:true });
-  };
-
-  const selectRule = rule => {
-    setSelectedId(rule.id);
-    setForm(ruleToForm(rule));
-    setError('');
-    setMessage('');
+    onNavigate?.('warehouses', `warehouse=${data.rule.id}`);
   };
 
   const setCriteria = patch => setForm(f => ({ ...f, criteria:{ ...f.criteria, ...patch } }));
@@ -657,8 +738,6 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
     if (Array.isArray(c.states) && c.states.includes(NO_US_STATES_SELECTED) && String(order.country || '').toUpperCase() === 'US') return false;
     if (Array.isArray(c.states) && c.states.length && !c.states.includes(NO_US_STATES_SELECTED) && String(order.country || '').toUpperCase() === 'US' && !c.states.includes(normalizeUsStateCode(order.state))) return false;
     if (!rulesFiltersFit(order, items, c, products)) return false;
-    if (c.requireProduct && !items.every(item => item.product_id)) return false;
-    if (c.requireShippingAddress && ![order.first_name || order.last_name, order.address_line1, order.city, order.postal_code, order.country].every(value => String(value || '').trim())) return false;
     return items.length > 0;
   });
 
@@ -700,13 +779,8 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
   const deleteRule = async () => {
     if (!selectedId) return;
     const { ok } = await api('DELETE', `/api/export-rules/${selectedId}`);
-    if (ok) {
-      setSelectedId(null);
-      setForm({ ...EXPORT_RULE_INITIAL, criteria:{ ...EXPORT_RULE_INITIAL.criteria }, mapping:[...EXPORT_RULE_INITIAL.mapping] });
-      setError('');
-      setMessage('');
-      await loadRules(null);
-    }
+    if (ok) onNavigate?.('warehouses');
+    else setError('That did not work. Try again.');
   };
 
   const refundsNote = data => (data?.refundsUnchecked?.length ? ` ${data.refundsUnchecked.join(' and ')} did not answer, so look there for new refunds yourself.` : '');
@@ -1248,7 +1322,7 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
       ))}
     </>
   );
-  const toWarehouse = () => { setOpenTarget('warehouses', { id:selectedId }); onNavigate?.('warehouses'); };
+  const toWarehouse = () => onNavigate?.('warehouses', `warehouse=${selectedId}`);
   // from is the ready-made format somebody picked. It also names a warehouse that has no name yet.
   const saveFormat = async ({ columns, separator, from }) => {
     const unnamed = !selectedRule.name || /^(Destination #|Warehouse |Unnamed Rule #)\d+$/.test(selectedRule.name);
@@ -1261,10 +1335,10 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
     return { ok, format:{ columns:data.rule.mapping, separator:data.rule.separator || 'comma' } };
   };
 
-  const leaveRules = () => { if (!dirty || confirm('Leave without saving your changes?')) { setOpenTarget('warehouses', { id:selectedId }); onNavigate?.('warehouses'); } };
+  const leaveTo = open => { if (!dirty || confirm('Leave without saving your changes?')) open(); };
 
-  if ((rulesPageId || formatPageId) && initialRulesLoading) {
-    return <OfPage><div role="status" aria-label={formatPageId ? 'Loading file format' : 'Loading export rules'} style={{ display:'grid', gap:18 }}><SkeletonPill width="46%" height={30}/><SkeletonPill width="100%" height={360} style={{ borderRadius:16 }}/></div></OfPage>;
+  if (pageId && initialRulesLoading) {
+    return <OfPage><div role="status" aria-label={formatPageId ? 'Loading file format' : rulesPageId ? 'Loading export rules' : 'Loading warehouse'} style={{ display:'grid', gap:18 }}><SkeletonPill width="46%" height={30}/><SkeletonPill width="100%" height={360} style={{ borderRadius:16 }}/></div></OfPage>;
   }
 
   if (formatPageId && selectedRule && !loadError) {
@@ -1372,7 +1446,7 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
         <div className="of-rules-form">
           <OfPage>
             <header className="of-rules-head">
-              <OfLink Icon={ChevronLeft} onClick={leaveRules}>{name}</OfLink>
+              <OfLink Icon={ChevronLeft} onClick={() => leaveTo(toWarehouse)}>{name}</OfLink>
               <h1>{isList ? `Dates for ${name}` : 'Export rules'}</h1>
               {!isList && <span className="of-rules-ask"><OfButton Icon={MessageSquare} onClick={() => setChatOpen(true)}>Ask Ops Agent</OfButton></span>}
             </header>
@@ -1428,7 +1502,7 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
                 <div className="of-rules-title"><h2>Before sending</h2></div>
                 <div>
                   <OfOpen title="Order dates" detail={timelineSummary === 'All time' ? 'Any date' : timelineSummary}>{datesPanel()}</OfOpen>
-                  {choosing && <OfOpen title="Hold incomplete orders" detail={checksActive ? `${ofPlural(checksActive, 'check')} on` : 'Off'}>{checksPanel()}</OfOpen>}
+                  {selectedRule.shipping && !isList && <OfOpen title="Hold incomplete orders" detail={checksActive ? `${ofPlural(checksActive, 'check')} on` : 'Off'}>{checksPanel()}</OfOpen>}
                 </div>
               </section>
             )}
@@ -1458,105 +1532,110 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
     );
   }
 
+  if (warehousePageId && selectedRule && !loadError) {
+    return (
+      <OfPage>
+        <header className="of-rules-head">
+          <OfLink Icon={ChevronLeft} onClick={() => leaveTo(() => onNavigate?.('warehouses'))}>Warehouses</OfLink>
+          <h1><OfWarehouse name={warehouseName(selectedRule)} logo={selectedRule.partnerLogo}/></h1>
+        </header>
+        {(error || message) && <p className={error ? 'of-bad' : 'of-ok'} role="status" style={{ paddingTop:16 }}>{error || message}</p>}
+        {saveBar()}
+        {ruleNotices(true)}
+        {freePartners.map(partner => (
+          <p key={partner.id} style={{ paddingTop:16 }}><b>{partner.name}</b> is connected to your account. If this is where these orders go, <OfLink onClick={() => { setPanel('sending'); setPart(''); }}>choose it under Sending</OfLink>.</p>
+        ))}
+        {selectedRule.partnerId && !partnerReceives && (
+          <p style={{ paddingTop:16 }}><b>{selectedRule.partnerName}</b> has no Omnifill plan, so it cannot receive orders here. Until it has one, send it the file yourself. These orders count on your plan.</p>
+        )}
+        <section className="of-section">
+          <div className="of-section-head">
+            <div>
+              <h2>{selectedRule.shipping ? 'Next batch' : 'Next file'}</h2>
+              <div className="of-inline" style={{ gap:'2px 14px' }}>
+                <span className={csvReadyCount ? 'of-ok' : 'of-muted'}>{csvReadyCount ? `${ofPlural(csvReadyCount, 'order')} ${selectedRule.shipping ? 'ready' : 'not downloaded yet'}` : ofOutsideDates(orders, selectedRule) > 0 ? 'Nothing in these dates' : 'Nothing waiting'}</span>
+                {ofOutsideDates(orders, selectedRule) > 0 && <span className="of-warn">{ofPlural(ofOutsideDates(orders, selectedRule), 'order')} outside its dates</span>}
+                {csvHeldCount > 0 && <button type="button" className="of-link of-warn" aria-expanded={heldOpen} onClick={() => setHeldOpen(open => !open)}>{csvHeldCount} held until fixed</button>}
+                {selectedRule.overLimitCount > 0 && <button type="button" className="of-link of-warn" onClick={() => onNavigate?.('settings', 'tab=plan')}>{ofPlural(selectedRule.overLimitCount, 'more order')} over your free plan</button>}
+                {csvSentCount > 0 && check('sent', csvIncludeSent, event => setCsvIncludeSent(event.target.checked), <span className="of-muted">Include {csvSentCount} already sent</span>)}
+                {method === 'partner' && partnerAuto()}
+              </div>
+            </div>
+            <div className="of-actions">
+              <OfButton Icon={Download} onClick={() => downloadRuleCsv(false)} disabled={!csvExportCount || dirty || sendBusy}>{selectedRule.shipping ? 'Only download' : 'Download a copy'}</OfButton>
+              <OfButton primary Icon={method === 'none' ? Download : Zap} onClick={sendBatch} disabled={!(method === 'none' ? csvExportCount : csvReadyCount) || dirty || sendBusy}>
+                {method === 'none'
+                  ? (selectedRule.shipping ? `Download and mark as sent` : 'Download new orders')
+                  : csvReadyCount ? `Send ${ofPlural(csvReadyCount, 'order')}` : 'Send'}
+              </OfButton>
+            </div>
+          </div>
+          {heldOpen && csvHeldCount > 0 && (
+            <div className="of-held">
+              {csvHeld.map(item => (
+                <button key={item.orderId} type="button" className="of-row is-compact" onClick={() => onNavigate?.('orders', `filter=review&order=${encodeURIComponent(item.orderId)}`)}>
+                  <span className="of-row-text"><span className="of-strong">{item.orderId}</span> <span className="of-muted">{item.reasons.join(', ')}</span></span>
+                  <span className="of-link">Fix <ArrowRight size={16} strokeWidth={1.8}/></span>
+                </button>
+              ))}
+              {csvHeldCount > csvHeld.length && <p className="of-muted">and {csvHeldCount - csvHeld.length} more</p>}
+            </div>
+          )}
+          <ExportFilePreview ruleId={selectedId} includeSent={csvIncludeSent} refreshKey={rules} total={csvExportCount}/>
+        </section>
+        <ExportBatchList ruleId={selectedId} shipping={selectedRule.shipping} refreshKey={rules} onChanged={async text => { setError(''); setMessage(text); onOrdersChanged?.(); await loadRules(selectedId, { silent:true, preserveForm:true }); }} onError={setError}/>
+        <section className="of-section">
+          <h2>Setup</h2>
+          {setupRow('name', Warehouse, 'Name', form.destination || 'No name', () => field('Name', form.destination, value => setForm(f => ({ ...f, destination:value, name:value })), { placeholder:'For example EU warehouse' }))}
+          <div className="of-setup">
+            <button type="button" className="of-row is-compact" onClick={openRules}>
+              <SlidersHorizontal size={18} strokeWidth={1.8}/>
+              <span className="of-row-text"><span className="of-strong">Export rules</span> <span className="of-muted">{ordersSummary}</span></span>
+              <ArrowRight size={18} strokeWidth={1.8} className="of-turn"/>
+            </button>
+          </div>
+          <div className="of-setup">
+            <button type="button" className="of-row is-compact" onClick={openFormat}>
+              <FileSpreadsheet size={18} strokeWidth={1.8}/>
+              <span className="of-row-text"><span className="of-strong">File format</span> <span className="of-muted">{selectedRule.partnerFormat ? `Set by ${selectedRule.partnerName}` : ofPlural(selectedRule.mapping.length, 'column')}</span></span>
+              <ArrowRight size={18} strokeWidth={1.8} className="of-turn"/>
+            </button>
+          </div>
+          {selectedRule.criteria?.allOrders !== true && setupRow('sending', Zap, 'Sending', `${methodName}${method === 'none' ? '' : autoSend ? ', by itself' : ', when you press Send'}`, sendingPanel)}
+          {setupRow('paperwork', FileText, 'Customs invoices', countriesOnlyEu ? 'Not needed inside the EU' : exportInvoiceMatchedCount ? `${exportInvoiceReadyCount} ready${exportInvoiceSkippedCount ? `, ${exportInvoiceSkippedCount} missing data` : ''}` : 'No orders to invoice', () => (
+            <ExportInvoiceBatch
+              key={selectedId}
+              rule={selectedRule}
+              onClose={() => setPanel('')}
+              onNavigate={onNavigate}
+              onComplete={(invoiceCount, skippedCount) => setMessage(`${ofPlural(invoiceCount, 'invoice')} downloaded${skippedCount ? `, ${ofPlural(skippedCount, 'order')} left out` : ''}.`)}
+            />
+          ))}
+          {setupRow('log', Clock3, 'Log', 'Every download, test and delivery', () => <ExportRuleLog ruleId={selectedId} refreshKey={logsRefreshKey}/>)}
+        </section>
+        {selectedRule.criteria?.allOrders !== true && (
+          <div style={{ paddingTop:24 }}>
+            {confirmDelete
+              ? <div className="of-inline"><span>Delete {selectedRule.name || 'this warehouse'}? {isMain ? 'Its waiting orders stay in Omnifill until another warehouse takes them.' : mainRule && mainRule.id !== selectedId ? `Its waiting orders go to ${warehouseName(mainRule)}.` : 'Its orders stay in Omnifill.'}</span><OfButton danger onClick={deleteRule}>Delete</OfButton><OfLink onClick={() => setConfirmDelete(false)}>Keep it</OfLink></div>
+              : <OfLink Icon={Trash2} onClick={() => setConfirmDelete(true)}>Delete this warehouse</OfLink>}
+          </div>
+        )}
+      </OfPage>
+    );
+  }
+
   return (
     <OfPage>
       <OfHead title="Warehouses" sub="Anywhere you ship from. They do not need an Omnifill account.">
-        <OfButton Icon={Plus} onClick={startNew} disabled={createDisabled}>{creating ? 'Adding' : 'Add a warehouse'}</OfButton>
+        {(warehouses.length > 0 || initialRulesLoading) && <OfButton Icon={Plus} onClick={startNew} disabled={createDisabled}>{creating ? 'Adding' : 'Add a warehouse'}</OfButton>}
       </OfHead>
       {createError && <p className="of-bad" style={{ paddingTop:14 }}>{createError}</p>}
       {initialRulesLoading ? (
         <div className="of-section" role="status" aria-label="Loading warehouses" style={{ display:'grid', gap:18 }}>{[30, 80, 72, 76].map(width => <SkeletonPill key={width} width={`${width}%`} height={18}/>)}</div>
       ) : loadError ? (
-        <div className="of-section"><p className="of-bad" style={{ marginBottom:12 }}>{loadError}</p><OfButton Icon={RefreshCw} onClick={() => loadRules(selectedId)}>Try again</OfButton></div>
+        <div className="of-section"><p className="of-bad" style={{ marginBottom:12 }}>{loadError}</p><OfButton Icon={RefreshCw} onClick={() => loadRules(pageId)}>Try again</OfButton></div>
       ) : (
-        <>
-          <OfTabs label="Warehouses" active={selectedId} tabs={orderedRules.map(rule => ({ id:rule.id, label:<OfWarehouse name={rule.name || rule.destination} logo={rule.partnerLogo}/>, count:rule.matchCount || null }))} onChange={id => selectRule(rules.find(rule => rule.id === id))}/>
-          {selectedRule && (
-            <>
-              {(error || message) && <p className={error ? 'of-bad' : 'of-ok'} role="status" style={{ paddingTop:16 }}>{error || message}</p>}
-              {saveBar()}
-              {ruleNotices(true)}
-              {freePartners.map(partner => (
-                <p key={partner.id} style={{ paddingTop:16 }}><b>{partner.name}</b> is connected to your account. If this is where these orders go, <OfLink onClick={() => { setPanel('sending'); setPart(''); }}>choose it under Sending</OfLink>.</p>
-              ))}
-              {selectedRule.partnerId && !partnerReceives && (
-                <p style={{ paddingTop:16 }}><b>{selectedRule.partnerName}</b> has no Omnifill plan, so it cannot receive orders here. Until it has one, send it the file yourself. These orders count on your plan.</p>
-              )}
-              <section className="of-section">
-                <div className="of-section-head">
-                  <div>
-                    <h2>{selectedRule.shipping ? 'Next batch' : 'Next file'}</h2>
-                    <div className="of-inline" style={{ gap:'2px 14px' }}>
-                      <span className={csvReadyCount ? 'of-ok' : 'of-muted'}>{csvReadyCount ? `${ofPlural(csvReadyCount, 'order')} ${selectedRule.shipping ? 'ready' : 'not downloaded yet'}` : ofOutsideDates(orders, selectedRule) > 0 ? 'Nothing in these dates' : 'Nothing waiting'}</span>
-                      {ofOutsideDates(orders, selectedRule) > 0 && <span className="of-warn">{ofPlural(ofOutsideDates(orders, selectedRule), 'order')} outside its dates</span>}
-                      {csvHeldCount > 0 && <button type="button" className="of-link of-warn" aria-expanded={heldOpen} onClick={() => setHeldOpen(open => !open)}>{csvHeldCount} held until fixed</button>}
-                      {selectedRule.overLimitCount > 0 && <button type="button" className="of-link of-warn" onClick={() => onNavigate?.('settings', 'tab=plan')}>{ofPlural(selectedRule.overLimitCount, 'more order')} over your free plan</button>}
-                      {csvSentCount > 0 && check('sent', csvIncludeSent, event => setCsvIncludeSent(event.target.checked), <span className="of-muted">Include {csvSentCount} already sent</span>)}
-                      {method === 'partner' && partnerAuto()}
-                    </div>
-                  </div>
-                  <div className="of-actions">
-                    <OfButton Icon={Download} onClick={() => downloadRuleCsv(false)} disabled={!csvExportCount || dirty || sendBusy}>{selectedRule.shipping ? 'Only download' : 'Download a copy'}</OfButton>
-                    <OfButton primary Icon={method === 'none' ? Download : Zap} onClick={sendBatch} disabled={!(method === 'none' ? csvExportCount : csvReadyCount) || dirty || sendBusy}>
-                      {method === 'none'
-                        ? (selectedRule.shipping ? `Download and mark as sent` : 'Download new orders')
-                        : csvReadyCount ? `Send ${ofPlural(csvReadyCount, 'order')}` : 'Send'}
-                    </OfButton>
-                  </div>
-                </div>
-                {heldOpen && csvHeldCount > 0 && (
-                  <div className="of-held">
-                    {csvHeld.map(item => (
-                      <button key={item.orderId} type="button" className="of-row is-compact" onClick={() => onNavigate?.('orders', `filter=review&order=${encodeURIComponent(item.orderId)}`)}>
-                        <span className="of-row-text"><span className="of-strong">{item.orderId}</span> <span className="of-muted">{item.reasons.join(', ')}</span></span>
-                        <span className="of-link">Fix <ArrowRight size={16} strokeWidth={1.8}/></span>
-                      </button>
-                    ))}
-                    {csvHeldCount > csvHeld.length && <p className="of-muted">and {csvHeldCount - csvHeld.length} more</p>}
-                  </div>
-                )}
-                <ExportFilePreview ruleId={selectedId} includeSent={csvIncludeSent} refreshKey={rules} total={csvExportCount}/>
-              </section>
-              <ExportBatchList ruleId={selectedId} shipping={selectedRule.shipping} refreshKey={rules} onChanged={async text => { setError(''); setMessage(text); onOrdersChanged?.(); await loadRules(selectedId, { silent:true, preserveForm:true }); }} onError={setError}/>
-              <section className="of-section">
-                <h2>Setup</h2>
-                {setupRow('name', Warehouse, 'Name', form.destination || 'No name', () => field('Name', form.destination, value => setForm(f => ({ ...f, destination:value, name:value })), { placeholder:'For example EU warehouse' }))}
-                <div className="of-setup">
-                  <button type="button" className="of-row is-compact" onClick={openRules}>
-                    <SlidersHorizontal size={18} strokeWidth={1.8}/>
-                    <span className="of-row-text"><span className="of-strong">Export rules</span> <span className="of-muted">{ordersSummary}</span></span>
-                    <ArrowRight size={18} strokeWidth={1.8} className="of-turn"/>
-                  </button>
-                </div>
-                <div className="of-setup">
-                  <button type="button" className="of-row is-compact" onClick={openFormat}>
-                    <FileSpreadsheet size={18} strokeWidth={1.8}/>
-                    <span className="of-row-text"><span className="of-strong">File format</span> <span className="of-muted">{selectedRule.partnerFormat ? `Set by ${selectedRule.partnerName}` : ofPlural(selectedRule.mapping.length, 'column')}</span></span>
-                    <ArrowRight size={18} strokeWidth={1.8} className="of-turn"/>
-                  </button>
-                </div>
-                {selectedRule.criteria?.allOrders !== true && setupRow('sending', Zap, 'Sending', `${methodName}${method === 'none' ? '' : autoSend ? ', by itself' : ', when you press Send'}`, sendingPanel)}
-                {setupRow('paperwork', FileText, 'Customs invoices', countriesOnlyEu ? 'Not needed inside the EU' : exportInvoiceMatchedCount ? `${exportInvoiceReadyCount} ready${exportInvoiceSkippedCount ? `, ${exportInvoiceSkippedCount} missing data` : ''}` : 'No orders to invoice', () => (
-                  <ExportInvoiceBatch
-                    key={selectedId}
-                    rule={selectedRule}
-                    onClose={() => setPanel('')}
-                    onNavigate={onNavigate}
-                    onComplete={(invoiceCount, skippedCount) => setMessage(`${ofPlural(invoiceCount, 'invoice')} downloaded${skippedCount ? `, ${ofPlural(skippedCount, 'order')} left out` : ''}.`)}
-                  />
-                ))}
-                {setupRow('log', Clock3, 'Log', 'Every download, test and delivery', () => <ExportRuleLog ruleId={selectedId} refreshKey={logsRefreshKey}/>)}
-              </section>
-              {selectedRule.criteria?.allOrders !== true && (
-                <div style={{ paddingTop:24 }}>
-                  {confirmDelete
-                    ? <div className="of-inline"><span>Delete {selectedRule.name || 'this warehouse'}? {isMain ? 'Its waiting orders stay in Omnifill until another warehouse takes them.' : mainRule && mainRule.id !== selectedId ? `Its waiting orders go to ${warehouseName(mainRule)}.` : 'Its orders stay in Omnifill.'}</span><OfButton danger onClick={deleteRule}>Delete</OfButton><OfLink onClick={() => setConfirmDelete(false)}>Keep it</OfLink></div>
-                    : <OfLink Icon={Trash2} onClick={() => setConfirmDelete(true)}>Delete this warehouse</OfLink>}
-                </div>
-              )}
-            </>
-          )}
-        </>
+        <WarehousesOverview rules={orderedRules} orders={orders} onAdd={startNew} addDisabled={createDisabled} onOpen={id => onNavigate?.('warehouses', `warehouse=${id}`)}/>
       )}
     </OfPage>
   );
