@@ -14,16 +14,56 @@ const maybeRedirectLegacyAdminPath = () => {
 
 maybeRedirectLegacyAdminPath();
 
+// Back from Google: open what the pricing page asked for, not Home.
+try {
+  const asked = JSON.parse(sessionStorage.getItem(PLAN_ASKED_KEY) || 'null');
+  sessionStorage.removeItem(PLAN_ASKED_KEY);
+  if (asked && window.location.pathname === '/' && Date.now() - asked.at < 15 * 60 * 1000) {
+    const params = new URLSearchParams(window.location.search);
+    params.set('tab', 'plan');
+    if (asked.buy) params.set('buy', asked.buy);
+    window.history.replaceState({}, '', `/settings?${params}`);
+  }
+} catch {}
+
+// Opens Stripe's page for the plan. If that is not possible, for example because the plan is paid already, onStop shows the plan page.
+const OpenCheckout = ({ plan, onStop }) => {
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    params.delete('buy');
+    window.history.replaceState({}, '', `/settings?${params}`);
+    try { sessionStorage.removeItem(PLAN_ASKED_KEY); } catch {}
+    api('POST', '/api/billing/checkout', { plan }).then(({ ok, data }) => {
+      if (ok && data?.url) window.location.href = data.url; else onStop();
+    }).catch(onStop);
+    // The back button of the browser can show this page again as it was left.
+    const onShow = event => { if (event.persisted) onStop(); };
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, []);
+  return (
+    <div role="status" style={{ minHeight:'100vh', display:'grid', placeContent:'center', justifyItems:'center', gap:22, padding:24, background:'#0E4429', color:'#fff', fontFamily:'Inter, sans-serif', textAlign:'center' }}>
+      <img src="/assets/plans/mark-seller.webp" alt="" style={{ width:120 }}/>
+      <div style={{ fontSize:24, fontWeight:800, letterSpacing:'-.02em' }}>Opening the payment page</div>
+      <div style={{ fontSize:16, color:'#C9E8D2' }}>{PLANS_TO_BUY[plan]}</div>
+    </div>
+  );
+};
+
 const DASHBOARD_FEATURE_CHUNKS = [
   '00-ui.js',
+  '00b-file-format.js',
+  '00-plan.js',
   '02-sidebar.js',
   '03-sources.js',
   '04-products.js',
   '05-orders.js',
   '06-export.js',
+  '06a-export-rules.js',
   '07-settings.js',
   '08-analytics.js',
   '09-home.js',
+  '09b-welcome.js',
   '10-support.js',
   '14-setup-guide.js',
   '14a-xlsx-reader.js',
@@ -156,13 +196,17 @@ const isVisibleOnboardingTarget = element => {
 const DEFAULT_SOURCE_SYNC_SETTINGS = { enabled:true, intervalMinutes:10 };
 
 // ─── DASHBOARD SHELL ───────────────────────────────────────────
-const Dashboard = ({ tweaks, setTweak, user, onLogout, onUserChange }) => {
+const Dashboard = ({ tweaks, setTweak, user, notice, onLogout, onUserChange }) => {
   const [screen, setScreenName] = useState(() => pathToScreen(window.location.pathname));
   const [visit, setVisit] = useState(0);
+  const [noticeClosed, setNoticeClosed] = useState(false);
   // The address always carries the page and what is open on it.
+  // The page somebody wants while a file format is not saved yet.
+  const [leaving, setLeaving] = useState(null);
   const setScreen = useCallback((name, query = '') => {
     const next = SCREEN_ALIASES[name] || name;
     const path = screenPath(next, query);
+    if (ofUnsaved.save) { setLeaving(() => () => setScreen(name, query)); return; }
     if (path !== `${window.location.pathname}${window.location.search}`) window.history.pushState({}, '', path);
     setScreenName(next);
     setVisit(count => count + 1);
@@ -174,6 +218,7 @@ const Dashboard = ({ tweaks, setTweak, user, onLogout, onUserChange }) => {
   const [productsLoaded, setProductsLoaded] = useState(false);
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [exportRules, setExportRules] = useState([]);
+  const [currentPlan, setCurrentPlan] = useState(null);
   const [exportRulesLoaded, setExportRulesLoaded] = useState(false);
   const [loadingExportRules, setLoadingExportRules] = useState(true);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -234,6 +279,7 @@ const Dashboard = ({ tweaks, setTweak, user, onLogout, onUserChange }) => {
     setLoadingExportRules(true);
     return api('GET', '/api/export-rules').then(({ ok, data }) => {
       setExportRules(ok && Array.isArray(data?.rules) ? data.rules : []);
+      if (ok && data?.plan) setCurrentPlan(data.plan);
       setExportRulesLoaded(true);
       setLoadingExportRules(false);
     }).catch(() => {
@@ -313,6 +359,12 @@ const Dashboard = ({ tweaks, setTweak, user, onLogout, onUserChange }) => {
 
   useEffect(() => {
     const onPopState = () => {
+      if (ofUnsaved.save) {
+        const wanted = `${window.location.pathname}${window.location.search}`;
+        window.history.pushState({}, '', ofUnsaved.path);
+        setLeaving(() => () => { window.history.pushState({}, '', wanted); onPopState(); });
+        return;
+      }
       setScreenName(pathToScreen(window.location.pathname));
       setVisit(count => count + 1);
     };
@@ -421,25 +473,9 @@ const Dashboard = ({ tweaks, setTweak, user, onLogout, onUserChange }) => {
     [ordersWithProductImages]
   );
   const activeOrderCount = activeOrdersWithProductImages.length;
-  const monthlyOrdersUsedFromOrders = useMemo(() => {
-    const currentMonthStart = new Date();
-    currentMonthStart.setDate(1);
-    currentMonthStart.setHours(0, 0, 0, 0);
-    return ordersWithProductImages.reduce((count, order) => {
-      if (order.deleted) return count;
-      const rawDate = order.created_at || order.createdAt || '';
-      const parsed = rawDate ? new Date(String(rawDate).replace(' ', 'T')) : null;
-      return parsed && !Number.isNaN(parsed.getTime()) && parsed >= currentMonthStart ? count + 1 : count;
-    }, 0);
-  }, [ordersWithProductImages]);
-  const planState = user?.plan || {};
+  // Read again after every batch, so the count is never old.
+  const planState = currentPlan || user?.plan || {};
   const isFreeWorkspace = planState.plan === 'free' && !planState.paid;
-  const freeOrderLimit = Number(planState.orderLimit || 0);
-  const planOrdersUsed = Number(planState.ordersUsed);
-  const freeOrdersUsed = Math.max(
-    0,
-    Number.isFinite(planOrdersUsed) ? Math.max(planOrdersUsed, monthlyOrdersUsedFromOrders) : monthlyOrdersUsedFromOrders
-  );
   const setupOrdersLoading = loadingOrders && ordersWithProductImages.length === 0;
   const setupProductsLoading = loadingProducts && !productsLoaded;
   const setupRulesLoading = loadingExportRules && !exportRulesLoaded;
@@ -475,7 +511,7 @@ const Dashboard = ({ tweaks, setTweak, user, onLogout, onUserChange }) => {
     sources:   <SourcesScreen orders={ordersWithProductImages} ordersLoading={loadingOrders} onOrdersChanged={refreshOrdersAndProducts} onNavigate={setScreen} autoSyncSettings={sourceSyncSettings} onAutoSyncSettingsChange={setSourceSyncSettings}/>,
     orders:    <OrdersScreen orders={ordersWithProductImages} products={products} ordersLoading={loadingOrders} ordersError={ordersError} onUpdateOrder={handleUpdateOrder} onProductsChanged={refreshOrdersAndProducts} onRefresh={() => syncLiveSources({ dueOnly:false })} syncing={syncing} dateFormat={tweaks.dateFormat} onSetDateFormat={v => setTweak('dateFormat', v)} onNavigate={setScreen}/>,
     products:  <ProductsScreen products={products} orders={ordersWithProductImages} ordersLoading={loadingOrders || loadingProducts} onProductsChanged={refreshOrdersAndProducts}/>,
-    warehouses: <ExportScreen orders={ordersWithProductImages} products={products} ordersLoading={loadingOrders} onOrdersChanged={refreshFulfillmentSetup} onNavigate={setScreen}/>,
+    warehouses: <ExportScreen orders={ordersWithProductImages} products={products} ordersLoading={loadingOrders} onOrdersChanged={refreshFulfillmentSetup} onNavigate={setScreen} agentProps={{ onUpdateOrder:handleUpdateOrder, dateFormat:tweaks.dateFormat, dashboardContext:assistantContext }}/>,
     analytics: <AnalyticsScreen products={products}/>,
     help:      <SupportScreen user={user} screen={screen} orders={ordersWithProductImages} products={products}/>,
     settings:  <SettingsScreen user={user} onUserChange={onUserChange} onNavigate={setScreen}/>,
@@ -489,7 +525,8 @@ const Dashboard = ({ tweaks, setTweak, user, onLogout, onUserChange }) => {
     setScreen(nextScreen, query);
   };
   const reviewCount = activeOrdersWithProductImages.filter(order => orderStateOf(order) === 'review').length;
-  const usage = isFreeWorkspace && freeOrderLimit > 0 ? { used:freeOrdersUsed, limit:freeOrderLimit } : null;
+  // Nothing to show while a warehouse pays for everything that goes out.
+  const usage = isFreeWorkspace && planState.orderLimit && (planState.ordersUsed || !planState.warehousePays) ? { used:planState.ordersUsed, limit:planState.orderLimit } : null;
 
   return (
     <div className="dashboard-shell" data-side="seller">
@@ -500,11 +537,18 @@ const Dashboard = ({ tweaks, setTweak, user, onLogout, onUserChange }) => {
         {[...CLIENT_NAV_GROUPS.flat(), ...CLIENT_NAV_FOOT].find(item => item.id === screen)?.label || 'Omnifill'}
       </div>
       <Sidebar active={screen} onNavigate={navigateFromSidebar} user={user} onLogout={onLogout} reviewCount={reviewCount} mobileOpen={mobileNavOpen}/>
+      {leaving && <OfLeavePopup onStay={() => setLeaving(null)} onLeave={() => { setLeaving(null); leaving(); }}/>}
       <div className="dashboard-main">
         <OfTopBar>
-          {usage && <button type="button" onClick={() => setScreen('settings', 'tab=billing')}>{usage.used} of {usage.limit} free orders this month</button>}
+          {usage && <button type="button" onClick={() => setScreen('settings', 'tab=billing')}>{usage.used} of {usage.limit} free orders sent this month</button>}
           {!loadingOrders && activeOrderCount > 0 && <span>{ofPlural(activeOrderCount, 'order')}</span>}
         </OfTopBar>
+        {notice && !noticeClosed && (
+          <div className="of-news" role="status">
+            <span>{notice}</span>
+            <button type="button" className="of-icon" aria-label="Close" onClick={() => setNoticeClosed(true)}><X size={18} strokeWidth={1.8}/></button>
+          </div>
+        )}
         <div data-dashboard-content="true" style={{ flex:1, overflow: (screen === 'help' || screen === 'ops-agent') ? 'hidden' : 'auto', background:contentBackground }}>
           {loadingOrders && screen === 'orders'
             ? (
@@ -537,7 +581,9 @@ const Dashboard = ({ tweaks, setTweak, user, onLogout, onUserChange }) => {
 const App = () => {
   const { user, loading, signup, login, verifyEmail, verifyMfa, transferAuth, resendVerification, forgotPassword, resetPassword, logout, refreshAuth } = useAuth();
   const { tweaks, setTweak, TweaksPanel } = useTweaks(TWEAK_DEFAULTS);
-  const dashboardFeatures = useDashboardFeatureChunks(!!user);
+  const warehouseInvite = useWarehouseInvite(user, refreshAuth);
+  const [buying, setBuying] = useState(() => planAskedInAddress()?.buy || '');
+  const dashboardFeatures = useDashboardFeatureChunks(!!user && !buying);
 
   useEffect(() => {
     if (!user) return;
@@ -555,13 +601,20 @@ const App = () => {
     window.history.replaceState({}, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
   }, [user?.email]);
 
-  if (loading) {
+  if (loading || warehouseInvite.busy) {
     return <DashboardLoader/>;
   }
 
-  if (!user) {
+  if (!user || warehouseInvite.invite) {
     return (
       <AuthScreen
+        key={user ? 'connect' : warehouseInvite.invite ? 'invite' : 'signin'}
+        invite={warehouseInvite.invite && { ...warehouseInvite.invite, signedInAs:user?.email }}
+        notice={warehouseInvite.notice}
+        onJoin={warehouseInvite.join}
+        onConnect={warehouseInvite.connect}
+        onDecline={warehouseInvite.decline}
+        onSwitchAccount={logout}
         onSignup={(email, password, intent) => signup(email, password, intent)}
         onLogin={(identifier, password) => login(identifier, password)}
         onVerifyEmail={(email, code) => verifyEmail(email, code)}
@@ -573,6 +626,8 @@ const App = () => {
       />
     );
   }
+
+  if (buying) return <OpenCheckout plan={buying} onStop={() => setBuying('')}/>;
 
   if (!dashboardFeatures.ready) {
     if (dashboardFeatures.error) {
@@ -591,7 +646,7 @@ const App = () => {
 
   return (
     <>
-      <Dashboard tweaks={tweaks} setTweak={setTweak} user={user} onLogout={logout} onUserChange={refreshAuth}/>
+      <Dashboard tweaks={tweaks} setTweak={setTweak} user={user} notice={warehouseInvite.notice} onLogout={logout} onUserChange={refreshAuth}/>
       <TweaksPanel>
         <TweakSection title="Colors">
           <TweakColor id="accentBlue"  label="Primary Blue"/>

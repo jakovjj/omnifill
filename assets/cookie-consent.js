@@ -5,6 +5,8 @@
   const STORAGE_KEY = 'omnifill_cookie_consent_v1';
   const CONSENT_COOKIE = 'omnifill_cookie_consent_v1';
   const CONSENT_MAX_AGE_SECONDS = 180 * 24 * 60 * 60;
+  const PORTAL_HOSTS = ['dashboard.omnifill.net', 'partner.omnifill.net', 'admin.omnifill.net'];
+  const IS_PORTAL = PORTAL_HOSTS.includes(window.location.hostname);
   const CONSENT_DENIED = {
     analytics_storage: 'denied',
     ad_storage: 'denied',
@@ -162,7 +164,8 @@
   }
 
   function updateClarityConsent(analytics) {
-    if (analytics) loadClarity();
+    // Clarity records the screen, and these sites show buyers' names and addresses.
+    if (analytics && !IS_PORTAL) loadClarity();
     if (!window.clarity) return;
     window.clarity('consentv2', {
       ad_Storage: 'denied',
@@ -336,13 +339,6 @@
         gap: 8px;
         padding: 0 16px 16px;
       }
-      .omnifill-cookie-inline {
-        position: static;
-        right: auto;
-        bottom: auto;
-        width: 100%;
-        margin-top: 16px;
-      }
       .omnifill-cookie-button {
         min-height: 38px;
         border: 1px solid #D1D5DB;
@@ -437,9 +433,6 @@
           flex: 1 1 120px;
           min-width: 0;
         }
-        .omnifill-cookie-inline {
-          margin-top: 12px;
-        }
       }
     `;
     document.head.appendChild(style);
@@ -462,12 +455,7 @@
         <div class="omnifill-cookie-body">
           <div class="omnifill-cookie-header">
             <span class="omnifill-cookie-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12.2 3.2a2.7 2.7 0 0 0 3.9 2.4 2.6 2.6 0 0 0 3.4 3.5 2.7 2.7 0 0 1-2.1 4.8 2.8 2.8 0 0 0-2.7 3.8 2.8 2.8 0 0 1-3.7 3.6A8.5 8.5 0 1 1 12.2 3.2Z"></path>
-                <circle cx="8.5" cy="9" r="1"></circle>
-                <circle cx="13.4" cy="10.8" r="1"></circle>
-                <circle cx="9.8" cy="14.3" r="1"></circle>
-              </svg>
+              <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.4 3.2A9 9 0 1 0 20.9 11.6 4 4 0 0 1 16.4 8.6 4.4 4.4 0 0 1 13.4 3.2ZM7.2 8.4V11H9.8V8.4ZM12.4 11.6V14.2H15V11.6ZM8 15V17.6H10.6V15Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M16.4 3.2H18.6V5.4H16.4ZM19.6 7.4H21.4V9.2H19.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".45"/></svg>
             </span>
             <h2 class="omnifill-cookie-title" id="omnifill-cookie-title">Cookies</h2>
           </div>
@@ -490,19 +478,7 @@
       closeModal(backdrop);
     });
 
-    const shouldInlineDashboardConsent =
-      window.location.hostname === 'dashboard.omnifill.net' &&
-      window.matchMedia &&
-      window.matchMedia('(max-width: 560px)').matches;
-
-    if (shouldInlineDashboardConsent) {
-      backdrop.classList.add('omnifill-cookie-inline');
-      const root = document.getElementById('root');
-      if (root && root.parentNode) root.insertAdjacentElement('afterend', backdrop);
-      else document.body.appendChild(backdrop);
-    } else {
-      document.body.appendChild(backdrop);
-    }
+    document.body.appendChild(backdrop);
 
     const dialog = backdrop.querySelector('.omnifill-cookie-modal');
     if (dialog) dialog.focus({ preventScroll: true });
@@ -515,8 +491,9 @@
       loadAnalytics(Boolean(consent.analytics));
       return;
     }
+    // The signed-in sites never ask. Without a yes from the website, analytics stays off there.
     disableAnalytics();
-    renderModal();
+    if (!IS_PORTAL) renderModal();
   }
 
   window.OmnifillCookieConsent = {

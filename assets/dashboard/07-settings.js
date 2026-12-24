@@ -12,14 +12,15 @@ const API_KEY_ABILITIES = [['products', 'Products'], ['stock', 'Stock'], ['email
 // Older links and buttons name the pages Settings had before they became tabs.
 const SETTINGS_TAB_FOR_PAGE = {
   security:'account', data:'account', preferences:'workspace', invoices:'documents', integrations:'documents',
-  billing:'plan', assistant:'ai', apikeys:'ai', agent:'ai',
+  billing:'plan', assistant:'ai', agent:'ai', auditlog:'ai', apikeys:'api',
 };
 const SETTINGS_TABS = [
-  { id:'account', label:'Account' },
-  { id:'workspace', label:'Workspace' },
-  { id:'documents', label:'Emails and invoices' },
-  { id:'ai', label:'AI and API' },
-  { id:'plan', label:'Plan' },
+  { id:'account', label:'Account', Icon:UserCircle },
+  { id:'workspace', label:'Workspace', Icon:Store },
+  { id:'documents', label:'Emails and invoices', Icon:Mail },
+  { id:'ai', label:'AI', Icon:OpsAgentIcon },
+  { id:'api', label:'API', Icon:Code },
+  { id:'plan', label:'Plan', Icon:CreditCard },
 ];
 
 const settingsDate = value => {
@@ -27,7 +28,7 @@ const settingsDate = value => {
   const text = String(value);
   const date = new Date(text.includes('T') ? text : `${text.replace(' ', 'T')}Z`);
   if (Number.isNaN(date.getTime())) return text;
-  return date.toLocaleString('en-GB', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
+  return date.toLocaleString('en-GB', { day:'numeric', month:'short', ...(date.getFullYear() === new Date().getFullYear() ? {} : { year:'numeric' }), hour:'2-digit', minute:'2-digit' });
 };
 
 // Runs one request at a time and keeps what to say about it.
@@ -43,7 +44,7 @@ const useSettingsAction = () => {
     }
     const data = result.data || {};
     if (!result.ok) {
-      setState({ busy:false, error:data.error || 'This did not work. Try again.', done:'' });
+      setState({ busy:false, error:data.error || 'That did not work. Try again.', done:'' });
       return null;
     }
     setState({ busy:false, error:'', done:typeof done === 'function' ? done(data) : done || '' });
@@ -63,9 +64,9 @@ const useSettingsData = (path, pick = data => data) => {
     try {
       const { ok, data:body } = await api('GET', path);
       if (ok) setData(pick(body));
-      else setError(body?.error || 'This could not be loaded. Reload the page to try again.');
+      else setError(body?.error || 'This could not be loaded. Reload the page.');
     } catch {
-      setError('This could not be loaded. Reload the page to try again.');
+      setError('This could not be loaded. Reload the page.');
     }
   };
   useEffect(() => { load(); }, []);
@@ -132,15 +133,15 @@ const AccountSettings = ({ user, onUserChange, onNavigate }) => {
     <>
       <section className="of-section">
         <h2>Sign-in</h2>
-        <OfRow title="Email" detail={user?.email || ''}>
+        <OfRow Icon={Mail} title="Email" detail={user?.email || ''}>
           <span className={user?.emailVerified ? 'of-ok' : 'of-warn'}>{user?.emailVerified ? 'Confirmed' : 'Not confirmed'}</span>
         </OfRow>
-        <OfRow title="Password" detail={user?.passwordConfigured ? 'You can sign in with your email and password.' : 'You sign in with Google.'}/>
+        <OfRow Icon={KeyRound} title="Password" detail={user?.passwordConfigured ? 'You can sign in with your email and password.' : 'You sign in with Google.'}/>
         <TwoFactorSettingsPanel user={user} onUserChange={onUserChange}/>
       </section>
       <section className="of-section">
         <h2>Your data</h2>
-        <OfRow title="Delete your account" detail="We check that it is really you, then delete your account and its orders.">
+        <OfRow Icon={Trash2} title="Delete your account" detail="We check that it is really you, then delete your account and its orders.">
           <OfLink onClick={askForDeletion}>Ask us to delete it</OfLink>
         </OfRow>
       </section>
@@ -184,7 +185,7 @@ const WorkspaceSettings = ({ user, onUserChange }) => {
       </OfField>
       <p className="of-muted">An address that looks wrong is flagged with a suggestion. You decide.</p>
       <div className="of-inline is-wide">
-        <button type="submit" className="of-btn is-primary" disabled={!changed || action.busy}>Save</button>
+        <OfButton primary type="submit" disabled={!changed || action.busy}>Save</OfButton>
         {action.note}
       </div>
     </form>
@@ -293,7 +294,7 @@ const GmailSettings = () => {
       {gmail.schedule?.lastSentAt && <p className="of-muted">Last sent {settingsDate(gmail.schedule.lastSentAt)}{gmail.schedule.nextRunAt ? `, next ${settingsDate(gmail.schedule.nextRunAt)}` : ''}</p>}
       {gmail.schedule?.lastError && <p className="of-bad">The last email failed: {gmail.schedule.lastError}</p>}
       <div className="of-inline is-wide">
-        <button type="submit" className="of-btn is-primary" disabled={action.busy}>Save</button>
+        <OfButton primary type="submit" disabled={action.busy}>Save</OfButton>
         <OfButton disabled={action.busy || !gmail.schedule?.ruleId || !(gmail.schedule.recipientText || gmail.schedule.recipients?.length)} onClick={sendNow}>Send now</OfButton>
         {action.note}
       </div>
@@ -354,7 +355,7 @@ const ConfirmationEmailSettings = ({ user, onUserChange }) => {
           <OfField label="Template number when a product has none"><input className="of-field" type="number" min="1" value={form.fallbackTemplateId} onChange={event => change({ fallbackTemplateId:event.target.value })}/></OfField>
         </div>
         <div className="of-inline is-wide">
-          <button type="submit" className="of-btn is-primary" disabled={action.busy}>Save</button>
+          <OfButton primary type="submit" disabled={action.busy}>Save</OfButton>
           {connection?.hasApiKey && <OfButton disabled={action.busy} onClick={() => action.run(() => api('POST', '/api/brevo/connection/test', {}), 'The key works.')}>Test the key</OfButton>}
           {action.note}
         </div>
@@ -448,7 +449,7 @@ const InvoiceSettings = () => {
       </OfOpen>
       {area('defaultNote', 'Note at the bottom')}
       <div className="of-inline is-wide">
-        <button type="submit" className="of-btn is-primary" disabled={action.busy}>Save</button>
+        <OfButton primary type="submit" disabled={action.busy}>Save</OfButton>
         {action.note}
       </div>
     </form>
@@ -458,13 +459,34 @@ const InvoiceSettings = () => {
 const DocumentSettings = ({ user, onUserChange, startOpen }) => (
   <section className="of-section">
     <OfOpen Icon={Mail} title="Batches by email" detail="Files for a warehouse, sent from your Gmail" startOpen={startOpen === 'integrations'}><GmailSettings/></OfOpen>
-    <OfOpen Icon={CircleCheck} title="Order confirmations" detail="Emails to your buyers"><ConfirmationEmailSettings user={user} onUserChange={onUserChange}/></OfOpen>
+    <OfOpen Icon={Send} title="Order confirmations" detail="Emails to your buyers"><ConfirmationEmailSettings user={user} onUserChange={onUserChange}/></OfOpen>
     <OfOpen Icon={FileText} title="Invoices" detail="Your details, logo and customs text" startOpen={startOpen === 'invoices'}><InvoiceSettings/></OfOpen>
   </section>
 );
 
-// ── AI and API ──
-const OpsAgentMemorySettings = () => {
+// ── AI ──
+const OPS_ANSWER_LENGTHS = [['short', 'Short'], ['normal', 'Normal'], ['detailed', 'Detailed']];
+
+const OpsAgentChatSettings = ({ settings, action, save }) => {
+  const toggle = (key, title, detail, Icon) => (
+    <OfRow key={key} Icon={Icon} title={title} detail={detail}>
+      <label className="of-check"><input type="checkbox" aria-label={title} checked={settings[key]} disabled={action.busy} onChange={event => save({ [key]:event.target.checked })}/>{settings[key] ? 'On' : 'Off'}</label>
+    </OfRow>
+  );
+  return (
+    <>
+      {toggle('suggestions', 'Suggest what to ask next', 'The blue buttons under an answer', MessageSquare)}
+      {toggle('steps', 'Show the steps it took', 'The small labels above an answer, such as Checked orders', CircleCheck)}
+      <OfRow Icon={FileText} title="Length of answers" detail="How much Ops Agent writes back">
+        <select className="of-field" style={{ width:120 }} aria-label="Length of answers" value={settings.answerLength} disabled={action.busy} onChange={event => save({ answerLength:event.target.value })}>
+          {OPS_ANSWER_LENGTHS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
+      </OfRow>
+    </>
+  );
+};
+
+const OpsAgentMemorySettings = ({ settings, busy, onSave }) => {
   const { data:memories, setData, waiting } = useSettingsData('/api/assistant/memories', body => body.memories || []);
   const [category, setCategory] = useState('warehouses');
   const [content, setContent] = useState('');
@@ -472,31 +494,32 @@ const OpsAgentMemorySettings = () => {
 
   const save = async event => {
     event.preventDefault();
-    const data = await action.run(() => api('POST', '/api/assistant/memories', { category, content:content.trim() }), 'Remembered');
+    const data = await action.run(() => api('POST', '/api/assistant/memories', { category, content:content.trim() }), 'Added');
     if (!data) return;
     setContent('');
     if (Array.isArray(data.memories)) setData(data.memories);
   };
   const forget = async id => {
-    const data = await action.run(() => api('DELETE', `/api/assistant/memories/${id}`), 'Forgotten');
+    const data = await action.run(() => api('DELETE', `/api/assistant/memories/${id}`), 'Removed');
     if (data) setData(Array.isArray(data.memories) ? data.memories : memories.filter(memory => memory.id !== id));
   };
 
   return (
     <div className="of-stack">
       <p>How your business ships, so you do not have to repeat it. Names, addresses and order numbers of your buyers are never kept here.</p>
+      {settings && <SettingsCheck checked={settings.learns} disabled={busy} onChange={learns => onSave({ learns })} detail="Otherwise it only knows what you add below.">Let it add facts it learns in your chats</SettingsCheck>}
       <form className="of-inline is-wide" onSubmit={save}>
         <select className="of-field is-medium" aria-label="About" value={category} onChange={event => setCategory(event.target.value)}>
           {OPS_MEMORY_CATEGORIES_SETTINGS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
         <input className="of-field is-grow" maxLength={280} aria-label="What to remember" placeholder="EU orders go to the Berlin warehouse" value={content} onChange={event => setContent(event.target.value)}/>
-        <button type="submit" className="of-btn" disabled={!content.trim() || action.busy}>Add</button>
+        <OfButton type="submit" Icon={Plus} disabled={!content.trim() || action.busy}>Add</OfButton>
       </form>
       {action.note}
       {waiting}
       {memories?.map(memory => (
         <OfRow key={memory.id} compact title={memory.content} detail={(OPS_MEMORY_CATEGORIES_SETTINGS.find(([id]) => id === memory.category) || [])[1] || memory.category}>
-          <OfLink disabled={action.busy} onClick={() => forget(memory.id)}>Forget</OfLink>
+          <OfLink disabled={action.busy} onClick={() => forget(memory.id)}>Remove</OfLink>
         </OfRow>
       ))}
     </div>
@@ -536,8 +559,9 @@ const AgentPermissions = ({ agents, setAgents }) => {
 
   return (
     <form className="of-stack" onSubmit={save}>
+      <p>These apply to Ops Agent and to your connected AI apps. Ops Agent can always see the whole workspace, and it asks you first for anything set to Not allowed.</p>
       <div>
-        <h3>What they may see</h3>
+        <h3 style={{ marginBottom:8 }}>What your AI apps can see</h3>
         <div className="of-checks is-wide">
           {scopeCatalog.filter(scope => scope.access === 'read').map(scope => (
             <SettingsCheck key={scope.id} checked={levelOf(scope.id) !== 'off'} detail={scope.detail} onChange={on => setLevel(scope.id, on ? 'auto' : 'off')}>{scope.label}</SettingsCheck>
@@ -545,22 +569,22 @@ const AgentPermissions = ({ agents, setAgents }) => {
         </div>
       </div>
       <div>
-        <h3>What they may do</h3>
+        <h3 style={{ marginBottom:8 }}>What AI can do</h3>
         {scopeCatalog.filter(scope => scope.access !== 'read').map(scope => (
           <OfRow key={scope.id} compact title={scope.label} detail={scope.detail}>
-            <select className="of-field is-medium" aria-label={scope.label} value={levelOf(scope.id)} onChange={event => setLevel(scope.id, event.target.value)}>
+            <select className="of-field" style={{ width:200 }} aria-label={scope.label} value={levelOf(scope.id)} onChange={event => setLevel(scope.id, event.target.value)}>
               <option value="off">Not allowed</option>
               <option value="approve">Ask me first</option>
-              <option value="auto">Allowed</option>
+              <option value="auto">Allowed without asking</option>
             </select>
           </OfRow>
         ))}
       </div>
-      <OfField label={`Most changes in one day, ${writesToday} so far today`}>
+      <OfField label={`Daily limit of changes, ${writesToday} used today`}>
         <input className="of-field is-number" type="number" min="1" max="5000" value={draft.maxActionsPerDay} onChange={event => setDraft(current => ({ ...current, maxActionsPerDay:event.target.value }))}/>
       </OfField>
       <div className="of-inline is-wide">
-        <button type="submit" className="of-btn is-primary" disabled={action.busy}>Save</button>
+        <OfButton primary type="submit" disabled={action.busy}>Save</OfButton>
         {action.note}
       </div>
     </form>
@@ -602,11 +626,14 @@ const AgentConnections = ({ agents, setAgents }) => {
 
   return (
     <div className="of-stack">
-      <SettingsCheck checked={agents.settings.enabled} disabled={action.busy} onChange={toggle}>Let Claude, Codex and other AI apps use this workspace</SettingsCheck>
-      <div>
-        <h3>In Claude, add a custom connector with this address and sign in</h3>
-        <div className="of-inline is-wide"><code className="of-code">{url}</code><SettingsCopy text={url}/></div>
-      </div>
+      <SettingsCheck checked={agents.settings.enabled} disabled={action.busy} onChange={toggle}>Let Claude, ChatGPT and other AI apps use this workspace</SettingsCheck>
+      {agents.settings.enabled && (
+        <div>
+          <h3>Connect Claude or ChatGPT</h3>
+          <p className="of-muted">Add a custom connector there with this address, then sign in.</p>
+          <div className="of-inline is-wide"><code className="of-code">{url}</code><SettingsCopy text={url}/></div>
+        </div>
+      )}
       {connections.length > 0 && (
         <div>
           {connections.map(token => (
@@ -616,7 +643,7 @@ const AgentConnections = ({ agents, setAgents }) => {
           ))}
         </div>
       )}
-      <OfOpen title="Connect an app that needs a key">
+      {agents.settings.enabled && <OfOpen title="Connect an app that needs a key" detail="Claude Code, Cursor, VS Code and others">
         <form className="of-stack" onSubmit={create}>
           <OfField label="Name"><input className="of-field is-medium" value={name} placeholder="Claude Code" onChange={event => setName(event.target.value)}/></OfField>
           <div className="of-checks">
@@ -624,7 +651,7 @@ const AgentConnections = ({ agents, setAgents }) => {
               <SettingsCheck key={scope.id} checked={chosen.includes(scope.id)} onChange={on => setChosen(current => on ? [...current, scope.id] : current.filter(id => id !== scope.id))}>{scope.label}</SettingsCheck>
             ))}
           </div>
-          <div><button type="submit" className="of-btn is-primary" disabled={action.busy || !name.trim() || !chosen.length}>Create key</button></div>
+          <div><OfButton primary type="submit" disabled={action.busy || !name.trim() || !chosen.length}>Create key</OfButton></div>
         </form>
         {created?.token && (
           <div className="of-stack">
@@ -640,26 +667,44 @@ const AgentConnections = ({ agents, setAgents }) => {
             ))}
           </div>
         )}
-      </OfOpen>
+      </OfOpen>}
       {action.note}
     </div>
   );
 };
 
-const agentRequestOutcome = request => {
-  if (['rejected', 'cancelled'].includes(request.status)) return ['of-muted', request.status === 'rejected' ? 'You said no' : 'Cancelled'];
-  if (request.executionStatus === 'failed') return ['of-bad', 'Failed'];
-  if (request.executionStatus === 'succeeded') return ['of-ok', 'Done'];
-  return ['of-warn', 'In progress'];
+// The log knows two outcomes, done or not. Why something was not done is a sentence next to it.
+const auditLogReason = entry => {
+  if (entry.kind === 'access') return entry.note || '';
+  if (entry.status === 'rejected') return 'You declined it';
+  if (entry.status === 'cancelled') return 'The app took it back';
+  if (entry.executionStatus === 'failed') return String(entry.error || '').match(/^Omnifill returned (?:HTTP \d+|an error): (.+)$/s)?.[1] || 'It did not work';
+  if (entry.executionStatus === 'running') return 'It has not finished';
+  return entry.executionStatus === 'succeeded' ? '' : 'You approved it, but nothing ran';
 };
+const agentDisplayName = name => (name === 'Omnifill Ops Agent' ? 'Ops Agent' : name);
+const AuditLogOutcome = ({ done }) => <span className={done ? 'of-ok' : 'of-muted'}>{done ? 'Done' : 'Not done'}</span>;
 
-const AgentRequestDetails = ({ request }) => (
-  <>
-    {request.payload && Object.keys(request.payload).length > 0 && <pre className="of-code">{JSON.stringify(request.payload, null, 2)}</pre>}
-    {request.resultPreview && <pre className="of-code">{request.resultPreview}</pre>}
-    {request.reviewNote && <p className="of-muted">{request.reviewNote}</p>}
-  </>
-);
+// The same plain lines the chat shows before an approval. The raw request is one click further.
+const AgentRequestDetails = ({ request }) => {
+  const rows = describeApprovalRequest({ ...request, payload:request.payload || {} }, { products:[], rules:[] });
+  const hasRaw = Object.keys(request.payload || {}).length > 0 || request.resultPreview;
+  return (
+    <>
+      {rows.length > 0 && (
+        <dl className="ops-approval-rows">
+          {rows.map(([label, value], index) => <React.Fragment key={index}><dt>{label}</dt><dd>{value}</dd></React.Fragment>)}
+        </dl>
+      )}
+      {hasRaw && (
+        <OfOpen title="Technical details">
+          <pre className="of-code">{JSON.stringify(request.payload || {}, null, 2)}</pre>
+          {request.resultPreview && <pre className="of-code">{request.resultPreview}</pre>}
+        </OfOpen>
+      )}
+    </>
+  );
+};
 
 const AgentWaiting = ({ agents, setAgents }) => {
   const action = useSettingsAction();
@@ -670,20 +715,20 @@ const AgentWaiting = ({ agents, setAgents }) => {
     const data = await action.run(() => api('POST', `/api/agent-interface/requests/${id}/review`, { decision }), decision === 'approve' ? 'Done' : 'Declined');
     if (!data) return;
     setAgents(data);
-    if (data.execution && !data.execution.ok) action.setError(`You approved it, but it failed: ${data.execution.error || 'unknown error'}`);
+    if (data.execution && !data.execution.ok) action.setError(`You approved it, but it did not work: ${data.execution.error || 'try again'}`);
   };
 
   return (
     <>
       {waiting.length > 0 && (
         <section className="of-section">
-          <h2>Waiting for your yes</h2>
+          <h2>Waiting for your approval</h2>
           {waiting.map(request => (
-            <OfOpen key={request.id} title={request.summary || request.actionLabel} detail={`${request.agentName}, ${settingsDate(request.requestedAt)}`} startOpen>
+            <OfOpen key={request.id} title={agentRequestTitle(request)} detail={`${agentDisplayName(request.agentName)}, ${settingsDate(request.requestedAt)}`} startOpen>
               <AgentRequestDetails request={request}/>
               <div className="of-inline is-wide">
-                <OfButton primary disabled={action.busy} onClick={() => review(request.id, 'approve')}>Do it</OfButton>
-                <OfButton disabled={action.busy} onClick={() => review(request.id, 'reject')}>No</OfButton>
+                <OfButton primary Icon={Check} disabled={action.busy} onClick={() => review(request.id, 'approve')}>Approve</OfButton>
+                <OfButton Icon={X} disabled={action.busy} onClick={() => review(request.id, 'reject')}>Decline</OfButton>
               </div>
             </OfOpen>
           ))}
@@ -694,25 +739,68 @@ const AgentWaiting = ({ agents, setAgents }) => {
   );
 };
 
-const RECENT_AGENT_ACTIONS = 3;
-const AgentHistory = ({ requests = [] }) => {
-  const [all, setAll] = useState(false);
-  const past = requests.filter(request => request.status !== 'pending').slice(0, 50);
-  if (!past.length) return null;
+const AUDIT_LOG_RESULTS = [['', 'Everything'], ['done', 'Done'], ['notdone', 'Not done']];
+
+const AuditLog = ({ onBack }) => {
+  const [log, setLog] = useState(null);
+  const [filter, setFilter] = useState({ agent:'', result:'' });
+  const [failed, setFailed] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const requestRef = useRef(0);
+
+  const load = async (offset = 0) => {
+    const request = ++requestRef.current;
+    setBusy(true);
+    setFailed(null);
+    let result = null;
+    try { result = await api('GET', `/api/agent-interface/log?${new URLSearchParams({ ...filter, offset })}`); } catch {}
+    // A slower answer to an older filter must not replace this one.
+    if (request !== requestRef.current) return;
+    setBusy(false);
+    if (!result?.ok) { setFailed({ offset }); return; }
+    setLog(current => {
+      if (!offset || !current) return result.data;
+      const known = new Set(current.entries.map(entry => entry.id));
+      return { ...result.data, entries:[...current.entries, ...result.data.entries.filter(entry => !known.has(entry.id))] };
+    });
+  };
+  useEffect(() => { load(); }, [filter]);
+
   return (
     <section className="of-section">
-      <h2>What AI apps did</h2>
-      {past.slice(0, all ? past.length : RECENT_AGENT_ACTIONS).map(request => {
-        const [tone, word] = agentRequestOutcome(request);
+      <div className="of-section-head"><h2>Audit log</h2><OfLink onClick={onBack}>Back to AI</OfLink></div>
+      <p className="of-muted">Every change Ops Agent and your AI apps made or asked for, and every change to their permissions.</p>
+      <div className="of-inline is-wide" style={{ padding:"14px 0" }}>
+        <select className="of-field is-medium" aria-label="Who" value={filter.agent} onChange={event => setFilter({ ...filter, agent:event.target.value })}>
+          <option value="">Everyone</option>
+          <option value="@you">You</option>
+          {(log?.agents || []).map(name => <option key={name} value={name}>{agentDisplayName(name)}</option>)}
+        </select>
+        <select className="of-field is-medium" aria-label="What" value={filter.result} onChange={event => setFilter({ ...filter, result:event.target.value })}>
+          {AUDIT_LOG_RESULTS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
+      </div>
+      {!log && !failed && <p className="of-muted">Loading</p>}
+      {failed && (
+        <div className="of-inline is-wide">
+          <p className="of-bad" role="alert">The log could not be loaded.</p>
+          <OfLink disabled={busy} onClick={() => load(failed.offset)}>Try again</OfLink>
+        </div>
+      )}
+      {failed?.offset !== 0 && log?.entries.map(entry => {
+        const reason = auditLogReason(entry);
+        const detail = [`${agentDisplayName(entry.kind === 'access' ? entry.by : entry.agentName)}, ${settingsDate(entry.at)}`, reason].filter(Boolean).join('. ');
+        if (entry.kind === 'access') return (
+          <OfRow key={entry.id} title={entry.title} detail={detail}><AuditLogOutcome done={!entry.stopped}/></OfRow>
+        );
         return (
-          <OfOpen key={request.id} title={request.summary || request.actionLabel} detail={`${request.agentName}, ${settingsDate(request.executedAt || request.reviewedAt || request.requestedAt)}`} aside={<span className={tone}>{word}</span>}>
-            <AgentRequestDetails request={request}/>
+          <OfOpen key={entry.id} title={agentRequestTitle(entry)} detail={detail} aside={<AuditLogOutcome done={!reason}/>}>
+            <AgentRequestDetails request={entry}/>
           </OfOpen>
         );
       })}
-      {past.length > RECENT_AGENT_ACTIONS && (
-        <div className="of-inline is-wide"><OfLink onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${past.length}`}</OfLink></div>
-      )}
+      {!failed && log && !log.entries.length && <p className="of-muted">{filter.agent || filter.result ? 'Nothing here matches.' : 'Nothing yet. Changes show up here as soon as AI makes one.'}</p>}
+      {!failed && log && log.entries.length < log.total && <div className="of-inline is-wide"><OfLink disabled={busy} onClick={() => load(log.entries.length)}>{`Show older, ${log.total - log.entries.length} left`}</OfLink></div>}
     </section>
   );
 };
@@ -747,7 +835,7 @@ const ApiKeySettings = () => {
       <form className="of-inline is-wide" onSubmit={create}>
         <input className="of-field is-medium" aria-label="Key name" placeholder="Stock on my site" value={name} onChange={event => setName(event.target.value)}/>
         {API_KEY_ABILITIES.map(([id, label]) => <SettingsCheck key={id} checked={abilities.includes(id)} onChange={on => setAbilities(flip(abilities, id, on))}>{label}</SettingsCheck>)}
-        <button type="submit" className="of-btn" disabled={action.busy || !name.trim()}>Create key</button>
+        <OfButton type="submit" Icon={Plus} disabled={action.busy || !name.trim()}>Create key</OfButton>
       </form>
       {created?.key && (
         <div>
@@ -780,75 +868,76 @@ const OpsAgentUsage = () => {
 
 const AiSettings = ({ startOpen }) => {
   const { data:agents, setData:setAgents, waiting } = useSettingsData('/api/agent-interface');
+  const { data:settings, setData:setSettings, waiting:settingsWaiting } = useSettingsData('/api/assistant/settings', body => body.settings);
+  const [showLog, setShowLog] = useState(startOpen === 'auditlog');
+  const action = useSettingsAction();
+  const save = async patch => {
+    const data = await action.run(() => api('PATCH', '/api/assistant/settings', patch), 'Saved');
+    if (data) setSettings(data.settings);
+  };
+
+  if (showLog) return <AuditLog onBack={() => setShowLog(false)}/>;
   return (
     <>
       {waiting}
       {agents && <AgentWaiting agents={agents} setAgents={setAgents}/>}
       <section className="of-section">
-        <h2>Setup</h2>
-        {agents && (
-          <>
-            <OfOpen Icon={Zap} title="Your own AI apps" detail={agents.settings.enabled ? 'On' : 'Off'} startOpen={startOpen === 'agent'}><AgentConnections agents={agents} setAgents={setAgents}/></OfOpen>
-            <OfOpen Icon={ShieldCheck} title="What AI may do alone" detail="And what needs your yes"><AgentPermissions agents={agents} setAgents={setAgents}/></OfOpen>
-          </>
-        )}
-        <OfOpen Icon={BookOpen} title="What Ops Agent remembers" detail="Facts it uses in every chat"><OpsAgentMemorySettings/></OfOpen>
-        <OfOpen Icon={KeyRound} title="API keys" detail="For your own site or scripts" startOpen={startOpen === 'apikeys'}><ApiKeySettings/></OfOpen>
+        <div className="of-section-head"><h2>Ops Agent</h2>{action.note}</div>
+        {settingsWaiting}
+        {settings && <OpsAgentChatSettings settings={settings} action={action} save={save}/>}
+        <OfOpen Icon={BookOpen} title="Ops Agent memory" detail="Facts it uses in every chat"><OpsAgentMemorySettings settings={settings} busy={action.busy} onSave={save}/></OfOpen>
         <OpsAgentUsage/>
       </section>
-      {agents && <AgentHistory requests={agents.requests}/>}
+      {agents && (
+        <section className="of-section">
+          <h2>AI access</h2>
+          <OfOpen Icon={Zap} title="Connected AI apps" detail={agents.settings.enabled ? 'On, for Claude, ChatGPT and others' : 'Off'} startOpen={startOpen === 'agent'}><AgentConnections agents={agents} setAgents={setAgents}/></OfOpen>
+          <OfOpen Icon={ShieldCheck} title="Permissions" detail="What AI can do without asking you"><AgentPermissions agents={agents} setAgents={setAgents}/></OfOpen>
+          <OfRow Icon={Clock3} title="Audit log" detail="Everything AI changed or asked for"><OfButton aria-label="Open audit log" onClick={() => setShowLog(true)}>Open</OfButton></OfRow>
+        </section>
+      )}
     </>
   );
 };
 
-// ── Plan ──
-const planStatus = user => {
-  const plan = user?.plan || {};
-  const subscription = user?.subscription;
-  const until = subscription?.currentPeriodEnd ? ofDate(subscription.currentPeriodEnd) : '';
-  if (plan.plan === 'free') {
-    const limit = Number(plan.orderLimit || 0);
-    return { name:'Free', detail:limit ? `${Number(plan.ordersUsed || 0)} of ${limit} orders used this month` : '' };
-  }
-  if (subscription?.plan === 'referred') return { name:'Pro', detail:'Included through your warehouse' };
-  if (subscription?.plan === 'custom' && subscription.currentPeriodEnd === '2099-12-31') return { name:'Pro', detail:'Yours for good' };
-  if (subscription?.status === 'trialing') return { name:'Pro, free trial', detail:until && `Until ${until}` };
-  if (subscription?.status === 'past_due') return { name:'Pro', detail:'The last payment did not go through', bad:true };
-  if (subscription?.status === 'active') return { name:'Pro', detail:until && `Renews on ${until}` };
-  return { name:'No plan', detail:until && `Ended on ${until}` };
-};
+// ── API ──
+const ApiSettings = () => <section className="of-section"><h2>API keys</h2><ApiKeySettings/></section>;
 
-const PlanSettings = ({ user }) => {
-  const action = useSettingsAction();
-  const status = planStatus(user);
-  const onPro = status.name.startsWith('Pro');
-  const openPage = async (path, body) => {
-    const data = await action.run(() => api('POST', path, body));
-    if (data?.url) window.location.href = data.url;
-    else if (data) action.setError('The payment page could not open. Try again.');
+// ── Plan ──
+const PlanSettings = () => {
+  const { view, note, busy, open } = useOfPlan('/api/billing');
+  if (!view) return <section className="of-section">{note || <p className="of-muted">Loading your plan</p>}</section>;
+  const { warehouses } = view;
+  const paying = warehouses.filter(warehouse => warehouse.pays);
+  const paidBy = view.tier === 'free' && paying.length ? paying.map(warehouse => warehouse.name).join(' and ') : '';
+  const whoPays = warehouse => {
+    if (!warehouse.pays) return 'It has no plan, so it cannot receive orders in Omnifill. Files you send it yourself count on your plan.';
+    return warehouse.until ? `It pays for your orders until ${ofDate(warehouse.until)}. After that you can send it files, which count on your plan.` : 'It pays for every order you send it.';
   };
   return (
-    <section className="of-section">
-      <OfRow title={status.name} detail={status.bad ? '' : status.detail}>
-        {status.bad && <span className="of-bad">{status.detail}</span>}
-        {onPro && user?.subscription?.canManageBilling && <OfButton disabled={action.busy} onClick={() => openPage('/api/billing/portal')}>Invoices and payment</OfButton>}
-      </OfRow>
-      {!onPro && (
-        <OfRow title="Pro" detail="Unlimited orders and automatic sending. Free for the first 14 days.">
-          <OfButton disabled={action.busy} onClick={() => openPage('/api/billing/checkout', { plan:'monthly' })}>$29 a month</OfButton>
-          <OfButton primary disabled={action.busy} onClick={() => openPage('/api/billing/checkout', { plan:'yearly' })}>$290 a year</OfButton>
-        </OfRow>
-      )}
-      <OfRow title="Bigger operation?" detail="Help with the setup, faster answers and custom connections.">
-        <a className="of-link" href="https://omnifill.net/enterprise">Talk to us</a>
-      </OfRow>
-      {action.note}
-    </section>
+    <>
+      {note}
+      <OfPlan side="seller" view={{ ...view, paidBy }} orderLabel={paying.length ? 'Orders sent elsewhere' : 'Orders sent'}
+        orderNote={view.orders.used ? '' : 'An order counts when you send it, not when it comes in.'}
+        busy={busy} onManage={view.canManageBilling ? () => open('portal') : null}
+        onChoose={plan => open(view.viaStripe ? 'switch' : 'checkout', { plan })} onKeep={() => open('keep')}>
+        {warehouses.length > 0 && (
+          <section className="of-section">
+            <h2>{warehouses.length === 1 ? 'Your connected warehouse' : 'Your connected warehouses'}</h2>
+            {warehouses.map(warehouse => (
+              <OfRow key={warehouse.name} Icon={Warehouse} logo={warehouse.logo} title={warehouse.name} detail={whoPays(warehouse)}>
+                {warehouse.pays && <span className="of-strong">{ofPlural(warehouse.orders, 'order')} paid this month</span>}
+              </OfRow>
+            ))}
+          </section>
+        )}
+      </OfPlan>
+    </>
   );
 };
 
 const SettingsScreen = ({ user, onUserChange, onNavigate }) => {
-  const [requested] = useState(() => {
+  const [requested, setRequested] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     let page = params.get('gmail') ? 'integrations' : params.get('billing') ? 'billing' : params.get('tab') || '';
     try {
@@ -862,15 +951,20 @@ const SettingsScreen = ({ user, onUserChange, onNavigate }) => {
     return SETTINGS_TABS.some(item => item.id === id) ? id : 'account';
   });
 
+  // A tab always opens at its own start, also when it is the one already open.
+  const [visit, setVisit] = useState(0);
+  const openTab = id => { setRequested(''); setVisit(count => count + 1); setTab(id); };
+
   return (
     <OfPage>
       <OfHead title="Settings"/>
-      <OfTabs label="Settings" tabs={SETTINGS_TABS} active={tab} onChange={setTab}/>
+      <OfTabs label="Settings" tabs={SETTINGS_TABS} active={tab} onChange={openTab}/>
       {tab === 'account' && <AccountSettings user={user} onUserChange={onUserChange} onNavigate={onNavigate}/>}
       {tab === 'workspace' && <WorkspaceSettings user={user} onUserChange={onUserChange}/>}
       {tab === 'documents' && <DocumentSettings user={user} onUserChange={onUserChange} startOpen={requested}/>}
-      {tab === 'ai' && <AiSettings startOpen={requested}/>}
-      {tab === 'plan' && <PlanSettings user={user}/>}
+      {tab === 'ai' && <AiSettings key={visit} startOpen={requested}/>}
+      {tab === 'api' && <ApiSettings/>}
+      {tab === 'plan' && <PlanSettings/>}
     </OfPage>
   );
 };
@@ -915,38 +1009,3 @@ const fillDailyAnalytics = (rows = [], range = 'all', applied = null) => {
   return filled;
 };
 
-const GOOGLE_MAPS_AUTH_FAILURE_EVENT = 'omnifill-google-maps-auth-failure';
-let googleMapsLoadPromise = null;
-const loadGoogleMaps = apiKey => {
-  if (window.google?.maps?.Map) return Promise.resolve(window.google.maps);
-  if (!apiKey) return Promise.reject(new Error('Google Maps is not configured.'));
-  if (!googleMapsLoadPromise) {
-    googleMapsLoadPromise = new Promise((resolve, reject) => {
-      const callbackName = '__omnifillGoogleMapsReady';
-      const script = document.createElement('script');
-      const query = new URLSearchParams({
-        key:apiKey,
-        v:'weekly',
-        loading:'async',
-        callback:callbackName,
-      });
-      window.gm_authFailure = () => {
-        window.dispatchEvent(new CustomEvent(GOOGLE_MAPS_AUTH_FAILURE_EVENT));
-      };
-      window[callbackName] = () => {
-        delete window[callbackName];
-        resolve(window.google.maps);
-      };
-      script.id = 'google-maps-loader';
-      script.src = `https://maps.googleapis.com/maps/api/js?${query}`;
-      script.async = true;
-      script.onerror = () => {
-        delete window[callbackName];
-        googleMapsLoadPromise = null;
-        reject(new Error('Google Maps could not be loaded.'));
-      };
-      document.head.appendChild(script);
-    });
-  }
-  return googleMapsLoadPromise;
-};

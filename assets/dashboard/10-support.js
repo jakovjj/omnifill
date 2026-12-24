@@ -72,7 +72,7 @@ const SupportComposer = ({ label, submitLabel, onSubmit, initialMessage = '', ch
       {children}
       {error && <p className="of-bad" role="alert">{error}</p>}
       <div className="of-inline is-wide">
-        <button type="submit" className="of-btn is-primary" disabled={saving || !message.trim()}>{saving ? 'Sending' : submitLabel}</button>
+        <OfButton primary type="submit" disabled={saving || !message.trim()}>{saving ? 'Sending' : submitLabel}</OfButton>
         <label className="of-link"><Paperclip size={16} strokeWidth={1.8}/>Attach a file<input type="file" multiple hidden accept={SUPPORT_FILE_TYPES.join(',')} onChange={event => { addFiles(event.target.files); event.target.value = ''; }}/></label>
       </div>
     </form>
@@ -150,7 +150,7 @@ const SupportConversation = ({ id, adminMode, onChanged }) => {
   const change = async (method, path, body) => {
     setError('');
     const { ok, data } = await api(method, `/api/support/tickets/${id}${path}`, body);
-    if (!ok) return data?.error || 'This did not work. Try again.';
+    if (!ok) return data?.error || 'That did not work. Try again.';
     if (method !== 'DELETE') await load();
     onChanged();
     return '';

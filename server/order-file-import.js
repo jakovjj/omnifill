@@ -10,7 +10,7 @@ const MAPPING_FIELDS = [
   'address_line1', 'address_line2', 'city', 'state', 'postal_code', 'country',
   'product', 'sku', 'quantity', 'order_total', 'item_price', 'currency', 'status',
 ];
-const SOURCES = ['manual', 'shopify', 'woocommerce', 'stripe', 'paypal', 'kickstarter', 'indiegogo', 'gamefound', 'adobe_commerce'];
+const SOURCES = ['manual', 'shopify', 'woocommerce', 'stripe', 'paypal', 'kickstarter', 'indiegogo', 'gamefound', 'adobe_commerce', 'etsy'];
 // The same prefixes the column matcher in Sources uses, so a file added both ways is not doubled.
 const ID_PREFIXES = { kickstarter: 'ks', indiegogo: 'ig', gamefound: 'gf' };
 
@@ -46,8 +46,7 @@ const splitCells = (text, delimiter) => {
   return rows;
 };
 
-const parseTable = (text, headerRow = 1) => {
-  const input = String(text || '').replace(/^\uFEFF/, '');
+const pickDelimiter = input => {
   const sample = input.slice(0, 20000);
   const best = [',', '\t', ';', '|']
     .map(delimiter => {
@@ -56,8 +55,14 @@ const parseTable = (text, headerRow = 1) => {
       return { delimiter, width, score: width > 1 ? widths.filter(value => value === width).length * 100 + width : 0 };
     })
     .sort((a, b) => b.score - a.score)[0];
-  if (!best.score) return null;
-  const cells = splitCells(input, best.delimiter).slice(Math.max(0, headerRow - 1));
+  return best.score ? best.delimiter : null;
+};
+
+const parseTable = (text, headerRow = 1) => {
+  const input = String(text || '').replace(/^\uFEFF/, '');
+  const delimiter = pickDelimiter(input);
+  if (!delimiter) return null;
+  const cells = splitCells(input, delimiter).slice(Math.max(0, headerRow - 1));
   if (cells.length < 2) return null;
   const used = new Map();
   const headers = cells[0].map((value, index) => {
@@ -195,7 +200,10 @@ const ordersFromFile = (file, args = {}, { normalizeStatus, isStated, statedText
   if (badStatus) throw new Error('status_values can only turn a value into paid, problem, or ignored.');
   // Everything only the user can answer is collected, so they get one question and not three.
   const questions = [];
-  if (!columns.status && !isStated(args.payment_quote)) questions.push('whether these orders are paid (there is no payment status column)');
+  // Etsy's Order Items file says it with dates: paid on, shipped on.
+  const etsyDates = !columns.status && args.source === 'etsy' && headers.includes('Date Paid') && headers.includes('Date Shipped');
+  const etsyStatus = row => (row['Date Shipped'] ? 'fulfilled' : row['Date Paid'] ? 'paid' : 'unpaid');
+  if (!columns.status && !etsyDates && !isStated(args.payment_quote)) questions.push('whether these orders are paid (there is no payment status column)');
   const statusOf = value => {
     const mapped = statusValues.get(value.toLowerCase());
     if (mapped) return mapped;
@@ -258,7 +266,7 @@ const ordersFromFile = (file, args = {}, { normalizeStatus, isStated, statedText
       || currencyIn(cell(row, 'order_total')) || currencyIn(cell(row, 'item_price')) || headerCurrency || statedCurrency;
     if (!currency && (totalAmount !== null || itemPrice !== null)) withoutCurrency = true;
 
-    const rawStatus = columns.status ? cell(row, 'status') : 'paid';
+    const rawStatus = columns.status ? cell(row, 'status') : etsyDates ? etsyStatus(row) : 'paid';
     const isFollowUpRow = groups.has(sourceId);
     const status = isFollowUpRow && !rawStatus ? 'paid' : statusOf(rawStatus);
     if (!status) unknownStatuses.add(rawStatus);
@@ -399,7 +407,7 @@ const ORDER_FILE_TOOL = {
         properties: Object.fromEntries(MAPPING_FIELDS.map(field => [field, { type: 'string' }])),
       },
       item_columns: { type: 'array', items: { type: 'string' }, description: 'Only when each product has its own column holding a quantity' },
-      source: { type: 'string', enum: SOURCES, description: 'Where the file was exported from. manual if unknown or anywhere else.' },
+      source: { type: 'string', enum: SOURCES, description: 'Where the file was exported from. manual if unknown or anywhere else. For the Etsy Order Items file, match order_number to Order ID, full_name to Ship Name and item_price to Price, and leave status out: paid and shipped are read from its dates.' },
       only: { type: 'object', description: 'Only if the user wants some of the rows', required: ['column', 'values'], properties: { column: { type: 'string' }, values: { type: 'array', items: { type: 'string' } } } },
       status_values: { type: 'object', additionalProperties: { type: 'string', enum: ['paid', 'problem', 'ignored'] }, description: 'Meaning of payment status values Omnifill does not know. ignored is for cancelled or refunded orders, problem for unpaid ones.' },
       payment_quote: { type: 'string', description: 'Only without a status column: exact words from the user that say the orders are paid. Leave empty if they did not say.' },
@@ -448,4 +456,4 @@ const READ_ROWS_TOOL = {
   },
 };
 
-export { ORDER_FILE_TOOL, READ_ROWS_TOOL, readFileRows, describeFileForModel, describeOrderImport, isTableFile, ordersFromFile, parseTable };
+export { ORDER_FILE_TOOL, READ_ROWS_TOOL, readFileRows, describeFileForModel, describeOrderImport, isTableFile, ordersFromFile, parseTable, pickDelimiter, splitCells };

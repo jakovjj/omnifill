@@ -105,12 +105,107 @@ const useAuth = () => {
   return { user, loading, signup, login, verifyEmail, verifyMfa, transferAuth, resendVerification, setPassword, forgotPassword, resetPassword, deleteAccount, logout, refreshAuth: fetchMe };
 };
 
+// "Choose Business" on the pricing page opens /settings?tab=plan&buy=business, Scale the same with buy=scale. After signing in, 11-app.js
+// goes straight to the payment page. Google sends people back to Home, so the choice is kept in this browser tab.
+const PLAN_ASKED_KEY = 'omnifill_plan_after_signin';
+const PLANS_TO_BUY = { business:'Omnifill Business, $29 a month', scale:'Omnifill Scale, $399 a month' };
+const planAskedInAddress = () => {
+  const params = new URLSearchParams(window.location.search);
+  if (window.location.pathname !== '/settings' || params.get('tab') !== 'plan') return null;
+  const buy = params.get('buy');
+  // Older links say monthly or yearly and mean Business.
+  return { buy:!buy ? '' : PLANS_TO_BUY[buy] ? buy : 'business' };
+};
+
+// A warehouse invites by email with dashboard.omnifill.net/#invite=... The token leaves the address at once and
+// waits in this browser tab, also while someone is away signing in with Google.
+const WAREHOUSE_INVITE_KEY = 'omnifill_warehouse_invite';
+try {
+  const token = /^#invite=([\w-]+)$/.exec(window.location.hash)?.[1];
+  if (token) {
+    sessionStorage.setItem(WAREHOUSE_INVITE_KEY, token);
+    window.history.replaceState({}, '', `${window.location.pathname}${window.location.search}`);
+  }
+} catch {}
+
+const WAREHOUSE_INVITE_CLOSED = {
+  gone: () => 'This invitation is no longer available.',
+  declined: warehouse => `The invitation from ${warehouse} was declined.`,
+  expired: warehouse => `This invitation has expired. Ask ${warehouse} for a new one.`,
+  connected: warehouse => `You are already connected to ${warehouse}.`,
+};
+
+// Connects whoever signs in with the invited address by itself. Any other account is asked first.
+const useWarehouseInvite = (user, refreshAuth) => {
+  const [token, setToken] = useState(() => { try { return sessionStorage.getItem(WAREHOUSE_INVITE_KEY) || ''; } catch { return ''; } });
+  const [invite, setInvite] = useState(null);
+  const [notice, setNotice] = useState('');
+  const url = `/api/partner/client-invitations/${encodeURIComponent(token)}`;
+  const finish = text => {
+    try { sessionStorage.removeItem(WAREHOUSE_INVITE_KEY); } catch {}
+    setNotice(text);
+    setInvite(null);
+    setToken('');
+  };
+  const done = ({ warehouse, main, needsRules }) => finish(main
+    ? `You are connected to ${warehouse}. ${main} still gets all your orders until you set the export rules for ${warehouse} in Warehouses.`
+    : needsRules ? `You are connected to ${warehouse}. Set its export rules in Warehouses, so it gets the right orders.`
+    : `You are connected to ${warehouse}. It receives your orders when you press Send in Warehouses.`);
+  const connect = async useThisAccount => {
+    const { ok, data } = await api('POST', `${url}/accept`, { useThisAccount });
+    if (ok) { done(data); return { success:true }; }
+    return { error:data?.error || 'Could not connect. Please try again.' };
+  };
+  const same = !!user && !!invite && user.email.toLowerCase() === invite.email.toLowerCase();
+
+  useEffect(() => {
+    if (!token) return;
+    api('GET', `${url}/details`).then(({ ok, data }) => {
+      if (!ok) finish('The invitation could not be opened. Please open the link in your email again.');
+      else if (data.state !== 'open') finish(WAREHOUSE_INVITE_CLOSED[data.state](data.warehouse));
+      else setInvite(data);
+    }).catch(() => finish('The invitation could not be opened. Please open the link in your email again.'));
+  }, []);
+
+  useEffect(() => {
+    if (!same) return;
+    connect(false).then(result => { if (result.error) finish(result.error); }).catch(() => finish('Could not connect. Please open the link in your email again.'));
+  }, [same]);
+
+  // The next person to sign in on this page has nothing to do with it.
+  useEffect(() => (user ? () => setNotice('') : undefined), [user?.email]);
+
+  return {
+    notice, invite, busy:!!token && (!invite || same),
+    join: async (email, password) => {
+      const { ok, data } = await api('POST', `${url}/signup`, { password });
+      if (!ok) return { error:data?.error || 'Could not create the account.' };
+      window.OmnifillAnalytics?.trackRegistration?.({ content_name:'Warehouse invitation' });
+      await refreshAuth(); // Signed in now, and connecting again changes nothing.
+      return { success:true };
+    },
+    connect: () => connect(true),
+    decline: async () => {
+      const { ok, data } = await api('POST', `${url}/decline`, {});
+      if (!ok) return { error:data?.error || 'Could not decline the invitation.' };
+      finish(WAREHOUSE_INVITE_CLOSED.declined(invite.warehouse));
+      return { success:true };
+    },
+  };
+};
+
 // The screen itself is shared by all three portals: see 00a-auth-screen.js.
 const AuthScreen = props => {
   const [switchAccount] = useState(() => consumePendingAccountSwitch());
   const [trialIntent] = useState(() => new URLSearchParams(window.location.search).get('onboarding') === 'trial');
+  const [asked] = useState(planAskedInAddress);
+  useEffect(() => {
+    if (!asked) return;
+    try { sessionStorage.setItem(PLAN_ASKED_KEY, JSON.stringify({ ...asked, at:Date.now() })); } catch {}
+  }, []);
+  const offer = asked?.buy ? `For ${PLANS_TO_BUY[asked.buy]}. You pay on the next page.` : '';
   const SharedAuthScreen = window.OmnifillAuthScreen;
-  return <SharedAuthScreen {...props} initialEmail={switchAccount?.email || ''} initialSignup={trialIntent && !switchAccount}/>;
+  return <SharedAuthScreen {...props} initialEmail={switchAccount?.email || ''} initialSignup={(trialIntent || !!offer) && !switchAccount} offer={offer}/>;
 };
 
 // ─── SUBSCRIPTION WALL ─────────────────────────────────────────

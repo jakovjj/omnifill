@@ -203,7 +203,7 @@ const renderOAuthConsent = ({ clientName, redirectHost, email, scopes, checked, 
   return page('Connect to Omnifill', `
     <h1>Connect ${escapeHtml(clientName)} to Omnifill</h1>
     <p><b>${escapeHtml(clientName)}</b> (${escapeHtml(redirectHost)}) wants to act in the Omnifill workspace of <b>${escapeHtml(email)}</b>.</p>
-    <p class="muted">Writes follow your approval settings in Settings → AI and API: they either run right away or wait for you to approve them. You can disconnect this app there at any time.${workspaceEnabled ? '' : ' Approving also turns on agent access for this workspace.'}</p>
+    <p class="muted">Writes follow your approval settings in Settings → AI: they either run right away or wait for you to approve them. You can disconnect this app there at any time.${workspaceEnabled ? '' : ' Approving also turns on agent access for this workspace.'}</p>
     <form method="post" action="/api/oauth/authorize" style="display:grid;gap:8px">
       ${hiddenInputs}
       <h2>Read</h2>${scopeRows('read')}

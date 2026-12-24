@@ -4,16 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="/assets/vendor/fonts/inter.css?v=20261221-local-inter">
-  <script defer src="/assets/cookie-consent.js?v=20261221-gdpr-consent"></script>
+  <script defer src="/assets/cookie-consent.js?v=20261223-icons2"></script>
   <title>Omnifill Docs</title>
-  <meta name="description" content="Omnifill documentation for bringing orders from payment processors, storefronts, campaign CSVs, and other files into one fulfillment-ready workspace.">
+  <meta name="description" content="How to use Omnifill: connect your stores, check your orders, match your products and send them to your warehouse.">
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
   <link rel="canonical" href="https://omnifill.net/docs">
   <link rel="alternate" type="text/plain" href="https://omnifill.net/llms.txt" title="Omnifill LLM context">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://omnifill.net/docs">
   <meta property="og:title" content="Omnifill Docs">
-  <meta property="og:description" content="Omnifill documentation for bringing orders from payment processors, storefronts, campaign CSVs, and other files into one fulfillment-ready workspace.">
+  <meta property="og:description" content="How to use Omnifill: connect your stores, check your orders, match your products and send them to your warehouse.">
   <meta property="og:image" content="https://omnifill.net/assets/embed.png">
   <meta property="og:image:width" content="1082">
   <meta property="og:image:height" content="383">
@@ -21,837 +21,987 @@
   <meta property="og:site_name" content="Omnifill">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Omnifill Docs">
-  <meta name="twitter:description" content="Omnifill documentation for bringing orders from payment processors, storefronts, campaign CSVs, and other files into one fulfillment-ready workspace.">
+  <meta name="twitter:description" content="How to use Omnifill: connect your stores, check your orders, match your products and send them to your warehouse.">
   <meta name="twitter:image" content="https://omnifill.net/assets/embed.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png">
   <link rel="shortcut icon" href="assets/favicon.ico">
-  <link rel="stylesheet" href="/assets/vendor/phosphor-icons/regular/style.css?v=20260519-local-icons">
-  <script defer src="/assets/public-site-home.js?v=20261221-glass3"></script>
+  <script defer src="/assets/public-site-home.js?v=20261223-icons2"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html { scroll-behavior: smooth; }
-    body { font-family: 'Inter', sans-serif; background: radial-gradient(680px circle at 12% 28%, rgba(0, 111, 221, 0.055), transparent 62%), radial-gradient(580px circle at 88% 42%, rgba(115, 208, 75, 0.06), transparent 62%), #F8FAFC; color: #1A1A2E; -webkit-font-smoothing: antialiased; line-height: 1.6; }
-    .docs-hero { position: relative; isolation: isolate; overflow: hidden; background: radial-gradient(640px circle at 16% 24%, rgba(0, 111, 221, 0.24), transparent 60%), radial-gradient(560px circle at 84% 72%, rgba(115, 208, 75, 0.16), transparent 58%), #06111F; color: #FFFFFF; padding: 122px 32px 54px; border-bottom: 1px solid rgba(148, 197, 255, 0.14); }
-    .docs-hero-inner { max-width: 1096px; margin: 0 auto; }
-    .docs-hero-eyebrow { color: #8CC4FF; font-size: 12px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 12px; }
-    .docs-hero h1 { font-family: 'Manrope', 'Inter', sans-serif; font-size: clamp(34px, 4.2vw, 48px); line-height: 1.08; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 14px; max-width: 720px; background: linear-gradient(90deg, #FFFFFF 0%, #BFE8FF 45%, #94EE83 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-    .docs-hero p { color: rgba(239, 246, 255, 0.84); font-size: 16.5px; max-width: 640px; margin-bottom: 24px; }
-    .docs-hero-pills { display: flex; flex-wrap: wrap; gap: 10px; }
-    .docs-hero-pill { display: inline-flex; align-items: center; gap: 7px; padding: 9px 15px; border-radius: 9px; font-size: 13.5px; font-weight: 700; color: #FFFFFF; background: linear-gradient(135deg, rgba(0, 111, 221, 0.24) 0%, rgba(59, 155, 255, 0.12) 100%); border: 1px solid rgba(96, 178, 255, 0.50); backdrop-filter: blur(14px) saturate(150%); -webkit-backdrop-filter: blur(14px) saturate(150%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20); transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), background 220ms ease, border-color 220ms ease, box-shadow 220ms ease; }
-    .docs-hero-pill:hover { transform: translateY(-2px); background: linear-gradient(135deg, rgba(0, 111, 221, 0.36) 0%, rgba(115, 208, 75, 0.18) 100%); border-color: #78BFFF; box-shadow: 0 10px 26px rgba(0, 111, 221, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.28); }
+    body { font-family: 'Inter', sans-serif; background: #F8FAFC; color: #111827; -webkit-font-smoothing: antialiased; line-height: 1.6; }
     a { color: inherit; text-decoration: none; }
-    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; }
-    pre { background: #111827; color: #E5E7EB; border-radius: 8px; padding: 14px 16px; overflow: auto; font-size: 12px; line-height: 1.7; border: 1px solid #1F2937; }
-    code { background: #EEF2F7; color: #374151; border-radius: 4px; padding: 2px 5px; font-size: 0.92em; }
-    pre code { background: transparent; color: inherit; padding: 0; }
-    .shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); align-items: start; max-width: 1160px; margin: 0 auto; gap: 42px; padding: 40px 32px 96px; }
-    aside { position: sticky; top: 76px; align-self: start; background: transparent; border: 0; border-right: 1px solid #E5E7EB; border-radius: 0; padding: 4px 18px 8px 0; max-height: calc(100vh - 100px); max-height: calc(100dvh - 100px); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; z-index: 1; box-shadow: none; }
-    .aside-group { margin-bottom: 4px; }
-    .aside-label { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #9CA3AF; padding: 8px 8px 4px; display: block; }
-    aside a { position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 9px; color: #6B7280; font-size: 13px; font-weight: 700; min-height: 34px; padding: 7px 10px 7px 12px; border-radius: 8px; transition: background 180ms ease, color 180ms ease, transform 180ms ease; }
-    aside a:hover { background: rgba(0, 111, 221, 0.06); color: #0B2140; transform: translateX(2px); }
-    aside a.active { background: linear-gradient(135deg, rgba(0, 111, 221, 0.10) 0%, rgba(115, 208, 75, 0.08) 100%); color: #006FDD; font-weight: 800; box-shadow: inset 0 0 0 1px rgba(0, 111, 221, 0.22); }
-    aside a.active::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; background: linear-gradient(180deg, #006FDD, #73D04B); }
-    aside a.active::after { display: none; }
-    .nav-icon { font-size: 15px; color: #9CA3AF; flex: 0 0 auto; }
-    aside a.active .nav-icon { color: #006FDD; }
-    .docs-version { border-top: 1px solid #E5E7EB; color: #9CA3AF; font-size: 11px; font-weight: 700; letter-spacing: 0.05em; margin-top: 12px; padding: 13px 8px 4px; text-transform: uppercase; }
+
+    .docs-hero { position: relative; z-index: 5; background: #06111F; color: #FFFFFF; text-align: center; padding: 148px 20px 76px; }
+    .docs-orbs { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+    .orb { position: absolute; border-radius: 50%; background: rgba(115, 208, 75, 0.13); }
+    .o1 { width: 340px; height: 340px; left: -120px; top: 96px; }
+    .o2 { width: 260px; height: 260px; right: -60px; top: 40px; background: rgba(0, 111, 221, 0.22); }
+    .o3 { width: 96px; height: 96px; right: 15%; bottom: 26px; }
+    .docs-hero-inner { position: relative; max-width: 720px; margin: 0 auto; }
+    .docs-hero h1 { font-size: clamp(36px, 5.2vw, 62px); line-height: 1.06; font-weight: 900; letter-spacing: -0.035em; text-wrap: balance; }
+    .docs-hero p { text-wrap: balance; }
+    .docs-hero h1 span { display: inline-block; padding-bottom: 0.08em; background: linear-gradient(90deg, #94EE83, #BFE8FF); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .docs-hero p { margin: 12px 0 30px; color: rgba(239, 246, 255, 0.84); font-size: 18px; }
+
+    .docs-search { position: relative; max-width: 560px; margin: 0 auto; text-align: left; }
+    .docs-search > svg { position: absolute; left: 18px; top: 17px; color: #64748B; pointer-events: none; }
+    .docs-search input { width: 100%; height: 56px; padding: 0 18px 0 52px; border: 0; border-radius: 14px; background: #FFFFFF; color: #111827; font: 500 16px 'Inter', sans-serif; -webkit-appearance: none; appearance: none; }
+    .docs-search input::placeholder { color: #64748B; }
+    .docs-search input:focus-visible { outline: 3px solid #73D04B; outline-offset: 2px; }
+    .docs-results { position: absolute; left: 0; right: 0; top: 64px; max-height: 340px; overflow-y: auto; padding: 6px; border-radius: 14px; background: #FFFFFF; color: #111827; border: 1px solid #E2E8F0; box-shadow: 0 18px 44px rgba(6, 17, 31, 0.22); }
+    .docs-results a { display: block; padding: 10px 12px; border-radius: 9px; font-size: 15px; font-weight: 600; line-height: 1.4; }
+    .docs-results a small { display: block; color: #64748B; font-size: 13px; font-weight: 500; }
+    .docs-results a:hover, .docs-results a.on { background: #EEF5FD; }
+    .docs-results div { padding: 12px; color: #475569; font-size: 15px; }
+    .docs-results div a { display: inline; padding: 0; color: #006FDD; }
+
+    .shell { display: grid; grid-template-columns: 208px minmax(0, 1fr); align-items: start; max-width: 1040px; margin: 0 auto; gap: 56px; padding: 56px 32px 96px; }
+    aside { position: sticky; top: 104px; max-height: calc(100vh - 124px); max-height: calc(100dvh - 124px); overflow-y: auto; }
+    aside a { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 9px; color: #475569; font-size: 14.5px; font-weight: 600; }
+    aside a:hover { color: #111827; background: #EDF1F6; }
+    aside a.active { color: #006FDD; background: #E6F1FD; }
+    .nav-icon { flex: 0 0 auto; font-size: 17px; width: 17px; height: 17px; line-height: 1; }
+    .docs-version { padding: 16px 12px 4px; color: #64748B; font-size: 12.5px; }
+
     main { min-width: 0; }
-    section { scroll-margin-top: 92px; border-bottom: 1px solid #E5E7EB; padding: 42px 0; margin: 0; }
-    section:first-child { padding-top: 8px; }
-    section:last-child { border-bottom: 0; }
-    h1, h2 { font-family: 'Manrope', 'Inter', sans-serif; }
-    h1 { font-size: 42px; line-height: 1.05; letter-spacing: 0; margin-bottom: 14px; max-width: 680px; }
-    h2 { font-size: 24px; line-height: 1.2; letter-spacing: 0; margin-bottom: 12px; display: flex; align-items: center; gap: 10px; }
-    h3 { font-size: 15px; margin: 22px 0 8px; }
-    h3:first-child { margin-top: 0; }
-    p { color: #4B5563; font-size: 14px; margin-bottom: 12px; max-width: 72ch; }
-    p:last-child { margin-bottom: 0; }
-    ul, ol { padding-left: 20px; margin: 10px 0 16px; color: #4B5563; font-size: 14px; }
-    li { margin: 5px 0; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 14px 0; }
-    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #F3F4F6; vertical-align: top; }
-    th { color: #6B7280; font-size: 11px; letter-spacing: 0.06em; font-weight: 800; background: #F9FAFB; }
-    details { border: 1px solid rgba(203, 213, 225, 0.85); border-radius: 12px; margin-top: 12px; background: rgba(255, 255, 255, 0.86); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); overflow: hidden; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03); transition: border-color 200ms ease, box-shadow 200ms ease, transform 200ms ease; }
-    details:hover { border-color: rgba(0, 111, 221, 0.34); box-shadow: 0 10px 26px rgba(0, 111, 221, 0.08); }
-    summary { list-style: none; cursor: pointer; padding: 14px 16px; font-size: 15px; font-weight: 800; color: #1A1A2E; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    main > section { scroll-margin-top: 104px; padding-bottom: 60px; }
+    main > section:last-child { padding-bottom: 0; }
+    h2 { font-size: 30px; line-height: 1.2; font-weight: 800; letter-spacing: -0.022em; margin-bottom: 8px; }
+    h3 { font-size: 17px; line-height: 1.35; font-weight: 700; }
+    h4 { font-size: 15px; margin: 22px 0 4px; }
+    p, li { font-size: 16px; color: #3B4657; }
+    p { max-width: 66ch; }
+    main > section > p { margin-bottom: 20px; font-size: 17px; }
+    main strong { color: #111827; font-weight: 650; }
+    main p a, main li a { color: #006FDD; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+
+    .steps { list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 36px; margin: 8px 0 30px; scroll-margin-top: 104px; }
+    .steps li { counter-increment: step; position: relative; padding-left: 50px; }
+    .steps li::before { content: counter(step); position: absolute; left: 0; top: -3px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #73D04B; color: #0B2A05; font-size: 16px; font-weight: 800; }
+    .steps p { margin-top: 4px; font-size: 15.5px; }
+
+    details { border-top: 1px solid #DDE4EC; scroll-margin-top: 104px; }
+    details:last-of-type { border-bottom: 1px solid #DDE4EC; }
+    summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 17px 4px; font-size: 16.5px; font-weight: 650; line-height: 1.4; color: #111827; }
     summary::-webkit-details-marker { display: none; }
-    summary::after { content: "↓"; color: #9CA3AF; font-weight: 800; transition: transform 0.15s ease; }
-    details[open] summary { border-bottom: 1px solid #E5E7EB; background: #fff; }
-    details[open] summary::after { transform: rotate(180deg); }
-    .details-body { padding: 16px; }
-    .eyebrow { color: #006FDD; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px; }
-    .lead { font-size: 17px; color: #4B5563; max-width: 760px; }
-    .note { background: #FFFBEB; border: 0; border-left: 3px solid #F59E0B; color: #92400E; border-radius: 0; padding: 10px 13px; font-size: 13px; margin: 14px 0; }
-    .info { background: #F8FAFC; border: 0; border-left: 3px solid #006FDD; color: #334155; border-radius: 0; padding: 10px 13px; font-size: 13px; margin: 14px 0; }
-    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .card { border: 0; border-top: 1px solid #E5E7EB; border-radius: 0; padding: 14px 0 0; background: transparent; }
-    .hero-card { background: transparent; border-color: #E5E7EB; }
-    .hero-layout { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(280px, 0.92fr); gap: 34px; align-items: stretch; }
-    .hero-copy { min-width: 0; }
-    .hero-connector-line { display: grid; grid-template-columns: 1fr; gap: 9px; margin-top: 22px; max-width: 560px; }
-    .hero-connector { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; border-left: 3px solid #006FDD; padding: 4px 12px 4px 11px; color: #334155; font-size: 13px; font-weight: 800; line-height: 1.35; }
-    .hero-connector span { display: block; color: #64748B; font-size: 12px; font-weight: 600; }
-    .workflow-preview { align-self: start; border: 1px solid rgba(203, 213, 225, 0.85); border-radius: 14px; background: rgba(255, 255, 255, 0.86); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 14px 36px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9); overflow: hidden; }
-    .workflow-preview-head { border-bottom: 1px solid #E5E7EB; padding: 13px 15px; color: #0F172A; font-size: 13px; font-weight: 800; }
-    .workflow-list { display: grid; gap: 0; }
-    .workflow-row { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; min-height: 66px; padding: 13px 16px; border-bottom: 1px solid #EEF2F7; }
-    .workflow-row:last-child { border-bottom: 0; }
-    .workflow-row::after { display: none; }
-    .workflow-row:last-child::after { display: none; }
-    .workflow-step { width: 26px; height: 26px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; background: #F3F4F6; color: #374151; font-size: 11px; font-weight: 800; line-height: 1; margin-top: 1px; }
-    .workflow-row strong { display: block; color: #1A1A2E; font-size: 13px; line-height: 1.3; margin-bottom: 2px; }
-    .workflow-row small { display: block; color: #64748B; font-size: 12px; line-height: 1.35; }
-    .section-heading-icon { display: none; }
-    .card strong { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; font-size: 14px; color: #1A1A2E; }
-    .card-icon { display: none; }
-    .hero-points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 26px; padding-top: 22px; border-top: 1px solid rgba(203, 213, 225, 0.7); }
-    .hero-point { padding-right: 14px; }
-    .hero-point strong { display: block; margin-bottom: 5px; font-size: 13px; color: #0F172A; }
-    .hero-point p { color: #475569; }
+    summary::after { content: ""; flex: 0 0 auto; width: 16px; height: 16px; background: linear-gradient(#A2ACB9, #A2ACB9) center / 16px 3px no-repeat, linear-gradient(#64748B, #64748B) center / 3px 16px no-repeat; }
+    details[open] > summary::after { background: linear-gradient(#006FDD, #006FDD) center / 16px 3px no-repeat; }
+    summary:hover, details[open] > summary { color: #006FDD; }
+    summary:focus-visible, aside a:focus-visible, main a:focus-visible { outline: 2px solid #006FDD; outline-offset: 2px; border-radius: 6px; }
+    .details-body { padding: 0 44px 22px 4px; }
+    .details-body > * + * { margin-top: 12px; }
+    .details-body ul, .details-body ol { padding-left: 22px; }
+    .details-body li + li { margin-top: 7px; }
+    .details-body li::marker { color: #64748B; }
+
+    .asks { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 26px; }
+    .asks li { padding: 9px 15px; border-radius: 16px 16px 16px 4px; background: #E6F1FD; color: #0B3A6B; font-size: 15px; font-weight: 550; }
+
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; }
+    code { background: #E9EEF5; color: #1F2937; border-radius: 5px; padding: 2px 6px; font-size: 0.86em; }
+    pre { background: #06111F; color: #E5E7EB; border-radius: 11px; padding: 15px 18px; overflow-x: auto; font-size: 13.5px; line-height: 1.65; }
+    pre code { background: transparent; color: inherit; padding: 0; font-size: inherit; }
     .table-scroll { overflow-x: auto; }
-    .table-scroll td code { white-space: nowrap; }
-    .api-response-label { margin-top: 12px; }
-    .steps { display: grid; gap: 12px; margin-top: 18px; }
-    .step { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; padding: 18px 0; border: 0; border-top: 1px solid #E5E7EB; border-radius: 0; background: transparent; }
-    .step-number { width: 28px; height: 28px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; background: #F3F4F6; color: #374151; font-size: 13px; font-weight: 800; }
-    .step p:last-child { margin-bottom: 0; }
-    .plain-list { list-style: none; padding-left: 0; margin: 14px 0 0; }
-    .plain-list li { margin: 0; padding: 11px 0; border-bottom: 1px solid #F3F4F6; }
-    .plain-list li:last-child { border-bottom: 0; }
-    .plain-list strong { color: #1A1A2E; }
-    @media (max-width: 840px) {
-      .shell { display: block; padding: 24px 18px 56px; }
-      aside { position: static; margin-bottom: 18px; max-height: none; overflow: visible; border-right: 0; border-bottom: 1px solid #E5E7EB; padding: 0 0 14px; }
-      section { padding: 22px 18px; }
-      .grid, .hero-layout { grid-template-columns: 1fr; }
-      .grid-3, .hero-points { grid-template-columns: 1fr; }
-      h1 { font-size: 30px; max-width: none; }
-      .hero-connector { grid-template-columns: 1fr; gap: 2px; }
+    table { width: 100%; border-collapse: collapse; font-size: 15px; color: #3B4657; }
+    th, td { text-align: left; padding: 9px 14px 9px 0; border-bottom: 1px solid #E5EAF0; vertical-align: top; }
+    th { color: #111827; font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    td code { white-space: nowrap; }
+    .details-body > h4 + .tools { margin-top: 0; }
+    .tools td:first-child { width: 330px; }
+
+    @media (max-width: 860px) {
+      .docs-hero { padding: 116px 20px 56px; }
+      .o1 { width: 200px; height: 200px; left: -110px; }
+      .o2 { width: 170px; height: 170px; right: -80px; }
+      .o3 { display: none; }
+      .docs-hero p { font-size: 17px; margin-bottom: 24px; }
+      .shell { display: block; padding: 36px 20px 64px; }
+      aside { position: static; max-height: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px; margin: 0 -8px 36px; padding-bottom: 24px; border-bottom: 1px solid #DDE4EC; }
+      aside a { padding: 9px 8px; font-size: 15px; }
+      aside a.active { color: #475569; background: transparent; }
+      .docs-version { display: none; }
+      main > section { padding-bottom: 48px; }
+      h2 { font-size: 27px; }
+      .steps { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+      .details-body { padding-right: 4px; }
+      table, tbody, tr, td { display: block; }
+      thead { display: none; }
+      tr { padding: 10px 0; border-bottom: 1px solid #E5EAF0; }
+      tr:last-child { border-bottom: 0; }
+      td, .tools td:first-child { width: auto; padding: 0; border: 0; }
+      td + td { margin-top: 4px; }
+      td + td + td { color: #64748B; font-size: 14px; }
+      td code { white-space: normal; overflow-wrap: anywhere; }
     }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
   </style>
 </head>
 <body>
   <div data-public-header></div>
-  <section class="docs-hero" aria-label="Documentation header">
+  <section class="docs-hero" aria-label="Omnifill docs">
+    <div class="docs-orbs" aria-hidden="true"><i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i></div>
     <div class="docs-hero-inner">
-      <div class="docs-hero-eyebrow">Documentation</div>
-      <h1>Omnifill documentation</h1>
-      <p>Connect stores and payment accounts, map products to warehouse SKUs, and route clean orders by CSV, SFTP, API, or MCP.</p>
-      <div class="docs-hero-pills">
-        <a class="docs-hero-pill" href="#how-it-works">How it works</a>
-        <a class="docs-hero-pill" href="#connections">Connections</a>
-        <a class="docs-hero-pill" href="#exports">Warehouses &amp; exports</a>
-        <a class="docs-hero-pill" href="#api">API &amp; MCP</a>
+      <h1>How to use <span>Omnifill.</span></h1>
+      <p>Set it up once, then send orders in a few clicks.</p>
+      <div class="docs-search" role="search">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.2 2.8A7.4 7.4 0 1 1 10.2 17.6 7.4 7.4 0 1 1 10.2 2.8ZM10.2 6.2A4 4 0 1 0 10.2 14.2 4 4 0 1 0 10.2 6.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M16.2 18 18 16.2 21.6 19.8 19.8 21.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>
+        <input id="docs-search" type="search" placeholder="What do you need help with?" aria-label="Search the docs" autocomplete="off" spellcheck="false">
+        <div class="docs-results" id="docs-results" aria-live="polite" hidden></div>
       </div>
     </div>
   </section>
+
   <div class="shell">
-    <aside>
-      <div class="aside-group">
-        <span class="aside-label">Start Here</span>
-        <a href="#overview"><i class="ph ph-book-open nav-icon" aria-hidden="true"></i>Overview</a>
-        <a href="#how-it-works"><i class="ph ph-path nav-icon" aria-hidden="true"></i>How It Works</a>
-        <a href="#connections"><i class="ph ph-plugs-connected nav-icon" aria-hidden="true"></i>Connections</a>
-      </div>
-      <div class="aside-group">
-        <span class="aside-label">Using Omnifill</span>
-        <a href="#products"><i class="ph ph-package nav-icon" aria-hidden="true"></i>Products And SKUs</a>
-        <a href="#duplicate-review"><i class="ph ph-warning-circle nav-icon" aria-hidden="true"></i>Duplicate Review</a>
-        <a href="#refunds"><i class="ph ph-arrow-counter-clockwise nav-icon" aria-hidden="true"></i>Refunds And Cancellations</a>
-        <a href="#exports"><i class="ph ph-truck nav-icon" aria-hidden="true"></i>Warehouses And Exports</a>
-        <a href="#order-emails"><i class="ph ph-envelope-simple nav-icon" aria-hidden="true"></i>Order Confirmation Emails</a>
-        <a href="#ops-agent"><svg class="nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 8V7.5A4.5 4.5 0 0 1 9.3 3h5.4a4.5 4.5 0 0 1 4.5 4.5V8"/><path d="M4.8 16.5a4.5 4.5 0 0 0 4.5 4.5h5.4a4.5 4.5 0 0 0 4.5-4.5"/><path d="M5.2 8h13.6a2.7 2.7 0 0 1 2.7 2.7v3.1a2.7 2.7 0 0 1-2.7 2.7H5.2a2.7 2.7 0 0 1-2.7-2.7v-3.1A2.7 2.7 0 0 1 5.2 8Z"/><path d="M9 11.4v1.7"/><path d="M15 11.4v1.7"/></svg>Ops Agent</a>
-        <a href="#partner-portal"><i class="ph ph-warehouse nav-icon" aria-hidden="true"></i>For Warehouses</a>
-        <a href="#dashboard"><i class="ph ph-squares-four nav-icon" aria-hidden="true"></i>Dashboard Basics</a>
-      </div>
-      <div class="aside-group">
-        <span class="aside-label">Technical</span>
-        <a href="#api"><i class="ph ph-code nav-icon" aria-hidden="true"></i>API Docs</a>
-        <a href="#status"><i class="ph ph-pulse nav-icon" aria-hidden="true"></i>Status</a>
-        <a href="#faq"><i class="ph ph-question nav-icon" aria-hidden="true"></i>FAQ</a>
-      </div>
+    <aside aria-label="Docs menu">
+      <a href="#overview"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.4 4H20.4L17.4 8.8 20.4 13.6H8.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M4 2.8H6V21.4H4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Getting started</a>
+      <a href="#connections"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.4 9H19.6V12A6 6 0 0 1 13.6 17.6V21.4H10.4V17.6A6 6 0 0 1 4.4 12Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M7 2.6H9.4V6.8H7ZM14.6 2.6H17V6.8H14.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Stores and files</a>
+      <a href="#products"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 8.2H16.8L19 11V21H5V11ZM8 12.4V17.6H16V12.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M8.2 3H15.8V6H8.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Products</a>
+      <a href="#orders"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 9 11 13.1V21.4L3.2 17.3ZM20.8 9 13 13.1V21.4L20.8 17.3Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M12 2.6 20.2 6.9 12 11.2 3.8 6.9Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Orders</a>
+      <a href="#exports"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.2 5H13.6V16.2H2.2ZM6.6 17.6A2 2 0 1 0 6.6 21.6 2 2 0 1 0 6.6 17.6ZM17.4 17.6A2 2 0 1 0 17.4 21.6 2 2 0 1 0 17.4 17.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M15.8 8.4H19L21.8 12V16.2H15.8Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Sending orders</a>
+      <a href="#refunds"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.4 2.6V13.9L2.8 8.25Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M11.6 6.7H14A7 7 0 0 1 14 20.7H7.6V17.6H14A3.9 3.9 0 0 0 14 9.8H11.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Refunds</a>
+      <a href="#ops-agent"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 8.9H19.4A2 2 0 0 1 21.4 10.9V13.5A2 2 0 0 1 19.4 15.5H4.6A2 2 0 0 1 2.6 13.5V10.9A2 2 0 0 1 4.6 8.9ZM7.2 10.3V14.1H10V10.3ZM14 10.3V14.1H16.8V10.3Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M5.4 6.7A4.3 4.3 0 0 1 9.7 3H14.3A4.3 4.3 0 0 1 18.6 6.7ZM5.4 17.7A4.3 4.3 0 0 0 9.7 21.2H14.3A4.3 4.3 0 0 0 18.6 17.7Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Ops Agent</a>
+      <a href="#order-emails"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.6 8.3 12 15.5 21.4 8.3V19.2H2.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M2.6 5H21.4L12 12.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Emails to buyers</a>
+      <a href="#partner-portal"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 10.4H21.2V21H18.2V13.8H5.8V21H2.8ZM8.4 16.4H15.6V21H8.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M12 3 21.6 8.2H2.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Warehouse Partnerships</a>
+      <a href="#faq"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21.2V19.6A6 6 0 0 1 10 13.6H14A6 6 0 0 1 20 19.6V21.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M12 2.8A4.2 4.2 0 1 1 12 11.2 4.2 4.2 0 1 1 12 2.8Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Account and help</a>
+      <a href="#api"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6.4V9.6L4.8 12 7 14.4V17.6L2 12ZM17 6.4V9.6L19.2 12 17 14.4V17.6L22 12Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M13.2 4H15.4L10.8 20H8.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>For developers</a>
       <div class="docs-version" data-app-version>Omnifill</div>
     </aside>
 
     <main>
-      <section id="overview" class="hero-card">
-        <div class="hero-layout">
-          <div class="hero-copy">
-            <h2>Start here</h2>
-            <p class="lead">Use these notes to bring orders in, clean up product mapping, and send batches to your warehouses.</p>
-            <div class="hero-connector-line" aria-label="Core Omnifill workflow">
-              <div class="hero-connector">Import orders<span>Stripe, PayPal, stores, and CSVs</span></div>
-              <div class="hero-connector">Map products<span>Raw item names to warehouse SKUs</span></div>
-              <div class="hero-connector">Send to fulfillment<span>CSV exports, SFTP, or supported API routes</span></div>
-            </div>
+      <section id="overview">
+        <h2>Getting started</h2>
+        <p class="lead">Omnifill collects the orders from all your shops, checks them, and gives your warehouse a file it can use.</p>
+        <ol class="steps" id="how-it-works">
+          <li>
+            <h3>Bring in your orders</h3>
+            <p>Open <a href="https://dashboard.omnifill.net">your dashboard</a>, go to <strong>Sources</strong>, and connect a shop or payment account. You can also upload a file.</p>
+          </li>
+          <li>
+            <h3>Add what you sell</h3>
+            <p>Give each product the SKU your warehouse uses. Many are already filled in from your first orders.</p>
+          </li>
+          <li>
+            <h3>Add your warehouse</h3>
+            <p>Choose which countries and products it handles, and which columns it wants in its file.</p>
+          </li>
+          <li>
+            <h3>Send your first batch</h3>
+            <p>Download the file or send it straight from Omnifill. Next time, only new orders go out.</p>
+          </li>
+        </ol>
+        <details id="welcome-page">
+          <summary>When does the welcome page turn into the normal Home?</summary>
+          <div class="details-body">
+            <p>When your first order arrives, from a connected shop or from an Excel or CSV file. If a shop is connected but has no orders yet, the welcome page stays and tells you so.</p>
+            <p><strong>Your setup</strong> stays at the top of Home until all four steps are done.</p>
           </div>
-          <div class="workflow-preview" aria-label="Example fulfillment workflow">
-            <div class="workflow-preview-head">
-              Typical setup path
-            </div>
-            <div class="workflow-list">
-              <div class="workflow-row">
-                <span class="workflow-step">1</span>
-                <div>
-                  <strong>Connect a source</strong>
-                  <small>Pull paid orders into the dashboard.</small>
-                </div>
-              </div>
-              <div class="workflow-row">
-                <span class="workflow-step">2</span>
-                <div>
-                  <strong>Import CSV orders</strong>
-                  <small>Add campaign or partner exports when files are the source of truth.</small>
-                </div>
-              </div>
-              <div class="workflow-row">
-                <span class="workflow-step">3</span>
-                <div>
-                  <strong>Map products to SKUs</strong>
-                  <small>Make each raw item name point to the product your warehouse expects.</small>
-                </div>
-              </div>
-              <div class="workflow-row">
-                <span class="workflow-step">4</span>
-                <div>
-                  <strong>Export or route orders</strong>
-                  <small>Send only the rows that are ready for fulfillment.</small>
-                </div>
-              </div>
-            </div>
+        </details>
+        <details id="dashboard">
+          <summary>What is on each page of the dashboard?</summary>
+          <div class="details-body">
+            <ul>
+              <li><strong>Home</strong> shows what needs you today.</li>
+              <li><strong>Orders</strong> has every order, sorted into Needs a fix, Ready, and Sent.</li>
+              <li><strong>Warehouses</strong> is where you send batches and find old ones.</li>
+              <li><strong>Analytics</strong> shows sales over time, best sellers, and a heatmap of where parcels went.</li>
+              <li><strong>Ops Agent</strong> is an assistant you can ask or give work to.</li>
+              <li><strong>Products</strong> has your SKUs, stock, and bundles.</li>
+              <li><strong>Sources</strong> has your connected shops and file uploads.</li>
+              <li><strong>Settings</strong> has your sign-in, business details, emails, AI, and plan.</li>
+            </ul>
           </div>
-        </div>
-        <div class="hero-points">
-          <div class="hero-point">
-            <strong>Order fields</strong>
-            <p>Track source, customer, address, quantity, amount, product, status, and the Omnifill order ID in one place.</p>
-          </div>
-          <div class="hero-point">
-            <strong>Sales sources</strong>
-            <p>Use live payment connections where available and CSV imports when a campaign platform or partner gives you files.</p>
-          </div>
-          <div class="hero-point">
-            <strong>Review before export</strong>
-            <p>An order is either ready or needs a fix. Orders that need a fix show the reason and stay out of warehouse files until it is sorted out.</p>
-          </div>
-        </div>
-      </section>
-
-      <section id="how-it-works">
-        <h2><span class="section-heading-icon"><i class="ph ph-path" aria-hidden="true"></i></span>How It Works</h2>
-        <p>A typical setup has four steps. Bring orders in, map product names to the right SKUs, then send clean shipping data out.</p>
-        <div class="steps">
-          <div class="step">
-            <div class="step-number">1</div>
-            <div>
-              <h3>Bring your orders in</h3>
-              <p>Connect a live source like Stripe, PayPal, Shopify, or WooCommerce, or upload a CSV from Kickstarter, Indiegogo, Gamefound, or another export.</p>
-            </div>
-          </div>
-          <div class="step">
-            <div class="step-number">2</div>
-            <div>
-              <h3>See everything in one format</h3>
-              <p>Omnifill normalizes the important parts: customer info, address, quantity, amount, currency, source, and a stable Omnifill order ID.</p>
-            </div>
-          </div>
-          <div class="step">
-            <div class="step-number">3</div>
-            <div>
-              <h3>Match product names to your real products</h3>
-              <p>If one source says "Deluxe box pledge" and another says "Deluxe edition," you can map both to the same product and SKU your warehouse recognizes.</p>
-            </div>
-          </div>
-          <div class="step">
-            <div class="step-number">4</div>
-            <div>
-              <h3>Export or route orders</h3>
-              <p>When the order data looks right, export a clean CSV or send the orders to a supported partner. Each export remembers what it already sent, so the next file only has new orders.</p>
-            </div>
-          </div>
-        </div>
-        <div class="info">Re-syncing or re-importing the same order does not create duplicates. Omnifill uses the source plus the source order ID to recognize exact repeats, then checks new orders for likely accidental duplicates that need review.</div>
+        </details>
       </section>
 
       <section id="connections">
-        <h2><span class="section-heading-icon"><i class="ph ph-plugs-connected" aria-hidden="true"></i></span>Connections</h2>
-        <p>Start by adding the channels you use. Omnifill gathers them into the same order table.</p>
-        <div class="grid grid-3">
-          <div class="card">
-            <strong>Stripe</strong>
-            <p>Useful for direct payments, checkout flows, and creator stores that sell outside a classic storefront.</p>
+        <h2>Stores and files</h2>
+        <p>Everything here is under <strong>Sources</strong> in your dashboard.</p>
+        <details id="connect-store">
+          <summary>How do I connect my shop?</summary>
+          <div class="details-body">
+            <p>Pick it under Sources and approve access. You come right back to Omnifill when you are done.</p>
+            <ul>
+              <li><strong>Stripe and PayPal:</strong> sign in and approve.</li>
+              <li><strong>Shopify:</strong> type your store name, for example <em>coolbrand</em>, or your shop’s web address, then approve.</li>
+              <li><strong>WooCommerce:</strong> paste your shop’s web address, then approve. The shop needs https.</li>
+              <li><strong>Adobe Commerce:</strong> this one has a few more steps. Omnifill shows them as you go.</li>
+            </ul>
           </div>
-          <div class="card">
-            <strong>PayPal</strong>
-            <p>Bring in PayPal transactions so those orders sit beside everything else.</p>
+        </details>
+        <details id="smart-csv">
+          <summary>How do I upload a file from Kickstarter, Etsy, or Amazon?</summary>
+          <div class="details-body">
+            <ol>
+              <li>Under Sources, choose <strong>Upload a file</strong>. A chat with Ops Agent opens.</li>
+              <li>Attach your Excel (.xlsx) or CSV file and send the message.</li>
+              <li>Check how your columns were read, then approve.</li>
+            </ol>
+            <p>This works for Kickstarter, Gamefound, Indiegogo, Etsy, Amazon, and your own spreadsheets, up to about 3 MB at a time. If something is unclear, such as the currency, it asks you.</p>
+            <p>Rather not use AI? Choose <strong>Match the columns yourself instead</strong>.</p>
           </div>
-          <div class="card">
-            <strong>Shopify</strong>
-            <p>Import paid store orders into the same shared order table used for your other channels.</p>
+        </details>
+        <details id="etsy">
+          <summary>How do I bring in my Etsy orders?</summary>
+          <div class="details-body">
+            <p>With a file. Etsy does not let new apps like Omnifill connect to sellers’ shops right now.</p>
+            <ol>
+              <li>In Etsy, open <strong>Shop Manager</strong>, <strong>Settings</strong>, <strong>Options</strong>, then <strong>Download Data</strong>.</li>
+              <li>Choose <strong>Order Items</strong> as the CSV type, pick the month, and download it. The Orders type does not say what was bought.</li>
+              <li>In Omnifill, open Sources and choose <strong>Add the file</strong> next to Etsy.</li>
+            </ol>
+            <p>Orders you already marked as shipped in Etsy come in as Sent, so they do not go to your warehouse again. Etsy leaves out buyers’ emails and phone numbers.</p>
           </div>
-          <div class="card">
-            <strong>WooCommerce</strong>
-            <p>Keep WordPress store orders alongside the rest of your fulfillment work.</p>
+        </details>
+        <details id="already-shipped">
+          <summary>What happens to orders my shop already shipped?</summary>
+          <div class="details-body">
+            <p>Orders marked fulfilled in Shopify, or completed in WooCommerce and Adobe Commerce, come in as Sent. Your warehouse does not get them again.</p>
           </div>
-          <div class="card">
-            <strong>Campaign CSVs</strong>
-            <p>Under Sources, <a href="#smart-csv">Smart CSV upload</a> takes files from Kickstarter, Indiegogo, Gamefound, or any other CSV. You see how the columns were read before anything is saved.</p>
+        </details>
+        <details id="sync-times">
+          <summary>How often do new orders come in?</summary>
+          <div class="details-body">
+            <p>About every 10 minutes for connected shops. You can change that. To check right away, open the shop under Sources and choose <strong>Sync now</strong>. For files, upload a newer one whenever you have it.</p>
           </div>
-          <div class="card">
-            <strong>Repeatable syncs</strong>
-            <p>Live sources can be synced again later, so your order table stays current as new paid orders arrive.</p>
+        </details>
+        <details id="same-order-twice">
+          <summary>What if I upload the same file twice?</summary>
+          <div class="details-body">
+            <p>Nothing bad happens. Omnifill recognizes the order numbers and does not add them again.</p>
           </div>
-        </div>
+        </details>
+        <details id="payment-access">
+          <summary>Can Omnifill touch my money?</summary>
+          <div class="details-body">
+            <p>No. Omnifill only reads orders from your accounts. Your shop and payment provider keep working as before.</p>
+          </div>
+        </details>
       </section>
 
       <section id="products">
-        <h2><span class="section-heading-icon"><i class="ph ph-package" aria-hidden="true"></i></span>Products And SKUs</h2>
-        <p>The most important setup step is telling Omnifill what your real shippable products are.</p>
-        <div class="grid">
-          <div class="card">
-            <strong><i class="ph ph-tag card-icon" aria-hidden="true"></i>Products</strong>
-            <p>A product is the version of an item your warehouse needs to recognize. It can have a name, SKU, image, stock count, and a flag for whether it should ship at all.</p>
+        <h2>Products</h2>
+        <p>Your shops may call the same thing by different names. Your warehouse needs one name and one SKU.</p>
+        <details id="name-matching">
+          <summary>The same product has different names. What do I do?</summary>
+          <div class="details-body">
+            <p>Go to <strong>Products</strong>, then <strong>Name matching</strong>, and choose the right product for each name. Say Kickstarter calls it “Deluxe box pledge” and your shop calls it “Deluxe edition”. Match both once, and Omnifill remembers it for every later order.</p>
           </div>
-          <div class="card">
-            <strong><i class="ph ph-arrows-left-right card-icon" aria-hidden="true"></i>Name matching</strong>
-            <p>Stores and campaigns often name the same item differently. Under Products &rarr; Name matching, choose the product a name stands for once, and every later order with that name is matched for you.</p>
+        </details>
+        <details id="bundles">
+          <summary>How do I set up a bundle?</summary>
+          <div class="details-body">
+            <p>When you match a name, choose <strong>A bundle of products</strong> and add what is inside. Your warehouse then sees each item with its own SKU and quantity.</p>
           </div>
-          <div class="card">
-            <strong><i class="ph ph-stack card-icon" aria-hidden="true"></i>Bundles</strong>
-            <p>A source item can be defined as a bundle, so one imported reward or store line expands into multiple warehouse products with their own SKUs and quantities.</p>
+        </details>
+        <details id="digital-items">
+          <summary>What about digital items and tips?</summary>
+          <div class="details-body">
+            <p>Match them to a product like anything else. Then open your warehouse, choose the products it takes, and leave the digital ones out. They will not be in its file.</p>
           </div>
-          <div class="card">
-            <strong><i class="ph ph-chart-line-up card-icon" aria-hidden="true"></i>Stock tracking</strong>
-            <p>If you track stock, Omnifill can compare available units to assigned order quantity so you can spot shortages early.</p>
+        </details>
+        <details id="stock">
+          <summary>Can Omnifill keep track of my stock?</summary>
+          <div class="details-body">
+            <p>Yes. Open a product and turn on <strong>Count stock and take off what orders use</strong>. You can then see when you are about to run out.</p>
           </div>
-          <div class="card">
-            <strong><i class="ph ph-minus-circle card-icon" aria-hidden="true"></i>No-fulfillment items</strong>
-            <p>Digital rewards, tips, or items that do not physically ship can be excluded so they do not clutter exports.</p>
-          </div>
-        </div>
+        </details>
       </section>
 
-      <section id="duplicate-review">
-        <h2><span class="section-heading-icon"><i class="ph ph-warning-circle" aria-hidden="true"></i></span>Duplicate Order Review</h2>
-        <p>Omnifill uses two layers to keep repeated orders from reaching fulfillment by accident.</p>
-        <div class="grid">
-          <div class="card">
-            <strong><i class="ph ph-hash card-icon" aria-hidden="true"></i>Exact source dedupe</strong>
-            <p>If the same source order ID arrives again from the same platform, Omnifill updates the existing record instead of creating a second row.</p>
+      <section id="orders">
+        <h2>Orders</h2>
+        <p>An order is either ready to send or it needs a fix. Nothing that needs a fix goes to your warehouse.</p>
+        <details id="needs-a-fix">
+          <summary>Why does my order need a fix?</summary>
+          <div class="details-body">
+            <p>Open the order and you see the reason. Usually it is one of these:</p>
+            <ul>
+              <li><strong>The address looks wrong or incomplete.</strong> Use the suggestion, type a new address, or keep it as it is.</li>
+              <li><strong>A product is not matched.</strong> Choose which product it is.</li>
+              <li><strong>It looks like a duplicate.</strong> Keep it or ignore it.</li>
+              <li><strong>Part of it was refunded.</strong> Decide if it still ships.</li>
+            </ul>
+            <p>A missing phone number is only a note. It never holds an order back.</p>
           </div>
-          <div class="card">
-            <strong><i class="ph ph-list-magnifying-glass card-icon" aria-hidden="true"></i>Near-duplicate check</strong>
-            <p>When a new paid order is imported, Omnifill compares buyer details, shipping destination, item set, amount, and order date against recent active orders.</p>
+        </details>
+        <details id="address-changes">
+          <summary>Does Omnifill change addresses without asking?</summary>
+          <div class="details-body">
+            <p>No. It suggests a correction, and you decide.</p>
           </div>
-          <div class="card">
-            <strong><i class="ph ph-flag card-icon" aria-hidden="true"></i>Held for review</strong>
-            <p>A likely accidental duplicate shows as Needs a fix with the reason, and no warehouse file or automatic send includes it.</p>
+        </details>
+        <details id="duplicate-review">
+          <summary>What happens when someone orders twice by accident?</summary>
+          <div class="details-body">
+            <p>If two orders placed within a week have the same buyer or address and the same items, Omnifill holds the new one and asks you. Choose <strong>Not a duplicate</strong> to send it, or ignore it.</p>
           </div>
-          <div class="card">
-            <strong><i class="ph ph-check-circle card-icon" aria-hidden="true"></i>Human decision</strong>
-            <p>Open the order in the dashboard. Choose <em>Not a duplicate</em> if it is a real order, or ignore it if it should not ship.</p>
+        </details>
+        <details id="ship-yourself">
+          <summary>I shipped an order myself. How do I tell Omnifill?</summary>
+          <div class="details-body">
+            <p>Select it under Orders and choose <strong>Mark as sent</strong>. It will not go into a warehouse file.</p>
           </div>
-        </div>
-        <div class="info">The review flag is intentionally conservative. It looks for orders that share the same customer or address, the same products and quantities, the same payment amount when available, and an order date within a short window.</div>
-      </section>
-
-      <section id="refunds">
-        <h2><span class="section-heading-icon"><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i></span>Refunds And Cancellations</h2>
-        <p>Omnifill asks your stores and payment accounts which orders were refunded or cancelled, so you do not ship something the customer no longer paid for.</p>
-        <h3>When it checks</h3>
-        <ol class="plain-list">
-          <li><strong>With every sync.</strong> Automatic syncs run about every 10 minutes, and the Sync button does the same check.</li>
-          <li><strong>Right before orders go out.</strong> A CSV download, an email or SFTP batch, a ShipBob push, and a batch to a warehouse on Omnifill all check first.</li>
-        </ol>
-        <p>The first check looks back 60 days. If a store does not answer before a batch, the batch still goes out. After a download, or a batch you send to a warehouse on Omnifill, you are told which store did not answer.</p>
-        <h3>What happens to the order</h3>
-        <div class="table-scroll">
-          <table>
-            <thead><tr><th>What happened</th><th>What Omnifill does</th></tr></thead>
-            <tbody>
-              <tr><td>Fully refunded or cancelled, not sent yet</td><td>Moves it to Ignored. No warehouse file includes it.</td></tr>
-              <tr><td>Partly refunded, not sent yet</td><td>Holds it under Needs a fix with the amount. You choose whether it still ships.</td></tr>
-              <tr><td>Refunded or cancelled after it was sent</td><td>Shows it under Needs a fix as Refunded after sending, so you can ask the warehouse to stop it. A warehouse on Omnifill sees a fully refunded order as Cancelled, and it is left out when they download the batch.</td></tr>
-              <tr><td>Already shipped, or refunded more than 14 days ago</td><td>Only adds the refund to the history of the order.</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p>Your decision stays. If you restore a refunded order, the same refund does not remove it again.</p>
-        <h3>What each source tells Omnifill</h3>
-        <div class="table-scroll">
-          <table>
-            <thead><tr><th>Source</th><th>What is read</th></tr></thead>
-            <tbody>
-              <tr><td>Stripe</td><td>Full and partial refunds of the checkout payment.</td></tr>
-              <tr><td>PayPal</td><td>Refunds, reversals, and chargebacks. PayPal can list them a few hours late, so the last 7 days are read again each time.</td></tr>
-              <tr><td>Shopify</td><td>Cancelled orders, full refunds, and partial refunds.</td></tr>
-              <tr><td>WooCommerce</td><td>Cancelled orders, full refunds, and partial refunds.</td></tr>
-              <tr><td>Adobe Commerce</td><td>Cancelled orders, full refunds, and partial refunds.</td></tr>
-              <tr><td>CSV files</td><td>The status column. Import a newer file where the order says refunded or cancelled.</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="info">Stripe disputes are not read yet. Kickstarter, Indiegogo, and Gamefound have no live connection, so a refund there is known only after you import a newer file.</div>
+        </details>
       </section>
 
       <section id="exports">
-        <h2><span class="section-heading-icon"><i class="ph ph-truck" aria-hidden="true"></i></span>Warehouses And Exports</h2>
-        <p>Each warehouse you ship with has its own entry under <strong>Warehouses</strong> in the dashboard. There you choose which orders and countries it gets, which columns its file has, and whether batches go out as a CSV file, by email, by SFTP, or through ShipBob.</p>
-        <h3>Send a batch</h3>
-        <ol class="plain-list">
-          <li>Open <strong>Warehouses</strong> and pick the warehouse. You see how many orders are ready and which ones are held back.</li>
-          <li>Download the CSV, or send the batch if the warehouse has an email, SFTP, or ShipBob connection.</li>
-          <li>The batch appears in the list below, where you can download the same file again. If a file never reached the warehouse, <strong>Undo</strong> makes its orders ready again.</li>
-        </ol>
-        <h3>How it decides</h3>
-        <ul class="plain-list">
-          <li><strong>CSV is the dependable default.</strong> If your warehouse works from files, Omnifill helps you produce a cleaner one with less manual cleanup.</li>
-          <li><strong>Direct sending.</strong> Orders can go straight to a warehouse that uses Omnifill, to an SFTP folder, or to ShipBob.</li>
-          <li><strong>An order is either ready or needs a fix.</strong> Orders with a bad or incomplete address, an unmatched product, or a possible duplicate are held back, and the warehouse page lists them with the reason.</li>
-          <li><strong>Each export remembers what it took.</strong> The next file only holds new orders. Tick <em>Include already sent</em> to download earlier ones again, or choose <em>Send again</em> on an order that needs a second shipment.</li>
-          <li><strong>One item goes to one warehouse.</strong> When an order is split between warehouses, it stays open until each has its part. If two warehouses match the same item, the first file gets it.</li>
-          <li><strong>Lists never count as shipping.</strong> A file without a street column, such as an ad audience, has its own memory and does not change what your warehouses receive.</li>
-          <li><strong>Shipping it yourself?</strong> Select the order and choose <em>Mark as sent</em>, and it stays out of the warehouse files.</li>
-        </ul>
-      </section>
-
-      <section id="order-emails">
-        <h2><span class="section-heading-icon"><i class="ph ph-envelope-simple" aria-hidden="true"></i></span>Order Confirmation Emails</h2>
-        <p>Connect Brevo to send an order confirmation email automatically the moment an order is marked paid.</p>
-        <div class="grid grid-3">
-          <div class="card">
-            <strong><i class="ph ph-plugs-connected card-icon" aria-hidden="true"></i>Connect Brevo</strong>
-            <p>In the dashboard, go to Settings &rarr; Emails and invoices, open Order confirmations and enter your Brevo API key, sender name, sender email, and an optional fallback template ID.</p>
-          </div>
-          <div class="card">
-            <strong><i class="ph ph-tag card-icon" aria-hidden="true"></i>Opt in per product</strong>
-            <p>Confirmation emails are opt-in. Turn on &ldquo;Send confirmation email&rdquo; on a product and set its Brevo template ID to have orders for that product trigger an email.</p>
-          </div>
-          <div class="card">
-            <strong><i class="ph ph-sliders-horizontal card-icon" aria-hidden="true"></i>Account-wide options</strong>
-            <p>In the same place, choose whether an order with several email-enabled products sends one email for the highest-value item or a separate email per product, and whether to Bcc yourself on every send.</p>
-          </div>
-        </div>
-        <details open>
-          <summary>Template placeholders</summary>
+        <h2>Sending orders</h2>
+        <p>Each warehouse has its own page under <strong>Warehouses</strong>.</p>
+        <details id="send-batch">
+          <summary>How do I send a batch?</summary>
           <div class="details-body">
-            <p>Every confirmation email is sent through a Brevo transactional template using that product&rsquo;s template ID (or the fallback template ID if the product doesn&rsquo;t have its own). Reference these placeholders in the template body:</p>
-            <table>
-              <thead><tr><th>Placeholder</th><th>Value</th></tr></thead>
-              <tbody>
-                <tr><td><code>{{ params.first_name }}</code></td><td>Customer&rsquo;s first name.</td></tr>
-                <tr><td><code>{{ params.order_number }}</code></td><td>The Omnifill order ID.</td></tr>
-                <tr><td><code>{{ params.address }}</code></td><td>The full shipping address as pre-formatted HTML (address lines, city/state/postal, country) with line breaks already included &mdash; drop it straight into the template body.</td></tr>
-                <tr><td><code>{{ params.address_lines }}</code></td><td>The same address as a plain array of strings instead of HTML, leading with the recipient&rsquo;s name (e.g. <code>["Jan Novák", "Veveří 12", "Brno, 602 00", "Czechia"]</code>) &mdash; use this when your template renders each line itself. Loop with <code>{% for line in params.address_lines %} ... {% endfor %}</code>.</td></tr>
-                <tr><td><code>{{ params.order_total }}</code> / <code>{{ params.order_total_display }}</code></td><td>Order total in the order&rsquo;s real currency; <code>_display</code> includes the currency symbol (e.g. <code>$19.99</code>).</td></tr>
-                <tr><td><code>{{ params.currency }}</code> / <code>{{ params.currency_symbol }}</code></td><td>Currency code (e.g. <code>USD</code>) and symbol (e.g. <code>$</code>), for templates that build their own formatting instead of using <code>_display</code>.</td></tr>
-                <tr><td><code>{{ params.items }}</code></td><td>Array of line items, each with <code>name</code>, <code>qty</code>, <code>line_total</code>, and <code>line_total_display</code>. Loop over it with <code>{% for item in params.items %} ... {% endfor %}</code>.</td></tr>
-              </tbody>
-            </table>
-            <p>Never hardcode a currency symbol in the template &mdash; orders can be in any currency, so use <code>order_total_display</code> or <code>currency_symbol</code> instead. A product&rsquo;s own extra params (set as JSON on the product) are merged in as additional placeholders alongside these.</p>
+            <ol>
+              <li>Open <strong>Warehouses</strong> and pick one. You see what is ready and what is held back.</li>
+              <li>Download the file, or press send if you connected the warehouse.</li>
+              <li>The batch is saved in the list below, so you can download it again.</li>
+            </ol>
           </div>
         </details>
-        <div class="info">If Brevo wasn&rsquo;t connected yet when an order was paid, no email is queued for it automatically. Once connected, open the order, or select several, and choose &ldquo;Resend confirmation email&rdquo;.</div>
+        <details id="ways-to-send">
+          <summary>What if my warehouse only takes CSV files?</summary>
+          <div class="details-body">
+            <p>That is fine, and it is how most people start. Choose the columns your warehouse wants, their order, the separator and the date style under File format, download the file, and email it to them. If you have a file the warehouse gave you, press Copy from file there and Ops Agent copies its format.</p>
+            <p>Omnifill can also send orders for you:</p>
+            <ul>
+              <li>straight to a warehouse that uses Omnifill</li>
+              <li>to your warehouse’s SFTP folder</li>
+              <li>to your ShipBob account</li>
+              <li>by email, through your own Gmail</li>
+            </ul>
+          </div>
+        </details>
+        <details id="batch-dates">
+          <summary>What do the dates of a warehouse do?</summary>
+          <div class="details-body">
+            <p>They choose which orders go into the next batch. A new order gets its warehouse as soon as it comes in, whatever the dates are. It shows as Ready with the warehouse’s name and is not sent until a batch takes it.</p>
+            <p>If an order is outside the dates, the warehouse page tells you. Change the dates there, or choose <strong>Any date</strong>.</p>
+          </div>
+        </details>
+        <details id="only-new-orders">
+          <summary>Will the same order go out twice?</summary>
+          <div class="details-body">
+            <p>No. Omnifill remembers what each warehouse already got, and the next file has only new orders.</p>
+            <p>If you do want to send one again, open it and choose <strong>Send again</strong>. To put earlier orders back in a download, tick <strong>Include already sent</strong>.</p>
+          </div>
+        </details>
+        <details id="undo-batch">
+          <summary>I sent a batch by mistake. Can I undo it?</summary>
+          <div class="details-body">
+            <p>Yes. Choose <strong>Undo</strong> next to the batch, and its orders are ready to send again. If the warehouse already has the file, tell them too. If your warehouse uses Omnifill, you can undo until it downloads the batch.</p>
+          </div>
+        </details>
+        <details id="export-rule-filters">
+          <summary>What can I filter orders by?</summary>
+          <div class="details-body">
+            <p>Open a warehouse, then <strong>Export rules</strong>, and press <strong>Add filter</strong>.</p>
+            <ul>
+              <li><strong>Country:</strong> click countries on the map or search for them. Green ones go to this warehouse, blue ones to another.</li>
+              <li><strong>US state:</strong> narrows US orders only.</li>
+              <li><strong>Postal code:</strong> the start of the code, such as 90, or a range, such as 100-149.</li>
+              <li><strong>Product</strong> and <strong>Shop:</strong> only the ones you tick.</li>
+              <li><strong>Order value:</strong> the total, in one currency. Orders in another currency do not fit.</li>
+              <li><strong>Number of items:</strong> all items of the order together.</li>
+              <li><strong>Weight:</strong> added up from the weights you set under Products. An order with a product without a weight does not fit.</li>
+            </ul>
+            <p>Postal code, Product and Shop can be turned around with <strong>Is not</strong>. The shipping method a buyer chose cannot be used yet. You can also tell Ops Agent beside the filters what the warehouse should ship, for example “everything outside the EU under 2 kg”.</p>
+          </div>
+        </details>
+        <details id="many-warehouses">
+          <summary>Can I use more than one warehouse?</summary>
+          <div class="details-body">
+            <p>Yes, as many as you like. Your first one is the <strong>default warehouse</strong>. It gets every order that no other warehouse takes.</p>
+            <p>A warehouse you add later gets nothing until you set its export rules. Open it under <strong>Warehouses</strong>, then <strong>Export rules</strong>. They are a list of filters, and an order has to fit all of them. Those orders then go there, and the default warehouse keeps the rest.</p>
+            <p>You can set export rules for your first warehouse too. Orders that fit no export rule stay in your account, and you find them on Home under <strong>Not in any warehouse yet</strong>.</p>
+            <p>To change the default warehouse, open the export rules of another one and turn on <strong>Default warehouse</strong>. The old one then gets nothing until you set its export rules.</p>
+            <p>An order with items from two warehouses is split, and stays open until both parts are sent. If an order fits the export rules of two warehouses, the one you added first gets it, and you see a notice on both. Between two files you download yourself, the file you make first gets it. An item never goes to both.</p>
+          </div>
+        </details>
+        <details id="customer-lists">
+          <summary>Can I download a customer list without marking orders as sent?</summary>
+          <div class="details-body">
+            <p>Yes. A file with no street column, such as a list for ads, does not count as shipping.</p>
+          </div>
+        </details>
+      </section>
+
+      <section id="refunds">
+        <h2>Refunds</h2>
+        <p>Omnifill checks for refunds and cancelled orders with every sync, and again right before a batch goes out.</p>
+        <details id="refund-result">
+          <summary>What happens when I refund an order?</summary>
+          <div class="details-body">
+            <ul>
+              <li><strong>Not sent yet:</strong> it moves to Ignored and does not ship.</li>
+              <li><strong>Only part was refunded:</strong> it waits for you to decide if it still ships.</li>
+              <li><strong>Already sent to the warehouse:</strong> you see “Refunded after sending”, so you can ask them to stop it. If they use Omnifill, a full refund shows as Cancelled on their side too.</li>
+              <li><strong>Already shipped, or refunded more than 14 days ago:</strong> Omnifill only writes it in the order’s history.</li>
+            </ul>
+            <p>Want to ship it anyway? Restore the order. The same refund will not remove it again.</p>
+          </div>
+        </details>
+        <details id="refund-sources">
+          <summary>Which shops report refunds to Omnifill?</summary>
+          <div class="details-body">
+            <p>Stripe, PayPal, Shopify, WooCommerce, and Adobe Commerce. PayPal can report a refund a few hours late.</p>
+            <p>For Kickstarter, Indiegogo, Gamefound, and other files, upload a newer file that shows the refund. Stripe disputes are not picked up yet, so check those in Stripe.</p>
+          </div>
+        </details>
+        <details id="refund-check-failed">
+          <summary>What if a shop does not answer the refund check?</summary>
+          <div class="details-body">
+            <p>Your batch still goes out. When you download a file or send to a warehouse on Omnifill, you are told which shop did not answer, so you can check it yourself. The first check after you connect a shop looks back 60 days.</p>
+          </div>
+        </details>
       </section>
 
       <section id="ops-agent">
         <h2>Ops Agent</h2>
-        <p>Ops Agent is the assistant inside your dashboard. Ask it about orders, addresses, products, exports, and stats, or tell it what to do. It works with your own workspace data, and it asks before it changes anything that needs your approval.</p>
-
-        <h3>What you can ask</h3>
-        <ul class="plain-list">
-          <li>&ldquo;What is ready to ship?&rdquo;</li>
-          <li>&ldquo;Email the EU export to my warehouse at orders@example.com.&rdquo;</li>
-          <li>&ldquo;Which orders have an address problem?&rdquo;</li>
-          <li>&ldquo;Turn this customer email into an order.&rdquo;</li>
-          <li>&ldquo;Add a SKU for the deluxe box.&rdquo;</li>
+        <p>Ops Agent is the assistant in your dashboard. Ask it a question or give it a job, in your own words.</p>
+        <ul class="asks">
+          <li>What is ready to ship?</li>
+          <li>Which orders have an address problem?</li>
+          <li>Turn this customer email into an order.</li>
+          <li>Email the EU orders to my warehouse.</li>
         </ul>
-        <p>After an answer, the blue buttons next to &ldquo;You can ask&rdquo; are suggested questions. Click one to send it.</p>
+        <details id="agent-approvals">
+          <summary>Can it do things without asking me?</summary>
+          <div class="details-body">
+            <p>You decide. Under <strong>Settings</strong>, <strong>AI</strong>, open <strong>Permissions</strong> and choose what it can do without asking. For everything else you see a card with exactly what will happen, and nothing runs until you approve.</p>
+            <p>Emailing a file, changing the email schedule, and deleting all orders always need your yes.</p>
+          </div>
+        </details>
+        <details id="agent-status">
+          <summary>How do I know it is working?</summary>
+          <div class="details-body">
+            <p>Look at the bot next to the answer. While it works, it looks up and the text beside it says <strong>Thinking</strong> or names the file it is reading. It smiles when a change went through, and looks down when something failed.</p>
+            <p>If your device is set to show less motion, the bot stays still and the answer appears at once.</p>
+          </div>
+        </details>
+        <details id="agent-files">
+          <summary>What can I attach?</summary>
+          <div class="details-body">
+            <p>Up to 3 pictures and 3 files in one message: Excel (.xlsx), CSV, TSV, TXT, EML, or JSON. Each sheet of an Excel file counts as one file. You can also paste a screenshot. PDFs do not work yet.</p>
+            <p>It remembers your last files for 30 minutes, so you do not need to attach them again. Very long text files are read only in part. Tables are read in full.</p>
+            <p>If an email or screenshot does not say the price, currency, or whether it was paid, Ops Agent asks you. It does not guess.</p>
+          </div>
+        </details>
+        <details id="agent-email">
+          <summary>How do I have it email orders to my warehouse?</summary>
+          <div class="details-body">
+            <ol>
+              <li>Connect Gmail once, under <strong>Settings</strong>, <strong>Emails and invoices</strong>.</li>
+              <li>Tell Ops Agent which orders to send and to whom, up to 20 addresses.</li>
+              <li>Check the email, then choose <strong>Approve and send</strong>.</li>
+            </ol>
+            <p>The email comes from your own address with the file attached, and the orders are marked as sent unless you ask it not to. If the email fails, nothing is marked. You can also ask for a file to download, or for an email on a schedule.</p>
+          </div>
+        </details>
+        <details id="agent-export-rules">
+          <summary>Can it set the export rules of a warehouse?</summary>
+          <div class="details-body">
+            <p>Yes. Open the warehouse, then <strong>Export rules</strong>. A small Ops Agent chat sits beside the rules and already knows which warehouse you mean. Say “only US orders”, “everything outside the EU” or “orders over 100 euros”. It knows every filter on the page. You see the change on a card, and it counts once you approve it. If you let Ops Agent change export rules alone in Settings, it is saved right away.</p>
+          </div>
+        </details>
+        <details id="agent-memory">
+          <summary>Does it remember what I tell it?</summary>
+          <div class="details-body">
+            <p>Yes. Every Ops Agent chat uses the same memory, so what you say on an export rules page also counts in the main chat. It keeps facts about your business, such as which warehouse ships where, and never names, addresses, or orders of customers. See or delete what it remembers under <strong>Settings</strong>, <strong>AI and API</strong>. The chats from export rules pages are also in the list in Ops Agent.</p>
+          </div>
+        </details>
+        <details id="agent-links">
+          <summary>Can I open an order from the chat?</summary>
+          <div class="details-body">
+            <p>Yes. Click any order, customer, product, or warehouse it mentions. Orders open inside the chat, so you can fix one and carry on. The blue buttons after an answer are questions you can ask next.</p>
+          </div>
+        </details>
+        <details id="agent-privacy">
+          <summary>What does the AI see?</summary>
+          <div class="details-body">
+            <p>What it needs to answer you, such as the orders you ask about. When you upload a file with more than 50 rows, it sees the column names, the first 15 rows, and the values in short columns such as country or status. It reads more only if your question needs it.</p>
+          </div>
+        </details>
+        <details id="agent-memory">
+          <summary>Can it remember how my business works?</summary>
+          <div class="details-body">
+            <p>Yes. Write it down under <strong>Settings</strong>, <strong>AI</strong>, <strong>Ops Agent memory</strong>, for example “The Brno warehouse ships everything in the EU.” It uses that in every chat. It also adds facts it learns while you talk. You can turn that off in the same place.</p>
+          </div>
+        </details>
+        <details id="agent-chat-settings">
+          <summary>Can I turn off the suggested questions?</summary>
+          <div class="details-body">
+            <p>Yes. Under <strong>Settings</strong>, <strong>AI</strong>, turn off <strong>Suggest what to ask next</strong>. There you can also hide the steps it took and choose short, normal, or detailed answers.</p>
+          </div>
+        </details>
+        <details id="agent-log">
+          <summary>Where do I see what AI changed?</summary>
+          <div class="details-body">
+            <p>Under <strong>Settings</strong>, <strong>AI</strong>, open the <strong>Audit log</strong>. It lists every change Ops Agent and your connected AI apps made or asked for, and when an app was connected or removed. Each one is either done or not done, with the reason next to it.</p>
+          </div>
+        </details>
+        <details id="agent-limit">
+          <summary>Is there a limit?</summary>
+          <div class="details-body">
+            <p>Yes, a weekly one. The chat tells you when most of it is used, and you can see it under <strong>Settings</strong>, <strong>AI</strong>.</p>
+          </div>
+        </details>
+        <details id="agent-actions">
+          <summary>Every action, for developers</summary>
+          <div class="details-body">
+            <p>Ops Agent and <a href="#mcp">your own AI apps</a> use the same actions. Your own apps only get the ones you allow.</p>
+<h4>Orders</h4>
+<table class="tools"><tbody>
+<tr><td><code>omnifill_list_orders</code></td><td>Find and filter orders.</td></tr>
+<tr><td><code>omnifill_get_order</code></td><td>Read one order.</td></tr>
+<tr><td><code>omnifill_update_order</code></td><td>Change an address, contact detail, or status.</td></tr>
+<tr><td><code>omnifill_bulk_order_action</code></td><td>Apply one action to many orders.</td></tr>
+<tr><td><code>omnifill_import_orders</code></td><td>Add orders, for example from an email or screenshot.</td></tr>
+<tr><td><code>omnifill_import_order_file</code></td><td>Add every order in an attached Excel or CSV file. Only in the dashboard chat.</td></tr>
+<tr><td><code>omnifill_set_file_format</code></td><td>Set the columns, separator and date style of a warehouse’s file, or copy them from an attached file. Only in the dashboard chat.</td></tr>
+<tr><td><code>omnifill_read_attached_rows</code></td><td>Read more of a long attached table. Only in the dashboard chat.</td></tr>
+<tr><td><code>omnifill_ignore_order</code></td><td>Hide an order from fulfillment.</td></tr>
+<tr><td><code>omnifill_revert_order</code></td><td>Undo manual edits.</td></tr>
+<tr><td><code>omnifill_map_order_item</code></td><td>Match an order item to a product.</td></tr>
+<tr><td><code>omnifill_define_bundle</code></td><td>Split an item into the products it contains.</td></tr>
+<tr><td><code>omnifill_validate_addresses</code></td><td>Check shipping addresses.</td></tr>
+<tr><td><code>omnifill_apply_suggested_address</code></td><td>Accept the suggested address correction.</td></tr>
+<tr><td><code>omnifill_resend_confirmation_email</code></td><td>Send a customer their confirmation again.</td></tr>
+</tbody></table>
+<h4>Products</h4>
+<table class="tools"><tbody>
+<tr><td><code>omnifill_list_products</code></td><td>List products and SKUs.</td></tr>
+<tr><td><code>omnifill_create_product</code></td><td>Add a product.</td></tr>
+<tr><td><code>omnifill_update_product</code></td><td>Change a product.</td></tr>
+<tr><td><code>omnifill_delete_product</code></td><td>Delete a product.</td></tr>
+</tbody></table>
+<h4>Exports</h4>
+<table class="tools"><tbody>
+<tr><td><code>omnifill_list_export_rules</code></td><td>List export rules.</td></tr>
+<tr><td><code>omnifill_create_export_rule</code></td><td>Add a rule.</td></tr>
+<tr><td><code>omnifill_update_export_rule</code></td><td>Change a rule.</td></tr>
+<tr><td><code>omnifill_delete_export_rule</code></td><td>Delete a rule.</td></tr>
+<tr><td><code>omnifill_preview_export</code></td><td>Show which orders a rule would export now.</td></tr>
+<tr><td><code>omnifill_generate_export_csv</code></td><td>Create the warehouse CSV.</td></tr>
+<tr><td><code>omnifill_email_export</code></td><td>Email the CSV to the addresses you name.</td></tr>
+<tr><td><code>omnifill_schedule_email_export</code></td><td>Email a CSV on a schedule or when orders arrive.</td></tr>
+<tr><td><code>omnifill_send_to_fulfillment</code></td><td>Send orders by a connected SFTP or ShipBob route.</td></tr>
+<tr><td><code>omnifill_set_auto_send</code></td><td>Turn automatic sending on or off for a rule.</td></tr>
+<tr><td><code>omnifill_list_fulfillment_logs</code></td><td>Show past exports and sends.</td></tr>
+</tbody></table>
+<h4>Sources</h4>
+<table class="tools"><tbody>
+<tr><td><code>omnifill_get_sources_status</code></td><td>Check connected stores and payment accounts.</td></tr>
+<tr><td><code>omnifill_sync_source</code></td><td>Pull new orders now.</td></tr>
+</tbody></table>
+<h4>Account</h4>
+<table class="tools"><tbody>
+<tr><td><code>omnifill_get_account</code></td><td>Read account details.</td></tr>
+<tr><td><code>omnifill_get_analytics</code></td><td>Read order and revenue stats.</td></tr>
+<tr><td><code>omnifill_update_settings</code></td><td>Change workspace settings.</td></tr>
+</tbody></table>
+<h4>Support</h4>
+<table class="tools"><tbody>
+<tr><td><code>omnifill_list_support_tickets</code></td><td>List your tickets.</td></tr>
+<tr><td><code>omnifill_create_support_ticket</code></td><td>Open a ticket.</td></tr>
+<tr><td><code>omnifill_reply_support_ticket</code></td><td>Reply to a ticket.</td></tr>
+</tbody></table>
+<h4>Agent</h4>
+<table class="tools"><tbody>
+<tr><td><code>omnifill_whoami</code></td><td>Show the workspace and permissions.</td></tr>
+<tr><td><code>omnifill_list_action_requests</code></td><td>List actions waiting for approval.</td></tr>
+<tr><td><code>omnifill_get_action_request</code></td><td>Check one request.</td></tr>
+<tr><td><code>omnifill_cancel_action_request</code></td><td>Cancel a waiting request.</td></tr>
+<tr><td><code>omnifill_list_api_routes</code></td><td>List other dashboard routes it may use.</td></tr>
+<tr><td><code>omnifill_api_request</code></td><td>Use one of those routes.</td></tr>
+</tbody></table>
+          </div>
+        </details>
+      </section>
 
-        <h3>Attach files</h3>
-        <p>Use the paperclip, paste a screenshot, or drop files into the chat. Each message takes up to 3 images and 3 other files (Excel .xlsx, CSV, TSV, TXT, EML, or JSON). Each sheet of an Excel file counts as one file. Long text files are read only in part, tables are read whole. PDFs are not supported yet. Ops Agent can read the last files you attached for 30 minutes, so you can answer its questions without attaching them again. When you ask for a new order from an email or screenshot, Ops Agent asks for the price, currency, and payment status if they are not stated. It does not guess them.</p>
-
-        <h3 id="smart-csv">Smart CSV upload</h3>
-        <p>Under <strong>Sources</strong>, choose <strong>Upload a file</strong>. The chat opens with the message ready, so you only attach the file and send it. It works with Kickstarter, Gamefound, and Indiegogo exports, order reports from shops such as Etsy or Amazon, and your own lists. Excel (.xlsx) and CSV files both work.</p>
-        <ul class="plain-list">
-          <li>Ops Agent works out what each column means. It asks if something is unclear, such as the currency or whether the orders are paid.</li>
-          <li>Every row of the file is read, up to about 3 MB per upload. Rows with the same order number become one order.</li>
-          <li>The approval card shows how many orders were found, how the columns were read, and the first few orders.</li>
-          <li>Uploading the same file again does not add its orders twice.</li>
-          <li>In files with more than 50 rows, the AI model sees the column names and the first 15 rows, not every customer. It reads more rows only when you ask something about the file that needs them. In columns with only a few different values, such as a status or country, it also sees those values.</li>
-        </ul>
-        <p>To do it without AI, choose <strong>Match the columns yourself instead</strong> on the same page.</p>
-
-        <h3>Open what it mentions</h3>
-        <p>Order numbers, customers, products, and warehouses in an answer are links. An order opens inside the chat, so you can check or edit it and carry on. Products and warehouses open on their own page.</p>
-
-        <h3>Approvals</h3>
-        <p>Actions that need your approval appear as a card that shows exactly what will happen. Nothing runs until you approve it, and a rejected action changes nothing. Choose which kinds of actions need approval under Settings &rarr; AI and API. Emailing an export, changing the email schedule, and deleting all orders always need approval.</p>
-
-        <h3>Email an export</h3>
-        <ol class="plain-list">
-          <li>Connect Gmail once under Settings &rarr; Emails and invoices. Exports are sent from your own address.</li>
-          <li>Ask for the export and say who should get it, up to 20 addresses.</li>
-          <li>Check the recipients, orders, subject, and message on the card, then choose <strong>Approve and send</strong>.</li>
-        </ol>
-        <p>The CSV is attached to the email and the orders are marked sent, unless you ask to keep their status. Orders that stopped matching the rule before you approved are left out. If the email fails, no order is marked sent.</p>
-        <p>You can also ask for a CSV without sending it. Once approved, it can be downloaded from the card.</p>
-
-        <h3>Memory and limits</h3>
-        <p>Save lasting facts about your business, such as packing rules or which warehouse ships where, under Settings &rarr; AI and API, and Ops Agent uses them in every chat. Each workspace has a weekly usage budget, and the chat tells you when most of it is used.</p>
-
-        <h3>Every action</h3>
-        <p>Ops Agent and agents connected through <a href="#api">MCP</a> use the same actions. A connected agent only sees the ones you allow.</p>
-        <div class="table-scroll">
-          <table>
-            <thead><tr><th>Area</th><th>Action</th><th>What it does</th></tr></thead>
-            <tbody>
-              <tr><td>Orders</td><td><code>omnifill_list_orders</code></td><td>Find and filter orders.</td></tr>
-              <tr><td>Orders</td><td><code>omnifill_get_order</code></td><td>Read one order.</td></tr>
-              <tr><td>Orders</td><td><code>omnifill_update_order</code></td><td>Change an address, contact detail, or status.</td></tr>
-              <tr><td>Orders</td><td><code>omnifill_bulk_order_action</code></td><td>Apply one action to many orders.</td></tr>
-              <tr><td>Orders</td><td><code>omnifill_import_orders</code></td><td>Add orders, for example from an email or screenshot.</td></tr>
-              <tr><td>Orders</td><td><code>omnifill_import_order_file</code></td><td>Add every order in an attached Excel or CSV file. Only in the dashboard chat.</td></tr>
-              <tr><td>Orders</td><td><code>omnifill_read_attached_rows</code></td><td>Read more of a long attached table. Only in the dashboard chat.</td></tr>
-              <tr><td>Orders</td><td><code>omnifill_ignore_order</code></td><td>Hide an order from fulfillment.</td></tr>
-              <tr><td>Orders</td><td><code>omnifill_revert_order</code></td><td>Undo manual edits.</td></tr>
-              <tr><td>Orders</td><td><code>omnifill_map_order_item</code></td><td>Match an order item to a product.</td></tr>
-              <tr><td>Orders</td><td><code>omnifill_define_bundle</code></td><td>Split an item into the products it contains.</td></tr>
-              <tr><td>Orders</td><td><code>omnifill_validate_addresses</code></td><td>Check shipping addresses.</td></tr>
-              <tr><td>Orders</td><td><code>omnifill_apply_suggested_address</code></td><td>Accept the suggested address correction.</td></tr>
-              <tr><td>Orders</td><td><code>omnifill_resend_confirmation_email</code></td><td>Send a customer their confirmation again.</td></tr>
-              <tr><td>Products</td><td><code>omnifill_list_products</code></td><td>List products and SKUs.</td></tr>
-              <tr><td>Products</td><td><code>omnifill_create_product</code></td><td>Add a product.</td></tr>
-              <tr><td>Products</td><td><code>omnifill_update_product</code></td><td>Change a product.</td></tr>
-              <tr><td>Products</td><td><code>omnifill_delete_product</code></td><td>Delete a product.</td></tr>
-              <tr><td>Exports</td><td><code>omnifill_list_export_rules</code></td><td>List export rules.</td></tr>
-              <tr><td>Exports</td><td><code>omnifill_create_export_rule</code></td><td>Add a rule.</td></tr>
-              <tr><td>Exports</td><td><code>omnifill_update_export_rule</code></td><td>Change a rule.</td></tr>
-              <tr><td>Exports</td><td><code>omnifill_delete_export_rule</code></td><td>Delete a rule.</td></tr>
-              <tr><td>Exports</td><td><code>omnifill_preview_export</code></td><td>Show which orders a rule would export now.</td></tr>
-              <tr><td>Exports</td><td><code>omnifill_generate_export_csv</code></td><td>Create the warehouse CSV.</td></tr>
-              <tr><td>Exports</td><td><code>omnifill_email_export</code></td><td>Email the CSV to the addresses you name.</td></tr>
-              <tr><td>Exports</td><td><code>omnifill_schedule_email_export</code></td><td>Email a CSV on a schedule or when orders arrive.</td></tr>
-              <tr><td>Exports</td><td><code>omnifill_send_to_fulfillment</code></td><td>Send orders by a connected SFTP or ShipBob route.</td></tr>
-              <tr><td>Exports</td><td><code>omnifill_set_auto_send</code></td><td>Turn automatic sending on or off for a rule.</td></tr>
-              <tr><td>Exports</td><td><code>omnifill_list_fulfillment_logs</code></td><td>Show past exports and sends.</td></tr>
-              <tr><td>Sources</td><td><code>omnifill_get_sources_status</code></td><td>Check connected stores and payment accounts.</td></tr>
-              <tr><td>Sources</td><td><code>omnifill_sync_source</code></td><td>Pull new orders now.</td></tr>
-              <tr><td>Account</td><td><code>omnifill_get_account</code></td><td>Read account details.</td></tr>
-              <tr><td>Account</td><td><code>omnifill_get_analytics</code></td><td>Read order and revenue stats.</td></tr>
-              <tr><td>Account</td><td><code>omnifill_update_settings</code></td><td>Change workspace settings.</td></tr>
-              <tr><td>Support</td><td><code>omnifill_list_support_tickets</code></td><td>List your tickets.</td></tr>
-              <tr><td>Support</td><td><code>omnifill_create_support_ticket</code></td><td>Open a ticket.</td></tr>
-              <tr><td>Support</td><td><code>omnifill_reply_support_ticket</code></td><td>Reply to a ticket.</td></tr>
-              <tr><td>Agent</td><td><code>omnifill_whoami</code></td><td>Show the workspace and permissions.</td></tr>
-              <tr><td>Agent</td><td><code>omnifill_list_action_requests</code></td><td>List actions waiting for approval.</td></tr>
-              <tr><td>Agent</td><td><code>omnifill_get_action_request</code></td><td>Check one request.</td></tr>
-              <tr><td>Agent</td><td><code>omnifill_cancel_action_request</code></td><td>Cancel a waiting request.</td></tr>
-              <tr><td>Agent</td><td><code>omnifill_list_api_routes</code></td><td>List other dashboard routes it may use.</td></tr>
-              <tr><td>Agent</td><td><code>omnifill_api_request</code></td><td>Use one of those routes.</td></tr>
-            </tbody>
-          </table>
-        </div>
+      <section id="order-emails">
+        <h2>Emails to buyers</h2>
+        <p>Omnifill can email buyers when their order is paid. The emails go out through your own Brevo account.</p>
+        <details id="brevo-setup">
+          <summary>How do I turn it on?</summary>
+          <div class="details-body">
+            <ol>
+              <li>Go to <strong>Settings</strong>, <strong>Emails and invoices</strong>, <strong>Order confirmations</strong>.</li>
+              <li>Paste your Brevo API key and fill in the sender name and email.</li>
+              <li>Open a product and turn on <strong>Email the buyer when an order has this product</strong>. Add the number of the Brevo template to use.</li>
+            </ol>
+            <p>In the same settings you can get a copy of each email, or send one email per product when an order has several.</p>
+          </div>
+        </details>
+        <details id="missed-emails">
+          <summary>Do orders from before I connected Brevo get an email?</summary>
+          <div class="details-body">
+            <p>Not by themselves. Open the order, or select several, and choose <strong>Resend confirmation email</strong>.</p>
+          </div>
+        </details>
+        <details id="brevo-placeholders">
+          <summary>What can I put in my Brevo template?</summary>
+          <div class="details-body">
+            <p>Paste these where you want the details to appear:</p>
+            <div class="table-scroll">
+            <table>
+              <tbody>
+                <tr><td><code>{{ params.first_name }}</code></td><td>First name</td></tr>
+                <tr><td><code>{{ params.order_number }}</code></td><td>Omnifill order number</td></tr>
+                <tr><td><code>{{ params.address }}</code></td><td>Full shipping address, with line breaks</td></tr>
+                <tr><td><code>{{ params.order_total_display }}</code></td><td>Total with currency symbol, such as $19.99</td></tr>
+                <tr><td><code>{{ params.order_total }}</code></td><td>Total without the symbol</td></tr>
+                <tr><td><code>{{ params.currency }}</code></td><td>Currency code, such as USD</td></tr>
+                <tr><td><code>{{ params.currency_symbol }}</code></td><td>Currency symbol, such as $</td></tr>
+              </tbody>
+            </table>
+            </div>
+            <p>To list the items, use a loop. Each item has <code>name</code>, <code>qty</code>, <code>line_total</code>, and <code>line_total_display</code>:</p>
+            <pre><code>{% for item in params.items %}
+  {{ item.qty }} x {{ item.name }}: {{ item.line_total_display }}
+{% endfor %}</code></pre>
+            <p>To style the address line by line, loop over <code>params.address_lines</code> the same way. The first line is the buyer’s name. Any extra values you saved on a product work as placeholders too.</p>
+            <p>Do not type a currency symbol into the template yourself, because orders can come in any currency.</p>
+          </div>
+        </details>
       </section>
 
       <section id="partner-portal">
-        <h2><span class="section-heading-icon"><i class="ph ph-warehouse" aria-hidden="true"></i></span>For Warehouses</h2>
-        <p>Warehouses have their own side of Omnifill at <code>partner.omnifill.net</code>. Your clients send their batches there, you download them in your own import format, and you tell the client what shipped. To get a workspace, create a login on that page and write to <a href="mailto:contact@omnifill.net">contact@omnifill.net</a>.</p>
-        <div class="grid">
-          <div class="card">
-            <strong><i class="ph ph-columns card-icon" aria-hidden="true"></i>Set your import format</strong>
-            <p>Upload a sample file from your warehouse system, or pick the columns yourself. Every client’s batch then arrives with exactly those columns.</p>
-          </div>
-          <div class="card">
-            <strong><i class="ph ph-user-plus card-icon" aria-hidden="true"></i>Invite clients</strong>
-            <p>Enter a client’s email under Clients. They accept the invitation, then choose you in their Omnifill under Warehouses, Setup, Sending.</p>
-          </div>
-          <div class="card">
-            <strong><i class="ph ph-tray card-icon" aria-hidden="true"></i>Download batches</strong>
-            <p>New batches wait on Home and under Batches. Download the file, or open the batch to read it line by line.</p>
-          </div>
-          <div class="card">
-            <strong><i class="ph ph-truck card-icon" aria-hidden="true"></i>Mark orders shipped</strong>
-            <p>Mark a whole batch, a few orders, or one order with its carrier and tracking number. You can also upload a CSV with order numbers and tracking numbers.</p>
-          </div>
-          <div class="card">
-            <strong><i class="ph ph-flag card-icon" aria-hidden="true"></i>Report a problem</strong>
-            <p>Open an order, say what is wrong, and it goes back to the client. When they fix it, it returns to you under To ship with the new details.</p>
-          </div>
-          <div class="card">
-            <strong><i class="ph ph-users card-icon" aria-hidden="true"></i>Add your team</strong>
-            <p>Owners and admins add colleagues under Settings. Everyone signs in with their own email.</p>
-          </div>
-        </div>
-        <h3>What a warehouse can see</h3>
-        <p>Only the orders a client sent to it: recipient, contact details, address, products and quantities. It does not see the client’s other orders, prices, or connected payment accounts. Either side can disconnect at any time, and the warehouse then loses sight of all that client’s orders.</p>
-        <h3>If you are the seller</h3>
-        <p>Accept the invitation email from your warehouse, open <strong>Warehouses</strong>, choose the one it packs for, and press <strong>Send here</strong> next to its name under <strong>Setup</strong>, <strong>Sending</strong>. From then on <strong>Send</strong> puts the batch in its Omnifill. The list of sent batches shows when it was picked up and how many orders shipped, and each order shows its carrier and tracking number. You can undo a batch until the warehouse downloads it. A warehouse without Omnifill works as before, with a file, SFTP or ShipBob.</p>
-      </section>
-
-      <section id="dashboard">
-        <h2><span class="section-heading-icon"><i class="ph ph-squares-four" aria-hidden="true"></i></span>Dashboard Basics</h2>
-        <p>The dashboard at <code>dashboard.omnifill.net</code> is where you manage orders, warehouses, products, sources, and account settings.</p>
-        <div class="grid">
-          <div class="card">
-            <strong><i class="ph ph-house card-icon" aria-hidden="true"></i>Home</strong>
-            <p>See what needs you today: orders that need a fix, and orders ready for each warehouse. The numbers over time are under Analytics.</p>
-          </div>
-          <div class="card">
-            <strong><i class="ph ph-chart-bar card-icon" aria-hidden="true"></i>Analytics</strong>
-            <p>Orders, revenue, best seller, sources, and countries for the last 7, 30, or 90 days or for all time. Choose one product to see only its numbers, or open the map to see where parcels went.</p>
-          </div>
-          <div class="card">
-            <strong><i class="ph ph-list-checks card-icon" aria-hidden="true"></i>Orders</strong>
-            <p>See every order under Needs a fix, Ready, or Sent. Click one to open it in place, correct the address, match a product, or read its history. Notes such as a missing phone number never hold an order back.</p>
-          </div>
-          <div class="card">
-            <strong><i class="ph ph-truck card-icon" aria-hidden="true"></i>Warehouses</strong>
-            <p>Send batches, see past ones, and set up what each warehouse receives. More under <a href="#exports">Warehouses and exports</a>.</p>
-          </div>
-          <div class="card">
-            <strong>Ops Agent</strong>
-            <p>Ask about your orders or hand over a task. More under <a href="#ops-agent">Ops Agent</a>.</p>
-          </div>
-          <div class="card">
-            <strong><i class="ph ph-package card-icon" aria-hidden="true"></i>Products</strong>
-            <p>Keep your products, SKUs, stock, and bundles, and match the names your sources use.</p>
-          </div>
-          <div class="card">
-            <strong><i class="ph ph-plugs-connected card-icon" aria-hidden="true"></i>Sources</strong>
-            <p>Connect stores and payment accounts, sync them, or import an order file.</p>
-          </div>
-          <div class="card">
-            <strong><i class="ph ph-question card-icon" aria-hidden="true"></i>Help</strong>
-            <p>Open the guides or write to us, and read our replies in the same place.</p>
-          </div>
-          <div class="card">
-            <strong><i class="ph ph-gear card-icon" aria-hidden="true"></i>Settings</strong>
-            <p>Account and sign-in, including authenticator app 2FA, your workspace, emails and invoices, AI and API access, and your plan.</p>
-          </div>
-        </div>
-      </section>
-
-      <section id="api">
-        <h2><span class="section-heading-icon"><i class="ph ph-code" aria-hidden="true"></i></span>API</h2>
-        <p>Use the Omnifill API to automate fulfillment workflows, keep another site in sync, or check whether an email address has bought from you.</p>
-
-        <h3>Authentication</h3>
-        <div class="grid">
-          <div class="card">
-            <strong><i class="ph ph-user card-icon" aria-hidden="true"></i>Dashboard session</strong>
-            <p>Full account access, for internal tools and scripts that sign in as you.</p>
-          </div>
-          <div class="card">
-            <strong><i class="ph ph-key card-icon" aria-hidden="true"></i>Scoped API key</strong>
-            <p>Limited read-only access for lighter integrations. Create a key in the dashboard settings and send it as <code>Authorization: Bearer your-api-key</code>.</p>
-          </div>
-        </div>
-
-        <h3>What an API key can access</h3>
-        <p>You choose the capabilities when you create the key.</p>
-        <table>
-          <thead><tr><th>Capability</th><th>Allows</th></tr></thead>
-          <tbody>
-            <tr><td>Products</td><td>Read the product catalog, including stock.</td></tr>
-            <tr><td>Stock</td><td>Read stock levels and remaining stock only.</td></tr>
-            <tr><td>Email validation</td><td>Check whether an email address has purchased products and get the matching SKUs.</td></tr>
-          </tbody>
-        </table>
-
-        <h3>Endpoints</h3>
-        <p>All paths are on <code>https://dashboard.omnifill.net</code>.</p>
-        <div class="table-scroll">
-          <table>
-            <thead><tr><th>Endpoint</th><th>Use it for</th><th>Works with</th></tr></thead>
-            <tbody>
-              <tr><td><code>POST /api/auth/login</code></td><td>Start a dashboard session.</td><td>Email and password</td></tr>
-              <tr><td><code>POST /api/auth/2fa/verify</code></td><td>Complete the 2FA step when it is enabled.</td><td>2FA code</td></tr>
-              <tr><td><code>GET /api/orders</code></td><td>Read normalized orders.</td><td>Session</td></tr>
-              <tr><td><code>POST /api/orders/import</code></td><td>Import orders from another script or workflow.</td><td>Session</td></tr>
-              <tr><td><code>GET /api/analytics</code></td><td>Read summary metrics and breakdowns.</td><td>Session</td></tr>
-              <tr><td><code>GET /api/products</code></td><td>Read the product catalog.</td><td>Session or API key</td></tr>
-              <tr><td><code>GET /api/products/stock</code></td><td>Read a lightweight stock feed.</td><td>Session or API key</td></tr>
-              <tr><td><code>GET /api/validate-email</code></td><td>Check an email address for past purchases.</td><td>Session or API key</td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <h3>Example: email validation</h3>
-        <pre><code>curl "https://dashboard.omnifill.net/api/validate-email?email=name%40example.com" \
-  -H "Authorization: Bearer your-api-key"</code></pre>
-        <p class="api-response-label">Response:</p>
-        <!--email_off--><pre><code>{
-  "email": "name@example.com",
-  "hasPurchased": true,
-  "skus": ["SKU-1", "SKU-2"]
-}</code></pre><!--/email_off-->
-
-        <h3>Example: stock feed</h3>
-        <pre><code>curl "https://dashboard.omnifill.net/api/products/stock" \
-  -H "Authorization: Bearer your-api-key"</code></pre>
-        <p class="api-response-label">Returns a list of products with their stock values, ready to show on another website or internal system.</p>
-
-        <h3>AI agents (MCP)</h3>
-        <p>AI assistants that support MCP can connect to <code>https://dashboard.omnifill.net/api/mcp</code>. You control what a connected agent can read or change under Settings &rarr; AI and API in the dashboard. The full list of actions is under <a href="#ops-agent">Ops Agent</a>.</p>
-      </section>
-
-      <section id="status">
-        <h2><span class="section-heading-icon"><i class="ph ph-pulse" aria-hidden="true"></i></span>Status</h2>
-        <p>The public status page lives at <code>omnifill.net/status</code>. It checks the main website, dashboard, API, and core third-party reachability on a regular schedule.</p>
-        <details open>
-          <summary>Public status endpoints</summary>
+        <h2>Warehouse Partnerships</h2>
+        <p>Warehouses have their own Omnifill at <a href="https://partner.omnifill.net">partner.omnifill.net</a>. Clients send you batches there, and you tell them what shipped.</p>
+        <details id="warehouse-start">
+          <summary>How does my warehouse get started?</summary>
           <div class="details-body">
-            <table>
-              <thead><tr><th>Path</th><th>Purpose</th></tr></thead>
-              <tbody>
-                <tr><td><code>GET /api/status/current</code></td><td>Returns the latest recorded check for each monitored component.</td></tr>
-                <tr><td><code>GET /api/status/history</code></td><td>Returns a simple day-by-day history view.</td></tr>
-                <tr><td><code>GET /api/health</code></td><td>Lightweight health check for the API itself.</td></tr>
-              </tbody>
-            </table>
+            <ol>
+              <li>Create a login at <a href="https://partner.omnifill.net">partner.omnifill.net</a> and write to <a href="mailto:contact@omnifill.net">contact@omnifill.net</a> so we can set up your workspace.</li>
+              <li>Open <strong>Import format</strong> and upload a file you import today. <a href="#warehouse-format">Ops Agent copies its format</a>, and every client’s batch then comes like that.</li>
+              <li>Under <strong>Clients</strong>, press <strong>Invite a client</strong>. You see the email before it goes out and can add a message. They accept from that email and are connected to you. No answer? Use <strong>Send the invite again</strong> in the three dots next to them.</li>
+            </ol>
+            <p>Colleagues can be added under Settings. Everyone gets their own login.</p>
+            <p>Add your logo under <strong>Settings</strong> too. Use only the symbol, without the name. A white background is removed for you. Clients see it next to your name on their orders and warehouses, and when they accept your invite. PNG, JPG, WebP, and SVG files work.</p>
+          </div>
+        </details>
+        <details id="warehouse-format">
+          <summary>How do I get batches in the format of my system?</summary>
+          <div class="details-body">
+            <p>Open <strong>Import format</strong> and press <strong>Copy from file</strong>. Choose a file your system imports today, as CSV or Excel (.xlsx). Ops Agent copies the column names, their order, the separator, the date style, and texts that are the same in every row, such as a sender code. You see your file next to an example from Omnifill, and nothing changes until you press <strong>Save format</strong>.</p>
+            <p>You can also tell it what you want in the chat beside the format, for example “Use semicolons” or “Rename City to Ort”. Or change the columns by hand: drag a row by the dots on its left to move it.</p>
+            <p>Omnifill writes a CSV with the column names on top and one row for each product of an order. It cannot join two fields in one column. A column it has no information for, such as the weight, stays empty.</p>
+            <p>Only an owner or admin of the workspace can change the format. It counts for every download after that.</p>
+          </div>
+        </details>
+        <details id="warehouse-day">
+          <summary>What do we do when a batch arrives?</summary>
+          <div class="details-body">
+            <p>You find it on <strong>Home</strong> and under <strong>Batches</strong>. If a client sends automatically, new orders join the same batch until you download it or the day ends. Download it, pack it, and mark it as shipped. You can mark a whole batch or single orders, add tracking numbers by hand, or upload them as a CSV.</p>
+          </div>
+        </details>
+        <details id="warehouse-incoming">
+          <summary>Can we see orders before they are sent to us?</summary>
+          <div class="details-body">
+            <p>Yes. Open <strong>Orders</strong>, then <strong>Coming in</strong>. New orders from your clients’ stores show up there on their own once they are ready. You see the client, the products, the quantity, and the country.</p>
+            <p>An order that needs a review does not show. It appears once your client has fixed it. Names and addresses come with the batch.</p>
+          </div>
+        </details>
+        <details id="warehouse-problem">
+          <summary>What if something is wrong with an order?</summary>
+          <div class="details-body">
+            <p>Press the three dots next to it and choose <strong>Report a problem</strong>. It goes back to the client, and returns to you when they fix it.</p>
+          </div>
+        </details>
+        <details id="warehouse-agent">
+          <summary>What can Ops Agent do for a warehouse?</summary>
+          <div class="details-body">
+            <p>Open <strong>Ops Agent</strong> and write what you need. It can:</p>
+            <ul>
+              <li>find and count orders and batches, for example “What do we have to ship to Germany?”</li>
+              <li>mark orders or a whole batch as shipped, and undo it</li>
+              <li>add tracking numbers from a file you attach, a CSV or an Excel file</li>
+              <li>send an order with a problem back to the client</li>
+              <li>copy the format of a file from your system, see <a href="#warehouse-format">the import format</a></li>
+            </ul>
+            <p>Changes to orders and to the import format show on a card first, and nothing happens until you approve it. On the <strong>Import format</strong> page the changes appear in the form instead, and count after you press <strong>Save format</strong>. Things you ask it to remember are saved at once.</p>
+            <p>It sees what your warehouse sees: the orders sent to you and the ones coming in. It never sees prices, payment status, or a client’s shops. It cannot invite clients or change your plan or team.</p>
+            <p>What you ask it to remember counts in all your own Ops Agent chats. Colleagues have their own. See and remove it under <strong>Settings</strong>, <strong>Ops Agent</strong>.</p>
+          </div>
+        </details>
+        <details id="warehouse-numbers">
+          <summary>Where do I see how much we ship?</summary>
+          <div class="details-body">
+            <p>Under <strong>Analytics</strong>. It shows orders per day, by client, country, and product, and how long shipping takes.</p>
+          </div>
+        </details>
+        <details id="warehouse-access">
+          <summary>What can a warehouse see?</summary>
+          <div class="details-body">
+            <p>For orders sent to it: name, contact details, address, products, and quantities. For ready orders that are still waiting to go to it: only the products, quantities, country, and order date. It cannot see prices, orders that need a review, orders for other warehouses, or the client’s shops and payment accounts.</p>
+            <p>Either side can disconnect at any time. The warehouse then no longer sees that client’s orders.</p>
+          </div>
+        </details>
+        <details id="seller-warehouse">
+          <summary>I am a seller. How do I connect to my warehouse?</summary>
+          <div class="details-body">
+            <p>Ask your warehouse to invite you and press <strong>Accept invitation</strong> in the email. Create your account there, or sign in if you have one. That is all, you are connected.</p>
+            <p>You can connect to several warehouses. If you already have one, it keeps its orders. See <a href="#many-warehouses">using more than one warehouse</a>. Nothing is sent until you press <strong>Send</strong> or turn on automatic sending.</p>
+            <p>To send automatically, open <strong>Warehouses</strong> and tick <strong>Send ready orders automatically</strong>. Orders that are ready then go out within minutes. Orders that need a review wait for you. If you undo a batch, automatic sending turns off.</p>
+            <p>After each batch you see when it was picked up, how many orders shipped, and their tracking numbers.</p>
           </div>
         </details>
       </section>
 
       <section id="faq">
-        <h2><span class="section-heading-icon"><i class="ph ph-question" aria-hidden="true"></i></span>FAQ</h2>
-
-        <details open>
-          <summary>What is Omnifill, in plain terms?</summary>
-          <div class="details-body">
-            <p>It is a cleanup and handoff layer for order data. Omnifill gathers orders from different places, turns them into one consistent table, and helps you prepare them for shipping.</p>
-          </div>
-        </details>
-
-        <details>
-          <summary>Who is it for?</summary>
-          <div class="details-body">
-            <p>It is built for indie creators, growing merchants, and small fulfillment teams that need one place to prepare orders for fulfillment without building custom internal tools.</p>
-          </div>
-        </details>
-
-        <details>
-          <summary>Does Omnifill replace my store or payment processor?</summary>
-          <div class="details-body">
-            <p>No. Your store and payment tools still do their jobs. Omnifill sits in the middle and makes the order data easier to work with.</p>
-          </div>
-        </details>
-
-        <details>
-          <summary>Can my warehouse or 3PL use Omnifill directly?</summary>
-          <div class="details-body">
-            <p>Yes. A warehouse gets its own side of Omnifill, where it picks up the batches its clients send, in its own import format, and marks orders as shipped.</p>
-          </div>
-        </details>
-
-        <details>
-          <summary>Can I still use it if my warehouse only wants CSV files?</summary>
-          <div class="details-body">
-            <p>Yes. That is one of the main use cases. CSV export is the straightforward fallback when a direct integration is not the right fit.</p>
-          </div>
-        </details>
-
-        <details>
-          <summary>What keeps duplicate orders from piling up?</summary>
-          <div class="details-body">
-            <p>Omnifill tracks the order source and source order ID together for exact repeats. It also checks new paid orders for likely accidental duplicates, then holds suspicious ones back with the reason until you decide.</p>
-          </div>
-        </details>
-
-        <details>
-          <summary>What if some items should not ship?</summary>
-          <div class="details-body">
-            <p>You can mark products as not needing fulfillment. That keeps digital goods, tips, and similar items out of shipping exports.</p>
-          </div>
-        </details>
-
-        <details>
-          <summary>Can I use Google Authenticator for 2FA?</summary>
-          <div class="details-body">
-            <p>Yes. Omnifill supports authenticator app 2FA with standard 6-digit TOTP codes. You can scan a QR code during setup, or use the manual setup key if you prefer to enter it yourself. You can use Google Authenticator, 1Password, Authy, Microsoft Authenticator, or another compatible app. Enabling 2FA on one account protects that account across the seller dashboard and the warehouse side.</p>
-          </div>
-        </details>
-
-        <details>
+        <h2>Account and help</h2>
+        <details id="price">
           <summary>How much does it cost?</summary>
           <div class="details-body">
-            <p>Omnifill is free for up to 50 new orders a month. Pro is <code>$29/month</code> or <code>$290/year</code> with no monthly order limit. You can see your usage and change plan under Settings, Plan. Enterprise is custom, for teams that want help coordinating with their warehouse or 3PL.</p>
+            <p>Sellers have three plans and warehouses have two. There is no free plan for warehouses: they can set up a workspace and invite clients first, and receive orders once their plan starts.</p>
+            <ul>
+              <li><strong>Free</strong> is for sellers who send up to 50 orders a month.</li>
+              <li><strong>Business</strong> costs $29 a month. 500 orders a month are included, and each extra order is 5¢.</li>
+              <li><strong>Scale</strong> is $399 a month. 10,000 orders a month are included, and each extra order is 4¢. It costs less than Business from about 8,000 orders a month. If you want help with the start, <a href="/enterprise?plan=scale">write to us</a>.</li>
+              <li><strong>Partner</strong> is for warehouses and costs $99 a month. 2,000 orders a month from all clients together are included, and each extra order is 4¢. Clients pay nothing for the orders they send to this warehouse.</li>
+              <li><strong>Partner Enterprise</strong> is for warehouses with more than 10,000 orders a month. We agree on the price with you. <a href="/enterprise">Tell us what you need</a>.</li>
+            </ul>
+            <p>See <a href="/pricing">pricing</a>. To start one, press <strong>Choose Business</strong> or <strong>Choose Scale</strong> on that page and sign in. The payment page opens right after. Your plan, what you used, and what this month costs so far are under <strong>Settings</strong>, <strong>Plan</strong>. Warehouses find it on their own Settings page.</p>
           </div>
         </details>
-
-        <details>
-          <summary>How do I get support?</summary>
+        <details id="switch-plan">
+          <summary>How do I switch or cancel my plan?</summary>
           <div class="details-body">
-            <p>Write to us under Help in the dashboard, or email <code>contact@omnifill.net</code>. If the issue is about a specific order, include the Omnifill order ID if you have it.</p>
+            <p>Open <strong>Settings</strong>, <strong>Plan</strong> and press the plan you want, such as <strong>Switch to Scale</strong> or <strong>Switch to Free</strong>. The next page shows what it costs, and nothing changes until you confirm.</p>
+            <ul>
+              <li><strong>A larger plan</strong> starts right away. You pay the difference for the rest of the month.</li>
+              <li><strong>A smaller plan or Free</strong> starts when the month you paid for ends. Until then you keep everything. If you change your mind, press <strong>Keep Scale</strong> or <strong>Keep Business</strong>.</li>
+              <li><strong>If you have free access</strong> from us or your warehouse, you can still choose a paid plan. When you cancel it, your free access comes back.</li>
+            </ul>
+            <p>Orders over your allowance are still charged on the 3rd of the next month. In the month you move from Scale to Business, the 10,000 orders of Scale count.</p>
+            <p>Warehouses cancel Partner under <strong>Invoices and payment</strong> on their Settings page. To move between Partner and Partner Enterprise, <a href="/enterprise">write to us</a>.</p>
+          </div>
+        </details>
+        <details id="extra-orders">
+          <summary>Who pays for an order, the seller or the warehouse?</summary>
+          <div class="details-body">
+            <p>Every order is paid once, by whoever it is sent to.</p>
+            <ul>
+              <li><strong>To a connected warehouse with a Partner plan:</strong> the warehouse pays. The seller pays nothing and can send as many as they like.</li>
+              <li><strong>To a connected warehouse without a plan:</strong> it cannot receive orders in Omnifill yet. The seller downloads the file and sends it, and it counts on the seller’s own plan.</li>
+              <li><strong>Anywhere else</strong>, such as a file, an email, SFTP or ShipBob: it counts on the seller’s own plan.</li>
+              <li><strong>Split between warehouses:</strong> each connected warehouse counts the part it gets. Parts that go anywhere else count as one order for the seller.</li>
+            </ul>
+            <p>An order counts in the month it is first sent, and only once, even if you edit it or send it again. Orders you never send do not count. If you undo a batch, its orders do not count either. An order that is refunded after it was sent still counts.</p>
+            <p>Sellers see who pays under <strong>Settings</strong>, <strong>Plan</strong>. Extra orders are charged on the 3rd of the next month, on a separate invoice.</p>
+          </div>
+        </details>
+        <details id="warehouse-plan-ends">
+          <summary>What happens when my warehouse stops its plan?</summary>
+          <div class="details-body">
+            <p>You get an email with a date. Until then, 14 days after the plan ends, nothing changes. After that the warehouse cannot receive new orders in Omnifill. You can still download the file under <strong>Warehouses</strong> and send it yourself. Those orders count on your own plan. You keep all your orders.</p>
+          </div>
+        </details>
+        <details id="limits">
+          <summary>What happens when I reach a limit?</summary>
+          <div class="details-body">
+            <p>On the free plan you can send 50 orders a month. New orders still come in, and the oldest go out first. The rest wait until the next month or until you choose Business. Orders to a warehouse with a Partner plan always go out. A paid plan never stops your orders.</p>
+            <p>The Ops Agent answers 100 messages a month for free, and 1,000 on Business. On Scale we agree on the number with you. If a payment fails, your plan keeps working while the card is tried again.</p>
+          </div>
+        </details>
+        <details id="two-factor">
+          <summary>How do I protect my login with a code?</summary>
+          <div class="details-body">
+            <p>Turn on <strong>Two-step sign-in</strong> under Settings, <strong>Account</strong>, and scan the QR code with an app such as Google Authenticator, 1Password, Authy, or Microsoft Authenticator. If you use the same login for a warehouse, it is protected there too.</p>
+          </div>
+        </details>
+        <details id="status">
+          <summary>Is Omnifill down?</summary>
+          <div class="details-body">
+            <p>Check <a href="/status">omnifill.net/status</a>.</p>
+          </div>
+        </details>
+        <details id="contact">
+          <summary>How do I reach a person?</summary>
+          <div class="details-body">
+            <p>Write to us under <strong>Help</strong> in your dashboard, or email <a href="mailto:contact@omnifill.net">contact@omnifill.net</a>. If it is about one order, add its Omnifill order number.</p>
           </div>
         </details>
       </section>
 
+      <section id="api">
+        <h2>For developers</h2>
+        <p>You do not need any of this to use Omnifill. It is here if you want to connect your own site, script, or AI app.</p>
+        <details id="mcp">
+          <summary>Connect Claude or another AI app</summary>
+          <div class="details-body">
+            <p>Add this address in any app that supports MCP, then sign in:</p>
+            <pre><code>https://dashboard.omnifill.net/api/mcp</code></pre>
+            <p>Turn access on first under <strong>Settings</strong>, <strong>AI</strong>, <strong>Connected AI apps</strong>. Under <strong>Permissions</strong> you choose what AI can see and do. Here is <a href="#agent-actions">every action</a> it can use.</p>
+          </div>
+        </details>
+        <details id="api-keys">
+          <summary>Get an API key</summary>
+          <div class="details-body">
+            <p>Create one under <strong>Settings</strong>, <strong>API</strong>. Copy it right away, because it is shown only once. Send it with each request:</p>
+            <pre><code>Authorization: Bearer your-api-key</code></pre>
+            <p>Keys can only read. You choose what each key can read: products, stock, or whether an email address has bought from you.</p>
+          </div>
+        </details>
+        <details id="stock-api">
+          <summary>Show live stock on your site</summary>
+          <div class="details-body">
+            <pre><code>curl "https://dashboard.omnifill.net/api/products/stock" \
+  -H "Authorization: Bearer your-api-key"</code></pre>
+            <p>You get a list of your products with their stock.</p>
+          </div>
+        </details>
+        <details id="email-api">
+          <summary>Check if someone bought from you</summary>
+          <div class="details-body">
+            <pre><code>curl "https://dashboard.omnifill.net/api/validate-email?email=name%40example.com" \
+  -H "Authorization: Bearer your-api-key"</code></pre>
+            <p>The answer looks like this:</p>
+            <!--email_off--><pre><code>{
+  "email": "name@example.com",
+  "hasPurchased": true,
+  "skus": ["SKU-1", "SKU-2"]
+}</code></pre><!--/email_off-->
+          </div>
+        </details>
+        <details id="endpoints">
+          <summary>All endpoints</summary>
+          <div class="details-body">
+            <p>All of these are on <code>https://dashboard.omnifill.net</code>. A session means you signed in with email and password first.</p>
+            <div class="table-scroll">
+            <table>
+              <thead><tr><th>Endpoint</th><th>What it does</th><th>Needs</th></tr></thead>
+              <tbody>
+                <tr><td><code>GET /api/products</code></td><td>Your products</td><td>API key or session</td></tr>
+                <tr><td><code>GET /api/products/stock</code></td><td>Stock only</td><td>API key or session</td></tr>
+                <tr><td><code>GET /api/validate-email</code></td><td>Past purchases by email</td><td>API key or session</td></tr>
+                <tr><td><code>GET /api/orders</code></td><td>Your orders</td><td>Session</td></tr>
+                <tr><td><code>POST /api/orders/import</code></td><td>Add orders</td><td>Session</td></tr>
+                <tr><td><code>GET /api/analytics</code></td><td>Sales numbers</td><td>Session</td></tr>
+                <tr><td><code>POST /api/auth/login</code></td><td>Sign in</td><td>Email and password</td></tr>
+                <tr><td><code>POST /api/auth/2fa/verify</code></td><td>Finish signing in with a code</td><td>Code from your app</td></tr>
+                <tr><td><code>GET /api/status/current</code></td><td>Is everything up right now</td><td>Nothing</td></tr>
+                <tr><td><code>GET /api/status/history</code></td><td>Status by day</td><td>Nothing</td></tr>
+                <tr><td><code>GET /api/health</code></td><td>Is the API up</td><td>Nothing</td></tr>
+              </tbody>
+            </table>
+            </div>
+          </div>
+        </details>
+      </section>
     </main>
   </div>
   <script>
+    // Menu: mark the topic you are reading.
     const links = Array.from(document.querySelectorAll('aside a[href^="#"]'));
-    const sections = links
-      .map(link => document.querySelector(link.getAttribute('href')))
-      .filter(Boolean);
+    const sections = Array.from(document.querySelectorAll('main > section'));
 
-    function setActive(id) {
+    function markCurrent() {
+      const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      const passed = sections.filter(section => section.getBoundingClientRect().top <= 180);
+      const current = atEnd && window.scrollY > 0 ? sections[sections.length - 1] : passed[passed.length - 1] || sections[0];
       links.forEach(link => {
-        link.classList.toggle('active', link.getAttribute('href') === '#' + id);
+        const on = link.hash === `#${current.id}`;
+        link.classList.toggle('active', on);
+        if (on) link.setAttribute('aria-current', 'true');
+        else link.removeAttribute('aria-current');
       });
     }
+    window.addEventListener('scroll', markCurrent, { passive: true });
+    window.addEventListener('resize', markCurrent);
+    markCurrent();
 
-    let manualActiveId = '';
-    let manualActiveTimer = 0;
-    const manualActiveIdleDelay = 140;
-    const manualActiveFallbackDelay = 1000;
-
-    function getCurrentSectionId() {
-      const marker = Math.min(window.innerHeight * 0.32, 220);
-      let currentId = sections[0]?.id || '';
-
-      for (const section of sections) {
-        const rect = section.getBoundingClientRect();
-        if (rect.top <= marker && rect.bottom > marker) return section.id;
-        if (rect.top <= marker) currentId = section.id;
-      }
-
-      return currentId;
+    // A link to a closed answer opens it.
+    function openLinked(hash) {
+      let target = null;
+      try { target = document.getElementById(decodeURIComponent(hash.slice(1))); } catch {}
+      if (target?.tagName !== 'DETAILS') return;
+      target.open = true;
+      target.scrollIntoView();
     }
-
-    function releaseManualActive(delay) {
-      window.clearTimeout(manualActiveTimer);
-      manualActiveTimer = window.setTimeout(() => {
-        manualActiveId = '';
-        const id = getCurrentSectionId();
-        if (id) setActive(id);
-      }, delay);
-    }
-
-    links.forEach(link => {
-      link.addEventListener('click', () => {
-        const id = link.getAttribute('href').slice(1);
-        manualActiveId = id;
-        setActive(id);
-        releaseManualActive(manualActiveFallbackDelay);
-      });
+    window.addEventListener('hashchange', () => openLinked(location.hash));
+    document.addEventListener('click', event => {
+      const link = event.target.closest('a[href^="#"]');
+      if (link && link.hash === location.hash) openLinked(link.hash);
     });
+    if (location.hash) openLinked(location.hash);
 
-    window.addEventListener('scroll', () => {
-      if (manualActiveId) {
-        releaseManualActive(manualActiveIdleDelay);
+    // Search over the questions and their answers.
+    const searchBox = document.getElementById('docs-search');
+    const results = document.getElementById('docs-results');
+    const plain = text => text.toLowerCase().replace(/[’']/g, '').replace(/\s+/g, ' ');
+    const entries = Array.from(document.querySelectorAll('main details')).map(item => {
+      const title = item.querySelector('summary').textContent.trim();
+      const topic = item.closest('section').querySelector('h2').textContent;
+      return { id: item.id, title, topic, titleText: plain(`${title} ${topic}`), allText: plain(`${topic} ${item.textContent}`) };
+    });
+    const FILLER = new Set('a an the i my me do does how to is it in of on for with and or can what why if'.split(' '));
+
+    function findEntries(query) {
+      const typed = plain(query).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+      const words = typed.filter(word => !FILLER.has(word));
+      if (!words.length) return [];
+      return entries
+        .filter(entry => words.every(word => entry.allText.includes(word)))
+        .map(entry => ({ entry, score: words.filter(word => entry.titleText.includes(word)).length }))
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 6)
+        .map(({ entry }) => entry);
+    }
+
+    let picked = 0;
+    function pick(index) {
+      const rows = results.querySelectorAll('a[href^="#"]');
+      if (!rows.length) return;
+      picked = (index + rows.length) % rows.length;
+      rows.forEach((row, i) => row.classList.toggle('on', i === picked));
+      rows[picked].scrollIntoView({ block: 'nearest' });
+    }
+
+    function showResults() {
+      const query = searchBox.value.trim();
+      results.replaceChildren();
+      results.hidden = query.length < 2;
+      if (results.hidden) return;
+      const found = findEntries(query);
+      if (!found.length) {
+        const empty = document.createElement('div');
+        const mail = document.createElement('a');
+        mail.href = `mailto:${['contact', 'omnifill.net'].join('@')}`;
+        mail.textContent = 'Ask us';
+        empty.append('Nothing found. Try another word, or ', mail, '.');
+        results.append(empty);
         return;
       }
-      const id = getCurrentSectionId();
-      if (id) setActive(id);
-    }, { passive: true });
+      for (const entry of found) {
+        const row = document.createElement('a');
+        const topic = document.createElement('small');
+        row.href = `#${entry.id}`;
+        topic.textContent = entry.topic;
+        row.append(entry.title, topic);
+        results.append(row);
+      }
+      picked = 0;
+      results.querySelector('a').classList.add('on');
+    }
 
-    if (sections[0]) setActive(sections[0].id);
+    searchBox.addEventListener('input', showResults);
+    searchBox.addEventListener('focus', showResults);
+    searchBox.addEventListener('keydown', event => {
+      if (results.hidden) return;
+      if (event.key === 'ArrowDown') { event.preventDefault(); pick(picked + 1); }
+      if (event.key === 'ArrowUp') { event.preventDefault(); pick(picked - 1); }
+      if (event.key === 'Enter') { event.preventDefault(); results.querySelector('a.on')?.click(); }
+      if (event.key === 'Escape') { results.hidden = true; }
+    });
+    results.addEventListener('click', event => {
+      if (event.target.closest('a')) { results.hidden = true; searchBox.blur(); }
+    });
+    document.addEventListener('click', event => {
+      if (!event.target.closest('.docs-search')) results.hidden = true;
+    });
 
     async function loadAppVersion() {
       for (const path of ['/version.json', 'https://dashboard.omnifill.net/api/version']) {
@@ -867,6 +1017,7 @@
     }
 
     loadAppVersion();
+
   </script>
   <div data-public-footer></div>
 </body>

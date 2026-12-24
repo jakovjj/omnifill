@@ -36,38 +36,60 @@ const OfHead = ({ title, sub, children }) => (
   </header>
 );
 
-const OfTabs = ({ tabs, active, onChange, label }) => (
-  <div className="of-tabs" role="tablist" aria-label={label}>
-    {tabs.map(tab => (
-      <button
-        key={tab.id}
-        type="button"
-        role="tab"
-        aria-selected={active === tab.id}
-        className={`${active === tab.id ? 'is-active' : ''}${tab.warn && tab.count ? ' is-warn' : ''}`}
-        onClick={() => onChange(tab.id)}
-      >
-        {tab.label}{tab.count != null && <small>{tab.count.toLocaleString('en-US')}</small>}
-      </button>
-    ))}
-  </div>
-);
+const OfTabs = ({ tabs, active, onChange, label }) => {
+  const ref = useRef(null);
+  // On a phone the open tab can start outside the row. Only the row moves, never the page.
+  useEffect(() => {
+    const row = ref.current;
+    const tab = row?.querySelector('[aria-selected="true"]');
+    if (!tab) return;
+    const box = row.getBoundingClientRect();
+    const at = tab.getBoundingClientRect();
+    if (at.left < box.left || at.right > box.right) row.scrollLeft += at.left - box.left - (box.width - at.width) / 2;
+  }, [active]);
+  return (
+    <div ref={ref} className="of-tabs" role="tablist" aria-label={label}>
+      {tabs.map(tab => (
+        <button
+          key={tab.id}
+          type="button"
+          role="tab"
+          aria-selected={active === tab.id}
+          className={`${active === tab.id ? 'is-active' : ''}${tab.warn && tab.count ? ' is-warn' : ''}`}
+          onClick={() => onChange(tab.id)}
+        >
+          {tab.Icon && <tab.Icon size={18} strokeWidth={1.8}/>}{tab.label}{tab.count != null && <small>{tab.count.toLocaleString('en-US')}</small>}
+        </button>
+      ))}
+    </div>
+  );
+};
 
-const OfButton = ({ primary, danger, Icon, children, ...props }) => (
-  <button type="button" className={`of-btn${primary ? ' is-primary' : ''}${danger ? ' is-danger' : ''}`} {...props}>
-    {Icon && <Icon size={16} strokeWidth={1.8}/>}{children}
-  </button>
-);
+// Every button is one of three widths. It never gets narrower, so "Add a warehouse" does not shrink to "Adding".
+const OfButton = ({ primary, danger, Icon, children, ...props }) => {
+  const letters = useRef(0);
+  letters.current = Math.max(letters.current, React.Children.toArray(children).filter(part => typeof part !== 'object').join('').length);
+  const size = letters.current > 15 ? ' is-wide' : letters.current > 9 ? '' : ' is-small';
+  const End = Icon || (props.type === 'submit' ? Check : ChevronRight);
+  return (
+    <button type="button" className={`of-btn${size}${primary ? ' is-primary' : ''}${danger ? ' is-danger' : ''}`} {...props}>
+      {children}<End size={18}/>
+    </button>
+  );
+};
 
 const OfLink = ({ Icon, children, ...props }) => (
   <button type="button" className="of-link" {...props}>{Icon && <Icon size={16} strokeWidth={1.8}/>}{children}</button>
 );
 
-const OfRow = ({ Icon, title, detail, onClick, compact, children }) => {
+// A warehouse's name with its logo in front. Without a logo it is just the name.
+const OfWarehouse = ({ name, logo }) => (logo ? <span className="of-warehouse"><img src={logo} alt=""/><span>{name}</span></span> : name);
+
+const OfRow = ({ Icon, logo, title, detail, onClick, compact, children }) => {
   const Element = onClick ? 'button' : 'div';
   return (
     <Element className={`of-row${compact ? ' is-compact' : ''}`} {...(onClick ? { type:'button', onClick } : {})}>
-      {Icon && <Icon size={20} strokeWidth={1.8}/>}
+      {logo ? <img className="of-row-logo" src={logo} alt=""/> : Icon && <Icon size={20} strokeWidth={1.8}/>}
       <div className="of-row-text">
         <div className="of-strong">{title}</div>
         {detail && <p>{detail}</p>}
@@ -114,10 +136,20 @@ const ofOrderItems = order => {
   return items.length > 1 ? `${text} and ${items.length - 1} more` : text;
 };
 
-const ofOrderWarehouse = order => {
-  const sent = (order.sent_to || []).map(item => item.name);
-  const next = (order.fulfillment_destinations || []).map(item => item.name || item.destination);
-  return [...new Set(sent.length ? sent : next)].join(', ');
+const OfOrderWarehouse = ({ order }) => {
+  const places = order.sent_to?.length ? order.sent_to : order.fulfillment_destinations || [];
+  const byName = [...new Map(places.map(({ name, destination, logo }) => [name || destination, logo]))];
+  if (!byName.length) return <span className="of-muted">None</span>;
+  return byName.map(([name, logo], index) => <React.Fragment key={name}>{index > 0 && ', '}<OfWarehouse name={name} logo={logo}/></React.Fragment>);
+};
+
+// Ready orders that belong to a warehouse but fall outside the dates of its next batch.
+const ofOutsideDates = (orders, rule) => {
+  if (!rule?.criteria?.datePreset) return 0;
+  const waiting = orders.filter(order => orderStateOf(order) === 'ready'
+    && (order.fulfillment_destinations || []).some(item => item.ruleId === rule.id)
+    && !(order.sent_to || []).some(item => item.name === (rule.destination || rule.name)));
+  return Math.max(0, waiting.length - (rule.matchCount || 0) - (rule.overLimitCount || 0));
 };
 
 const OfOrderTable = ({ orders, onOpen }) => (
@@ -133,7 +165,7 @@ const OfOrderTable = ({ orders, onOpen }) => (
           <td className="is-name is-cut"><button type="button" className="of-name" onClick={event => { event.stopPropagation(); onOpen(order); }}>{ofOrderName(order)}</button></td>
           <td><span className="of-inline" style={{ flexWrap:'nowrap' }}><OfFlag country={order.country}/>{order.city || countryDisplayName(order.country)}</span></td>
           <td className="is-cut" title={ofOrderItems(order)}>{ofOrderItems(order)}</td>
-          <td className="is-cut">{ofOrderWarehouse(order) || <span className="of-muted">None</span>}</td>
+          <td className="is-cut"><OfOrderWarehouse order={order}/></td>
           <td className="of-muted" style={{ whiteSpace:'nowrap' }}>{ofDate(order.date)}</td>
           <td className="is-state"><OfOrderStatus order={order}/></td>
           <td className="of-phone-only">{[countryDisplayName(order.country), ofOrderItems(order)].filter(Boolean).join(', ')}</td>
@@ -256,8 +288,9 @@ const OfOpen = ({ title, detail, Icon, aside, startOpen = false, children }) => 
     <div className="of-setup">
       <button type="button" className="of-row is-compact" aria-expanded={open} onClick={() => setOpen(!open)}>
         {Icon && <Icon size={20} strokeWidth={1.8}/>}
-        <div className="of-row-text"><span className="of-strong">{title}</span>{detail && <span className="of-muted of-beside">{detail}</span>}<ChevronRight size={18} strokeWidth={2} className="of-turn"/></div>
+        <div className="of-row-text"><span className="of-strong">{title}</span>{detail && <span className="of-muted">{detail}</span>}</div>
         {aside}
+        <ChevronRight size={18} strokeWidth={1.8} className="of-turn"/>
       </button>
       {open && <div className="of-setup-body">{children}</div>}
     </div>
@@ -276,8 +309,252 @@ const OfPanel = ({ title, onClose, children }) => {
   );
 };
 
+// ── Menu and frame of the warehouse and admin side ──
+// The label says which side of Omnifill this is.
+const OfBrand = ({ src, colors, label }) => (
+  <span className="of-brand">
+    <img src={src} alt=""/>
+    <span><b><span style={{ color:colors[0] }}>Omni</span><span style={{ color:colors[1] }}>fill</span></b><small>{label}</small></span>
+  </span>
+);
+
+const OfSidebar = ({ brand, nav, foot, counts = {}, screen, onNavigate, user, onLogout, mobileOpen, children, links }) => {
+  const newVersion = useNewVersion();
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [remembered, setRemembered] = useState(() => readRememberedAccounts());
+  useEffect(() => { setRemembered(rememberAccount(user)); }, [user?.email]);
+
+  const navButton = ({ id, label, Icon }) => (
+    <button key={id} type="button" className={`of-nav${screen === id ? ' is-active' : ''}`} aria-current={screen === id ? 'page' : undefined} onClick={() => onNavigate(id)}>
+      <Icon size={18} strokeWidth={1.8}/>
+      <span>{label}</span>
+      {counts[id]?.[0] > 0 && <em title={counts[id][1]}>{counts[id][0]}</em>}
+    </button>
+  );
+  const switchAccount = async account => {
+    if (account) setPendingAccountSwitch(account); else clearPendingAccountSwitch();
+    await onLogout();
+  };
+
+  return (
+    <aside className={`of-side${mobileOpen ? ' is-open' : ''}`} aria-label="Main navigation">
+      <div className="of-side-top"><button type="button" onClick={() => onNavigate('home')} aria-label="Omnifill, go to Home">{brand}</button></div>
+      {children}
+      {nav.map((group, index) => <React.Fragment key={index}>{index > 0 && <hr/>}{group.map(navButton)}</React.Fragment>)}
+      <div className="of-side-foot">
+        {newVersion && <button type="button" className="of-side-small is-new" onClick={() => window.location.reload()}>New version ready. Refresh</button>}
+        {foot.map(navButton)}
+        <button type="button" className="of-side-small of-account" aria-expanded={accountOpen} onClick={() => setAccountOpen(open => !open)}>
+          <span title={user.email}>{user.email}</span>
+          {accountOpen ? <ChevronDown size={15} strokeWidth={1.9}/> : <ChevronUp size={15} strokeWidth={1.9}/>}
+        </button>
+        {accountOpen && (
+          <div className="of-account-menu">
+            {links}
+            {remembered.filter(account => account.email && account.email !== user.email).map(account => (
+              <button key={account.email} type="button" className="of-side-small" title="You will be asked to sign in" onClick={() => switchAccount(account)}>Switch to {account.email}</button>
+            ))}
+            <button type="button" className="of-side-small" onClick={() => switchAccount(null)}>Add another account</button>
+            <button type="button" className="of-side-small" onClick={onLogout}>Sign out</button>
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+};
+
+const OfFrame = ({ side, sidebar, title, mobileOpen, onMobile, top, contentRef, children }) => (
+  <div className="dashboard-shell" data-side={side}>
+    <div className="of-mobile-bar">
+      <button type="button" onClick={() => onMobile(!mobileOpen)} aria-label={mobileOpen ? 'Close menu' : 'Open menu'} aria-expanded={mobileOpen}>{mobileOpen ? <X size={22} strokeWidth={1.9}/> : <MenuIcon size={22} strokeWidth={1.9}/>}</button>
+      {title}
+    </div>
+    {sidebar}
+    <div className="dashboard-main"><OfTopBar>{top}</OfTopBar><div ref={contentRef} data-dashboard-content="true" style={{ flex:1, overflow:'auto', background:'#fff' }}>{children}</div></div>
+  </div>
+);
+
+// Numbers at the top of a page. One that has a list behind it opens it.
+const OfStats = ({ items }) => (
+  <div className="of-stats is-boxes">
+    {items.filter(Boolean).map(({ label, value, note, tone, onClick }) => {
+      const Element = onClick ? 'button' : 'div';
+      return (
+        <Element key={label} {...(onClick ? { type:'button', onClick } : {})}>
+          <span>{label}</span>
+          <strong className={tone}>{typeof value === 'number' ? value.toLocaleString('en-US') : value}</strong>
+          {note && <small>{note}</small>}
+        </Element>
+      );
+    })}
+  </div>
+);
+
+// ── Pictures, maps and charts ──
+const ProductThumb = ({ src, size = 38 }) => (
+  <div style={{ width:size, height:size, borderRadius:8, background: src ? 'transparent' : '#F3F4F6', border: src ? 'none' : '1px solid #E5E7EB', overflow:'hidden', flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center' }}>
+    {src
+      ? <img src={src} alt="" style={{ width:'100%', height:'100%', objectFit:'cover' }}/>
+      : <Package size={Math.max(15, Math.round(size * 0.45))} strokeWidth={1.7} color="#9CA3AF"/>
+    }
+  </div>
+);
+
+const GOOGLE_MAPS_AUTH_FAILURE_EVENT = 'omnifill-google-maps-auth-failure';
+let googleMapsLoadPromise = null;
+const loadGoogleMaps = apiKey => {
+  if (window.google?.maps?.Map) return Promise.resolve(window.google.maps);
+  if (!apiKey) return Promise.reject(new Error('Google Maps is not configured.'));
+  if (!googleMapsLoadPromise) {
+    googleMapsLoadPromise = new Promise((resolve, reject) => {
+      const callbackName = '__omnifillGoogleMapsReady';
+      const script = document.createElement('script');
+      const query = new URLSearchParams({
+        key:apiKey,
+        v:'weekly',
+        loading:'async',
+        callback:callbackName,
+      });
+      window.gm_authFailure = () => {
+        window.dispatchEvent(new CustomEvent(GOOGLE_MAPS_AUTH_FAILURE_EVENT));
+      };
+      window[callbackName] = () => {
+        delete window[callbackName];
+        resolve(window.google.maps);
+      };
+      script.id = 'google-maps-loader';
+      script.src = `https://maps.googleapis.com/maps/api/js?${query}`;
+      script.async = true;
+      script.onerror = () => {
+        delete window[callbackName];
+        googleMapsLoadPromise = null;
+        reject(new Error('Google Maps could not be loaded.'));
+      };
+      document.head.appendChild(script);
+    });
+  }
+  return googleMapsLoadPromise;
+};
+
+let mapsConfigPromise = null;
+const fetchMapsConfig = () => {
+  if (!mapsConfigPromise) {
+    mapsConfigPromise = api('GET', '/api/maps-config')
+      .then(({ ok, data }) => (ok && data ? data : { browserApiKey:'', addressCheckConfigured:false }))
+      .catch(() => ({ browserApiKey:'', addressCheckConfigured:false }));
+  }
+  return mapsConfigPromise;
+};
+
+const orderAddressLines = address => [
+  address.address_line1,
+  address.address_line2,
+  [address.postal_code, cleanCity(address.city)].filter(Boolean).join(' '),
+  [address.state, countryDisplayName(address.country)].filter(Boolean).join(', '),
+].map(line => String(line || '').trim()).filter(Boolean);
+
+const orderMapPoint = order => {
+  const { address_check_lat:lat, address_check_lng:lng } = order;
+  if (lat == null || lat === '' || lng == null || lng === '') return null;
+  const point = { lat:Number(lat), lng:Number(lng) };
+  if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return null;
+  return Math.abs(point.lat) < 0.0001 && Math.abs(point.lng) < 0.0001 ? null : point;
+};
+
+const OrderMap = ({ order, apiKey }) => {
+  const mapRef = useRef(null);
+  const [refused, setRefused] = useState(false);
+  const point = orderMapPoint(order);
+  const zoom = order.address_check_status === 'valid' ? 16 : 13;
+  useEffect(() => {
+    if (!point || !apiKey) return undefined;
+    let active = true;
+    loadGoogleMaps(apiKey).then(maps => {
+      if (!active || !mapRef.current) return;
+      const map = new maps.Map(mapRef.current, {
+        center:point, zoom, mapTypeControl:false, streetViewControl:false, fullscreenControl:false,
+      });
+      new maps.Marker({ map, position:point, title:order.address_check_formatted || order.address_line1 || 'Shipping address' });
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [point?.lat, point?.lng, zoom, apiKey]);
+  useEffect(() => {
+    const refuse = () => setRefused(true);
+    window.addEventListener(GOOGLE_MAPS_AUTH_FAILURE_EVENT, refuse);
+    return () => window.removeEventListener(GOOGLE_MAPS_AUTH_FAILURE_EVENT, refuse);
+  }, []);
+  return point && apiKey && !refused ? <div ref={mapRef} className="of-map"/> : null;
+};
+
+const reportMoney = (n, cur) => {
+  const sym = { usd: '$', eur: '€', gbp: '£', cad: 'C$', aud: 'A$' };
+  const s = sym[(cur || 'usd').toLowerCase()] || (cur || 'USD').toUpperCase() + ' ';
+  return s + (n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+
+const ReportBars = ({ rows, money }) => {
+  const [all, setAll] = useState(false);
+  const most = Math.max(...rows.map(row => row.value), 1);
+  const total = rows.reduce((sum, row) => sum + row.value, 0) || 1;
+  return (
+    <>
+      {(all ? rows : rows.slice(0, 6)).map(row => (
+        <div key={row.id} className="of-bar">
+          {row.icon}
+          <span className="of-bar-name">{row.name}</span>
+          <span className="of-bar-line"><i style={{ width:`${Math.max(1, (row.value / most) * 100)}%` }}/></span>
+          <span className="of-strong">{money ? reportMoney(row.value, money) : row.value.toLocaleString('en-US')}</span>
+          <span className="of-muted">{Math.round((row.value / total) * 100)}%</span>
+        </div>
+      ))}
+      {rows.length > 6 && <OfLink onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${rows.length}`}</OfLink>}
+    </>
+  );
+};
+
+const ReportChart = ({ rows, metric, currency }) => {
+  const canvas = useRef(null);
+  const [problem, setProblem] = useState('');
+  useEffect(() => {
+    let chart = null;
+    let active = true;
+    const format = value => metric === 'revenue' ? reportMoney(value, currency) : ofPlural(value, 'order');
+    loadChartJs().then(() => {
+      if (!active || !canvas.current) return;
+      const line = getComputedStyle(canvas.current).getPropertyValue('--chart').trim();
+      const tick = { font:{ family:'Inter, sans-serif', size:12 }, color:'#5B6675' };
+      chart = new window.Chart(canvas.current, {
+        type:'line',
+        data:{
+          labels:rows.map(row => ofDate(row.date)),
+          datasets:[{
+            data:rows.map(row => row.value),
+            borderColor:line, borderWidth:2, tension:0.08, fill:false,
+            pointRadius:rows.length > 30 ? 0 : 3, pointHoverRadius:4, pointHitRadius:18,
+            pointBackgroundColor:'#fff', pointBorderColor:line,
+          }],
+        },
+        options:{
+          responsive:true, maintainAspectRatio:false, animation:false,
+          interaction:{ mode:'index', intersect:false },
+          plugins:{ legend:{ display:false }, tooltip:{ displayColors:false, callbacks:{ label:item => format(item.raw) } } },
+          scales:{
+            x:{ grid:{ display:false }, border:{ color:'#E5EAF0' }, ticks:{ ...tick, maxTicksLimit:8, maxRotation:0 } },
+            y:{
+              beginAtZero:true, grid:{ color:'#E5EAF0' }, border:{ display:false },
+              ticks:{ ...tick, maxTicksLimit:6, precision:0, callback:value => metric === 'revenue' ? reportMoney(value, currency).replace(/\.00$/, '') : value },
+            },
+          },
+        },
+      });
+    }).catch(() => { if (active) setProblem('The chart could not be loaded.'); });
+    return () => { active = false; chart?.destroy(); };
+  }, [rows, metric, currency]);
+  return problem ? <p className="of-bad">{problem}</p> : <div className="of-chart"><canvas ref={canvas} role="img" aria-label={metric === 'revenue' ? 'Revenue per day' : 'Orders per day'}/></div>;
+};
+
 // A tab left open keeps running the old page. Say so once a newer one is live.
-const DASHBOARD_BUILD = /dashboard-compiled\/(?:11-app|00-partner)\.js\?v=([^"&]+)/;
+const DASHBOARD_BUILD = /dashboard-compiled\/(?:11-app|00-partner|17-admin-app)\.js\?v=([^"&]+)/;
 const useNewVersion = () => {
   const [newVersion, setNewVersion] = useState(false);
   useEffect(() => {

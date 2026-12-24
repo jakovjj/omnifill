@@ -159,7 +159,7 @@ test('a file that says refunded stops the order, or warns when a warehouse alrea
       db.prepare(`INSERT INTO users (id, username, email, password_hash, email_verified) VALUES (?, ?, ?, 'x', 1)`).run(id, `u${id}`, `u${id}@example.com`);
       db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(tokenFor(id), id);
     }
-    db.exec(`INSERT INTO partners (id, name, slug) VALUES (1, 'Northdock', 'northdock'); INSERT INTO partner_users (partner_id, user_id, role) VALUES (1, 2, 'owner');
+    db.exec(`INSERT INTO partners (id, name, slug) VALUES (1, 'Northdock', 'northdock'); INSERT INTO partner_users (partner_id, user_id, role) VALUES (1, 2, 'owner'); INSERT INTO partner_subscriptions (partner_id, status) VALUES (1, 'active');
       INSERT INTO partner_clients (partner_id, email, user_id, status, accepted_at) VALUES (1, 'u1@example.com', 1, 'active', datetime('now'))`);
     db.close();
     await withServer(dbPath, async () => {
@@ -217,6 +217,11 @@ test('a file that says refunded stops the order, or warns when a warehouse alrea
       await seller('POST', '/api/orders/import', { orders:[order('BYHAND', 'DE'), order('NOWHERE', 'AT')] });
       const find = async id => (await seller('GET', '/api/orders')).data.find(item => item.source_id === id);
       const orderIds = [(await find('BYHAND')).id, (await find('NOWHERE')).id];
+      // Outside the dates an order is ready and has its warehouse, but nothing sends it.
+      const routed = await find('BYHAND');
+      assert.deepEqual([routed.order_state, routed.fulfillment_destinations.map(item => item.name), routed.sent_to], ['ready', ['EU'], []]);
+      assert.deepEqual((await find('NOWHERE')).fulfillment_destinations, []);
+      assert.equal((await seller('GET', '/api/export-rules')).data.rules.find(item => item.id === rules[0].id).matchCount, 0);
       assert.equal((await seller('POST', '/api/orders/bulk-action', { action:'mark_sent', orderIds })).status, 200);
       assert.deepEqual([(await find('BYHAND')).order_state, (await find('BYHAND')).sent_to.map(sent => sent.name)], ['sent', ['EU']]);
       assert.equal((await find('NOWHERE')).order_state, 'sent');

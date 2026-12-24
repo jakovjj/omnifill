@@ -1,0 +1,113 @@
+// Omnifill's own icons: every icon in the dashboards comes from this file, no icon library is used.
+// Style: solid, square-cut shapes on a 24 by 24 grid, with one lighter part.
+// To add an icon, add a line here: names, strength of the lighter part, [lighter part, main part].
+// The lighter part takes its color from --icon-lit and its strength from --icon-lit-opacity
+// when a page sets them. The dashboards read the icons by name from window.LucideReact.
+(function () {
+  const icons = [
+    ['Home House', .45, ['M12 2.8 21.2 10H2.8Z', 'M4.8 12.2H19.2V21H14.6V16.2H9.4V21H4.8Z']],
+    ['Package Box PackageOpen PackageCheck Boxes', .45, ['M12 2.6 20.2 6.9 12 11.2 3.8 6.9Z', 'M3.2 9 11 13.1V21.4L3.2 17.3ZM20.8 9 13 13.1V21.4L20.8 17.3Z']],
+    ['Warehouse', .45, ['M12 3 21.6 8.2H2.4Z', 'M2.8 10.4H21.2V21H18.2V13.8H5.8V21H2.8ZM8.4 16.4H15.6V21H8.4Z']],
+    ['BarChart2 BarChart3 BarChart ChartColumn ChartNoAxesColumn', .45, ['M3.2 12H7.2V13.4H3.2ZM10 7.4H14V8.8H10ZM16.8 3H20.8V4.4H16.8Z', 'M3.2 15.8H7.2V21H3.2ZM10 11.2H14V21H10ZM16.8 6.8H20.8V21H16.8Z']],
+    ['OpsAgent Bot Sparkles', .45, ['M5.4 6.7A4.3 4.3 0 0 1 9.7 3H14.3A4.3 4.3 0 0 1 18.6 6.7ZM5.4 17.7A4.3 4.3 0 0 0 9.7 21.2H14.3A4.3 4.3 0 0 0 18.6 17.7Z', 'M4.6 8.9H19.4A2 2 0 0 1 21.4 10.9V13.5A2 2 0 0 1 19.4 15.5H4.6A2 2 0 0 1 2.6 13.5V10.9A2 2 0 0 1 4.6 8.9ZM7.2 10.3V14.1H10V10.3ZM14 10.3V14.1H16.8V10.3Z']],
+    ['Phone', .45, ['M8.6 11.6H15.4L20 20.6H4Z', 'M2.4 4H21.6V10.6H16.6V8.2H7.4V10.6H2.4Z']],
+    ['Barcode', .45, ['M6.6 4H8.4V20H6.6ZM13.8 4H15.6V20H13.8Z', 'M2.6 4H5V20H2.6ZM10 4H12.2V20H10ZM17.2 4H18.4V20H17.2ZM19.8 4H21.6V20H19.8Z']],
+    ['Hash', .45, ['M3.4 7.4H20.6V10.2H3.4ZM3.4 13.8H20.6V16.6H3.4Z', 'M7.6 3H10.6L8.8 21H5.8ZM15.2 3H18.2L16.4 21H13.4Z']],
+    ['Type', .45, ['M8 18.6H16V21H8Z', 'M3.6 3H20.4V8H17.6V6H13.6V17H10.4V6H6.4V8H3.6Z']],
+    ['Stack', .45, ['M3 15.8H21V21H3Z', 'M3 9.4H21V14.2H3ZM6 3H18V7.8H6Z']],
+    ['Banknote', .45, ['M2.4 5.6H21.6V18.4H2.4Z', 'M12 7.8L16.2 12L12 16.2L7.8 12ZM4.4 7.6H7V9.4H6.2V10.2H4.4ZM19.6 16.4H17V14.6H17.8V13.8H19.6Z']],
+    ['Weight', .45, ['M8 2.6H16V8H13.6V5H10.4V8H8Z', 'M5.6 8H18.4L21.4 21H2.6Z']],
+    ['Tag Tags', .45, ['M8.2 3H15.8V6H8.2Z', 'M7.2 8.2H16.8L19 11V21H5V11ZM8 12.4V17.6H16V12.4Z']],
+    ['Plug Plug2 PlugZap Cable Webhook', .45, ['M7 2.6H9.4V6.8H7ZM14.6 2.6H17V6.8H14.6Z', 'M4.4 9H19.6V12A6 6 0 0 1 13.6 17.6V21.4H10.4V17.6A6 6 0 0 1 4.4 12Z']],
+    ['MapPin LocateFixed', .45, ['M3 17.5 6.6 16.3 8.5 18.9 5.6 21.2H18.4L15.5 18.9 17.4 16.3 21 17.5 22 22H2Z', 'M12 2.5A6.7 6.7 0 0 1 18.7 9.2C18.7 13 15 16.6 12 19.6 9 16.6 5.3 13 5.3 9.2A6.7 6.7 0 0 1 12 2.5ZM12 6.7A2.5 2.5 0 1 0 12 11.7 2.5 2.5 0 1 0 12 6.7Z']],
+    ['Truck', .45, ['M15.8 8.4H19L21.8 12V16.2H15.8Z', 'M2.2 5H13.6V16.2H2.2ZM6.6 17.6A2 2 0 1 0 6.6 21.6 2 2 0 1 0 6.6 17.6ZM17.4 17.6A2 2 0 1 0 17.4 21.6 2 2 0 1 0 17.4 17.6Z']],
+    ['Users UsersRound', .45, ['M16.8 4.6A3 3 0 1 1 16.8 10.6 3 3 0 1 1 16.8 4.6ZM17.2 13A4.8 4.8 0 0 1 22 17.8V19H17.4V17.8A7 7 0 0 0 15.8 13.2Z', 'M8.6 3.4A3.7 3.7 0 1 1 8.6 10.8 3.7 3.7 0 1 1 8.6 3.4ZM2 21V18.8A5.8 5.8 0 0 1 7.8 13H9.4A5.8 5.8 0 0 1 15.2 18.8V21Z']],
+    ['LifeBuoy', .45, ['M12 2.6A9.4 9.4 0 0 1 18 4.8L14.7 8.7A4.3 4.3 0 0 0 9.3 8.7L6 4.8A9.4 9.4 0 0 1 12 2.6ZM12 21.4A9.4 9.4 0 0 0 18 19.2L14.7 15.3A4.3 4.3 0 0 1 9.3 15.3L6 19.2A9.4 9.4 0 0 0 12 21.4Z', 'M4.6 6.2 8 10.2A4.3 4.3 0 0 0 8 13.8L4.6 17.8A9.4 9.4 0 0 1 4.6 6.2ZM19.4 6.2 16 10.2A4.3 4.3 0 0 1 16 13.8L19.4 17.8A9.4 9.4 0 0 0 19.4 6.2Z']],
+    ['Settings Settings2 Cog', .45, ['M13.4 6H21.4V8.4H13.4ZM2.6 6H4V8.4H2.6ZM2.6 15.6H10.6V18H2.6ZM20 15.6H21.4V18H20Z', 'M8.7 3.7A3.5 3.5 0 1 1 8.7 10.7 3.5 3.5 0 1 1 8.7 3.7ZM15.3 13.3A3.5 3.5 0 1 1 15.3 20.3 3.5 3.5 0 1 1 15.3 13.3Z']],
+    ['Mail', .45, ['M2.6 5H21.4L12 12.4Z', 'M2.6 8.3 12 15.5 21.4 8.3V19.2H2.6Z']],
+    ['MessageSquare MessageCircle MessagesSquare', .45, ['M18.8 8.4H21.6V21.4L18.2 18.4H9.4V16.2H18.8Z', 'M2.6 3.2H16.6V14H8.2L4.6 17.2V14H2.6Z']],
+    ['FileText File ScrollText ClipboardList Receipt ListChecks', .45, ['M15.2 2.6 19.8 7.2H15.2Z', 'M4.2 2.6H13V9.4H19.8V21.4H4.2ZM7.2 11.8V14H16.8V11.8ZM7.2 16V18.2H14V16Z']],
+    ['FileSpreadsheet Table Table2 FileUp FileDown', .45, ['M15.2 2.6 19.8 7.2H15.2Z', 'M4.2 2.6H13V9.4H19.8V21.4H4.2ZM7 11.8V14.1H11.2V11.8ZM12.8 11.8V14.1H17V11.8ZM7 16.1V18.4H11.2V16.1ZM12.8 16.1V18.4H17V16.1Z']],
+    ['CreditCard Wallet', .45, ['M2.6 5H21.4V8.2H2.6Z', 'M2.6 10.8H21.4V19.2H2.6ZM5.6 14.2V16.6H11V14.2Z']],
+    ['KeyRound Key', .45, ['M12.6 10.8H21.6V16.6H18.8V13.6H16.8V15.6H14.2V13.6H12.6Z', 'M6.9 7.6A4.6 4.6 0 1 1 6.9 16.8 4.6 4.6 0 1 1 6.9 7.6ZM6.9 10.7A1.5 1.5 0 1 0 6.9 13.7 1.5 1.5 0 1 0 6.9 10.7Z']],
+    ['ShieldCheck Shield ShieldAlert', .45, ['M13 2.9 20 5.6V11.4C20 16.2 17.2 19.6 13 21.4Z', 'M11 2.9 4 5.6V11.4C4 16.2 6.8 19.6 11 21.4Z']],
+    ['Lock LockKeyhole', .45, ['M6.6 9.2V7.8A5.4 5.4 0 0 1 17.4 7.8V9.2H14.8V7.9A2.8 2.8 0 0 0 9.2 7.9V9.2Z', 'M4 11.4H20V21.2H4ZM10.6 14V18.6H13.4V14Z']],
+    ['Store ShoppingBag ShoppingCart', .45, ['M7.2 6.2A4.8 4.8 0 0 1 16.8 6.2H14.3A2.3 2.3 0 0 0 9.7 6.2Z', 'M4.4 8.4H19.6L20.8 21.2H3.2ZM8.2 11.2A3.8 3.8 0 0 0 15.8 11.2H14A2 2 0 0 1 10 11.2Z']],
+    ['Flag', .45, ['M4 2.8H6V21.4H4Z', 'M8.4 4H20.4L17.4 8.8 20.4 13.6H8.4Z']],
+    ['BookOpen Book', .45, ['M13.2 5.8 21.4 4V18.2L13.2 20.4Z', 'M10.8 5.8 2.6 4V18.2L10.8 20.4Z']],
+    ['Send', .45, ['M9.6 14.4 21.2 3 14.6 21.2 11.8 16.4Z', 'M18.6 3 2.6 9.4 7.8 12.6Z']],
+    ['Inbox', .45, ['M7 3H17V10.2H15.2L14 12.6H10L8.8 10.2H7Z', 'M2.6 12.4H7.6L8.8 15H15.2L16.4 12.4H21.4V21H2.6Z']],
+    ['UserCircle User UserRound CircleUser', .45, ['M12 2.8A4.2 4.2 0 1 1 12 11.2 4.2 4.2 0 1 1 12 2.8Z', 'M4 21.2V19.6A6 6 0 0 1 10 13.6H14A6 6 0 0 1 20 19.6V21.2Z']],
+    ['Zap', .45, ['M13.8 2.6 5 12.4H11.2Z', 'M12.8 11.4H19L10.2 21.4Z']],
+    ['Undo2 Undo RotateCcw CornerUpLeft', .45, ['M11.6 6.7H14A7 7 0 0 1 14 20.7H7.6V17.6H14A3.9 3.9 0 0 0 14 9.8H11.6Z', 'M9.4 2.6V13.9L2.8 8.25Z']],
+    ['Code Code2 Terminal', .45, ['M13.2 4H15.4L10.8 20H8.6Z', 'M7 6.4V9.6L4.8 12 7 14.4V17.6L2 12ZM17 6.4V9.6L19.2 12 17 14.4V17.6L22 12Z']],
+    ['ArrowRight MoveRight', .6, ['M3 10.4H11V13.6H3Z', 'M13 5.2 21 12 13 18.8Z']],
+    ['ArrowLeft MoveLeft', .6, ['M13 10.4H21V13.6H13Z', 'M11 5.2 3 12 11 18.8Z']],
+    ['ArrowUp', .6, ['M10.4 13H13.6V21H10.4Z', 'M5.2 11 12 3 18.8 11Z']],
+    ['ArrowDown', .6, ['M10.4 3H13.6V11H10.4Z', 'M5.2 13 12 21 18.8 13Z']],
+    ['ChevronRight', .6, ['M13 12.7H17.3L12 19.8H7.7Z', 'M7.7 4.2H12L17.3 11.3H13Z']],
+    ['ChevronLeft', .6, ['M11 12.7H6.7L12 19.8H16.3Z', 'M16.3 4.2H12L6.7 11.3H11Z']],
+    ['ChevronDown', .6, ['M12.7 13V17.3L19.8 12V7.7Z', 'M4.2 7.7V12L11.3 17.3V13Z']],
+    ['ChevronUp', .6, ['M12.7 11V6.7L19.8 12V16.3Z', 'M4.2 16.3V12L11.3 6.7V11Z']],
+    ['Check CheckCheck', .6, ['M5 10.6 8 13.6V18.8L2.6 13.2Z', 'M9.8 14.2 19 4.4 21.4 6.8 9.8 19.2Z']],
+    ['X', .6, ['M18.2 3.8 20.2 5.8 15 11 13 9ZM9 13 11 15 5.8 20.2 3.8 18.2Z', 'M5.8 3.8 20.2 18.2 18.2 20.2 3.8 5.8Z']],
+    ['Plus', .6, ['M3.6 10.6H8.8V13.4H3.6ZM15.2 10.6H20.4V13.4H15.2Z', 'M10.6 3.6H13.4V20.4H10.6Z']],
+    ['Minus', .6, ['M14 10.6H20.4V13.4H14Z', 'M3.6 10.6H12.4V13.4H3.6Z']],
+    ['Search', .6, ['M16.2 18 18 16.2 21.6 19.8 19.8 21.6Z', 'M10.2 2.8A7.4 7.4 0 1 1 10.2 17.6 7.4 7.4 0 1 1 10.2 2.8ZM10.2 6.2A4 4 0 1 0 10.2 14.2 4 4 0 1 0 10.2 6.2Z']],
+    ['Download', .6, ['M3.2 18.6H20.8V21.2H3.2Z', 'M10.2 2.8H13.8V9.2H18.4L12 16 5.6 9.2H10.2Z']],
+    ['Upload', .6, ['M3.2 18.6H20.8V21.2H3.2Z', 'M10.2 16H13.8V9.6H18.4L12 2.8 5.6 9.6H10.2Z']],
+    ['Save', .45, ['M8.6 3.2H13.2V7H8.6Z', 'M3.4 3.4H6.2V9.6H15.6V3.4H17L20.6 7V20.6H3.4ZM7.2 13V17.6H16.8V13Z']],
+    ['Trash2 Trash', .6, ['M9 2.6H15V4.2H20.4V6.4H3.6V4.2H9Z', 'M5 8.8H19L17.8 21.2H6.2ZM8.4 11.4V18.6H11V11.4ZM13 11.4V18.6H15.6V11.4Z']],
+    ['RefreshCw RefreshCcw Repeat', .6, ['M20.9 13.6A9 9 0 0 1 5.8 18.5L7.8 16.3A6 6 0 0 0 17.8 13.6ZM3 21V14.2H9.8Z', 'M3.1 10.4A9 9 0 0 1 18.2 5.5L16.2 7.7A6 6 0 0 0 6.2 10.4ZM21 3V9.8H14.2Z']],
+    ['LogOut LogIn', .6, ['M3 3.2H11.2V6.2H6V17.8H11.2V20.8H3Z', 'M9.4 10.6H14V6.6L21.2 12 14 17.4V13.4H9.4Z']],
+    ['Edit3 Edit Edit2 Pencil PencilLine SquarePen', .6, ['M15.9 3.9 17.5 2.3 21.7 6.5 20.1 8.1Z', 'M14.1 5.7 18.3 9.9 8.2 20 3.2 20.8 4 15.8Z']],
+    ['AlertTriangle TriangleAlert AlertCircle CircleAlert', .6, ['M3.3 18.7H20.7L22 21.2H2Z', 'M12 2.8 19.7 16.6H4.3ZM10.5 7.2V11.7H13.5V7.2ZM10.5 13V15H13.5V13Z']],
+    ['Eye', .45, ['M12 10A2 2 0 1 1 12 14 2 2 0 1 1 12 10Z', 'M1.8 12C4.2 7.4 7.8 5.2 12 5.2S19.8 7.4 22.2 12C19.8 16.6 16.2 18.8 12 18.8S4.2 16.6 1.8 12ZM12 7.3A4.7 4.7 0 1 0 12 16.7 4.7 4.7 0 1 0 12 7.3Z']],
+    ['EyeOff Ban', .45, ['M10.7 17.2H13.3V20.6H10.7ZM4.6 14.6 6.8 15.9 5 18.9 2.8 17.6ZM19.4 14.6 17.2 15.9 19 18.9 21.2 17.6Z', 'M2.2 9.2C4.6 12.8 8 14.6 12 14.6S19.4 12.8 21.8 9.2L19.4 7.6C17.4 10.4 15 11.8 12 11.8S6.6 10.4 4.6 7.6Z']],
+    ['CircleCheck CheckCircle2 CheckCircle CircleCheckBig BadgeCheck', .6, ['M12 2.6A9.4 9.4 0 1 1 12 21.4 9.4 9.4 0 1 1 12 2.6ZM12 5.4A6.6 6.6 0 1 0 12 18.6 6.6 6.6 0 1 0 12 5.4Z', 'M10.7 12.7 14.7 8.6 16.3 10.2 10.7 15.9 7.6 12.8 9.2 11.2Z']],
+    ['XCircle CircleX', .6, ['M12 2.6A9.4 9.4 0 1 1 12 21.4 9.4 9.4 0 1 1 12 2.6ZM12 5.4A6.6 6.6 0 1 0 12 18.6 6.6 6.6 0 1 0 12 5.4Z', 'M9.4 8 12 10.6 14.6 8 16 9.4 13.4 12 16 14.6 14.6 16 12 13.4 9.4 16 8 14.6 10.6 12 8 9.4Z']],
+    ['Clock3 Clock History Timer', .6, ['M12 2.6A9.4 9.4 0 1 1 12 21.4 9.4 9.4 0 1 1 12 2.6ZM12 5.4A6.6 6.6 0 1 0 12 18.6 6.6 6.6 0 1 0 12 5.4Z', 'M10.9 7.4H13.1V11.6L15.9 13.9 14.5 15.5 10.9 12.6Z']],
+    ['Info CircleHelp HelpCircle', .6, ['M12 2.6A9.4 9.4 0 1 1 12 21.4 9.4 9.4 0 1 1 12 2.6ZM12 5.4A6.6 6.6 0 1 0 12 18.6 6.6 6.6 0 1 0 12 5.4Z', 'M10.9 7.6H13.1V9.4H10.9ZM10.9 11.4H13.1V16.4H10.9Z']],
+    ['Copy Files', .45, ['M3.2 2.8H15V6H6.4V15.2H3.2Z', 'M9 8.6H20.8V21.2H9Z']],
+    ['SlidersHorizontal Filter ListFilter', .6, ['M3.4 3H20.6V5.6H3.4Z', 'M4 8H20L14.4 14.6V21.2L9.6 18.4V14.6Z']],
+    ['EllipsisVertical MoreVertical', .6, ['M10.3 10.3H13.7V13.7H10.3Z', 'M10.3 3H13.7V6.4H10.3ZM10.3 17.6H13.7V21H10.3Z']],
+    ['Ellipsis MoreHorizontal', .6, ['M10.3 10.3H13.7V13.7H10.3Z', 'M3 10.3H6.4V13.7H3ZM17.6 10.3H21V13.7H17.6Z']],
+    ['GripVertical', .6, ['M14 3.6H17V6.6H14ZM7 10.5H10V13.5H7ZM14 17.4H17V20.4H14Z', 'M7 3.6H10V6.6H7ZM14 10.5H17V13.5H14ZM7 17.4H10V20.4H7Z']],
+    ['Menu', .6, ['M3.2 10.7H15V13.3H3.2Z', 'M3.2 4.6H20.8V7.2H3.2ZM3.2 16.8H20.8V19.4H3.2Z']],
+    ['Paperclip', .6, ['M9.2 15V7.7A5.1 5.1 0 0 1 19.4 7.7H16.6A2.3 2.3 0 0 0 12 7.7V15Z', 'M4.4 8.4H7.2V14.6A4.7 4.7 0 0 0 16.6 14.6V10.4H19.4V14.6A7.5 7.5 0 0 1 4.4 14.6Z']],
+    ['ExternalLink SquareArrowOutUpRight ArrowUpRight', .6, ['M3.4 5.4H10V8.4H6.4V17.6H15.6V14H18.6V20.6H3.4Z', 'M12.6 3.2H20.8V11.4L17.9 8.5 12.7 13.7 10.3 11.3 15.5 6.1Z']],
+    ['Map', .45, ['M9.2 3.6 14.8 6.2V20.4L9.2 17.8Z', 'M2.8 6 7.6 3.8V17.8L2.8 20ZM16.4 6.2 21.2 4V18L16.4 20.2Z']],
+    ['Image', .45, ['M8 6.8A2 2 0 1 1 8 10.8 2 2 0 1 1 8 6.8Z', 'M2.8 3.6H21.2V20.4H2.8ZM5.4 6.2V16.4L9 13 11.4 15.2 15.6 10.6 18.6 13.8V6.2Z']],
+    ['LayoutDashboard LayoutGrid Layers Database', .45, ['M13.4 3.2H20.8V10.6H13.4Z', 'M3.2 3.2H10.6V10.6H3.2ZM3.2 13.4H10.6V20.8H3.2ZM13.4 13.4H20.8V20.8H13.4Z']],
+    ['Building2 Building Factory', .45, ['M15.6 8.6H21V21H15.6Z', 'M3 3H13.4V21H10V16.8H6.4V21H3ZM6 6V8.4H10.4V6ZM6 10.8V13.2H10.4V10.8Z']],
+    ['TrendingUp Activity', .45, ['M3.2 16.2 6.4 13 9.2 15.8 6 19Z', 'M10.8 14.2 8 11.4 9.8 9.6 12.6 12.4 16.4 8.6 13.4 5.6H21V13.2L18.2 10.4 12.6 16Z']],
+    ['DollarSign Coins Euro', .45, ['M3.6 3.6H20.4V7H3.6Z', 'M3.6 10.2H20.4V13.6H3.6ZM3.6 16.8H20.4V20.2H3.6Z']],
+    ['Heart', .45, ['M12.9 7.2C14 4.8 15.5 3.8 17.2 3.8 19.9 3.8 21.8 6 21.8 8.8 21.8 13.4 17 17.2 12.9 20.6Z', 'M11.1 7.2C10 4.8 8.5 3.8 6.8 3.8 4.1 3.8 2.2 6 2.2 8.8 2.2 13.4 7 17.2 11.1 20.6Z']],
+    ['Cookie', .45, ['M16.4 3.2H18.6V5.4H16.4ZM19.6 7.4H21.4V9.2H19.6Z', 'M13.4 3.2A9 9 0 1 0 20.9 11.6 4 4 0 0 1 16.4 8.6 4.4 4.4 0 0 1 13.4 3.2ZM7.2 8.4V11H9.8V8.4ZM12.4 11.6V14.2H15V11.6ZM8 15V17.6H10.6V15Z']],
+    ['Bell', .45, ['M9.2 19.2H14.8V21.6H9.2Z', 'M12 2.6A6.2 6.2 0 0 1 18.2 8.8V13L20.4 17H3.6L5.8 13V8.8A6.2 6.2 0 0 1 12 2.6Z']],
+    ['Calendar CalendarDays CalendarClock', .45, ['M3.2 4.6H6V2.8H8.6V4.6H15.4V2.8H18V4.6H20.8V8H3.2Z', 'M3.2 10.2H20.8V21H3.2ZM6.6 13.2V16H9.8V13.2Z']],
+    ['CirclePlus PlusCircle', .45, ['M12 2.6A9.4 9.4 0 1 1 12 21.4 9.4 9.4 0 1 1 12 2.6ZM12 5.4A6.6 6.6 0 1 0 12 18.6 6.6 6.6 0 1 0 12 5.4Z', 'M10.8 7H13.2V10.8H17V13.2H13.2V17H10.8V13.2H7V10.8H10.8Z']],
+    ['Link Link2 Unlink', .45, ['M13 7.4H16.6A4.6 4.6 0 0 1 16.6 16.6H13V13.9H16.6A1.9 1.9 0 0 0 16.6 10.1H13Z', 'M11 7.4H7.4A4.6 4.6 0 0 0 7.4 16.6H11V13.9H7.4A1.9 1.9 0 0 1 7.4 10.1H11Z']],
+    ['Play', .45, ['M12.9 7.9 20 12 12.9 16.1Z', 'M5.4 3.6 11.3 7V17L5.4 20.4Z']],
+    ['Pause', .45, ['M13.8 3.6H18.2V20.4H13.8Z', 'M5.8 3.6H10.2V20.4H5.8Z']],
+    ['Folder FolderOpen', .45, ['M2.8 3.8H10L12.2 6.4H2.8Z', 'M2.8 8.6H21.2V20.2H2.8Z']],
+    ['SmartSheet', .45, ['M15 2.6H17.4V5H19.8V7.4H17.4V9.8H15V7.4H12.6V5H15Z', 'M3.4 4.6H10.4V9.4H12.8V12H19V21.4H3.4ZM6.2 13.2V15H9.4V13.2ZM12 14.4V16.2H15.8V14.4ZM6.2 17V18.8H9.4V17Z']],
+    ['Wifi Radio Signal', .45, ['M2.4 9.2A13.6 13.6 0 0 1 21.6 9.2L19.5 11.3A10.6 10.6 0 0 0 4.5 11.3Z', 'M6.4 13.2A8 8 0 0 1 17.6 13.2L15.5 15.3A5 5 0 0 0 8.5 15.3ZM12 16.6A2.2 2.2 0 1 1 12 21 2.2 2.2 0 1 1 12 16.6Z']],
+    ['Server HardDrive', .45, ['M3 3.2H21V9.4H3ZM6 5.4V7.2H8.6V5.4Z', 'M3 12H21V20.8H3ZM6 15.2V17.6H8.6V15.2Z']],
+  ];
+  const react = window.React;
+  if (!react) return;
+
+  const make = (strength, [lit, main]) => ({ size = 24, color, className = '', style, strokeWidth, absoluteStrokeWidth, fill, ...rest }) => react.createElement(
+    'svg',
+    { width: size, height: size, viewBox: '0 0 24 24', stroke: 'none', className, 'aria-hidden': 'true', ...rest, style: { ...(color ? { color } : {}), flexShrink: 0, ...style } },
+    react.createElement('path', { d: main, fill: 'currentColor', stroke: 'currentColor', strokeWidth: 0.9, strokeLinejoin: 'round', fillRule: 'evenodd' }),
+    react.createElement('path', { d: lit, strokeWidth: 0.9, strokeLinejoin: 'round', fillRule: 'evenodd', style: { fill: 'var(--icon-lit, currentColor)', stroke: 'var(--icon-lit, currentColor)', opacity: `var(--icon-lit-opacity, ${strength})` } })
+  );
+  const library = {};
+  icons.forEach(([names, strength, shape]) => {
+    const icon = make(strength, shape);
+    names.split(' ').forEach(name => { library[name] = icon; });
+  });
+  window.LucideReact = library;
+})();

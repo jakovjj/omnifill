@@ -382,10 +382,14 @@
       .omnifill-sheet-signin { display: block; margin-top: 20px; text-align: center; color: #4B5563; font-size: 15px; font-weight: 600; padding: 14px 12px; }
       .omnifill-sheet-signin b { color: #006FDD; }
       html.omnifill-sheet-open, html.omnifill-sheet-open body { overflow: hidden; }
-      .omnifill-site-footer { display: flex !important; flex-wrap: wrap !important; justify-content: center !important; gap: 0 18px !important; padding: 24px 20px calc(28px + env(safe-area-inset-bottom)) !important; }
+      .omnifill-site-footer { display: grid !important; grid-template-columns: 1fr 1fr; gap: 0 20px !important; padding: 24px 20px calc(24px + env(safe-area-inset-bottom)) !important; }
       .omnifill-site-footer .omnifill-site-divider { display: none !important; }
-      .omnifill-site-footer a, .omnifill-site-footer button { display: inline-flex !important; align-items: center; min-height: 44px; font-size: 14px !important; }
-      .omnifill-site-footer-logo, .omnifill-site-footer-meta { flex-basis: 100%; justify-content: center; min-height: 32px; }
+      .omnifill-site-footer-logo { gap: 9px; margin: 0 0 14px; }
+      .omnifill-site-footer-logo img { width: 26px; height: 26px; filter: none; opacity: 1; }
+      .omnifill-site-footer-wordmark { font-size: 18px; color: #111827; }
+      .omnifill-site-footer-meta { justify-self: end; margin-bottom: 14px; font-size: 13px; color: #6B7280; }
+      .omnifill-site-footer a, .omnifill-site-footer button { display: flex !important; align-items: center; min-height: 44px; font-size: 15px !important; font-weight: 600; color: #374151; text-align: left; }
+      .omnifill-site-footer a[href^="mailto:"] { grid-column: 1 / -1; min-height: 52px; margin-bottom: 6px; border-top: 1px solid #E5E7EB; border-bottom: 1px solid #E5E7EB; color: #006FDD; }
     }
     @media (max-width: 760px) and (prefers-reduced-motion: reduce) { .omnifill-site-sheet, .omnifill-site-burger svg line { transition: none; } }
   `;
@@ -416,24 +420,25 @@
     header.innerHTML = `
       ${logo()}
       <div class="omnifill-site-nav" role="navigation" aria-label="Public site navigation">
-        <a class="omnifill-site-link" href="/warehouses">For warehouses</a>
+        <a class="omnifill-site-link" href="/pricing">Pricing</a>
         <a class="omnifill-site-link" href="/docs">Docs</a>
+        <a class="omnifill-site-link" href="/warehouses">Warehouse Partnerships</a>
         <a class="omnifill-site-link" href="https://github.com/jakovjj/omnifill" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
       <a class="omnifill-site-cta" href="${DASHBOARD_URL}">
         <span class="omnifill-site-cta-action">Sign in</span>
       </a>
     `;
-    const chev = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
-    const bag = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
-    const wh = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35Z"/><path d="M6 18h12"/><path d="M6 14h12"/><rect width="12" height="12" x="6" y="10"/></svg>';
+    const chev = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.7 4.2H12L17.3 11.3H13Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M13 12.7H17.3L12 19.8H7.7Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>';
+    const bag = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.4 8.4H19.6L20.8 21.2H3.2ZM8.2 11.2A3.8 3.8 0 0 0 15.8 11.2H14A2 2 0 0 1 10 11.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M7.2 6.2A4.8 4.8 0 0 1 16.8 6.2H14.3A2.3 2.3 0 0 0 9.7 6.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".45"/></svg>';
+    const wh = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 10.4H21.2V21H18.2V13.8H5.8V21H2.8ZM8.4 16.4H15.6V21H8.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M12 3 21.6 8.2H2.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".45"/></svg>';
     const burger = document.createElement('button');
     burger.type = 'button';
     burger.className = 'omnifill-site-burger';
     burger.setAttribute('aria-label', 'Menu');
     burger.setAttribute('aria-expanded', 'false');
     burger.setAttribute('aria-controls', 'omnifill-site-sheet');
-    burger.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line class="l1" x1="4" y1="7" x2="20" y2="7"/><line class="l2" x1="4" y1="12" x2="20" y2="12"/><line class="l3" x1="4" y1="17" x2="20" y2="17"/></svg>';
+    burger.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" aria-hidden="true"><line class="l1" x1="4" y1="7" x2="20" y2="7"/><line class="l2" x1="4" y1="12" x2="15" y2="12" stroke-opacity=".6"/><line class="l3" x1="4" y1="17" x2="20" y2="17"/></svg>';
     header.appendChild(burger);
     const sheet = document.createElement('div');
     sheet.id = 'omnifill-site-sheet';
@@ -442,13 +447,14 @@
     sheet.setAttribute('aria-label', 'Menu');
     sheet.innerHTML = `
       <nav aria-label="Menu">
-        <a class="omnifill-sheet-link" href="/warehouses">For warehouses ${chev}</a>
+        <a class="omnifill-sheet-link" href="/pricing">Pricing ${chev}</a>
         <a class="omnifill-sheet-link" href="/docs">Docs ${chev}</a>
+        <a class="omnifill-sheet-link" href="/warehouses">Warehouse Partnerships ${chev}</a>
         <a class="omnifill-sheet-link" href="https://github.com/jakovjj/omnifill" target="_blank" rel="noopener noreferrer">GitHub ${chev}</a>
       </nav>
       <div class="omnifill-sheet-actions">
         <a class="omnifill-sheet-btn is-seller" href="${DASHBOARD_URL}">${bag}Get started free</a>
-        <a class="omnifill-sheet-btn is-warehouse" href="/warehouses">${wh}For warehouses &amp; 3PLs</a>
+        <a class="omnifill-sheet-btn is-warehouse" href="/warehouses">${wh}Partner as a warehouse</a>
       </div>
       <a class="omnifill-sheet-signin" href="${DASHBOARD_URL}">Already have an account? <b>Sign in</b></a>
     `;

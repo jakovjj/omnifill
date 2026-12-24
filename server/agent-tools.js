@@ -7,6 +7,8 @@
 // than the equivalent raw request.
 
 import { resolveAgentRoute } from './agent-permissions.js';
+import { NO_COUNTRIES, countriesExcept, expandCountries } from './countries.js';
+import { NO_FILTERS, hasFiltersBesideCountry } from './rule-filters.js';
 
 const str = (description, extra = {}) => ({ type: 'string', description, ...extra });
 const int = (description, extra = {}) => ({ type: 'integer', description, ...extra });
@@ -20,6 +22,13 @@ const requireArg = (args, key) => {
   if (value === undefined || value === null || String(value).trim() === '') throw new Error(`"${key}" is required`);
   return value;
 };
+
+// Agents may write 'EU' in a country list, or name only the countries a warehouse does not ship to.
+const readCriteria = ({ exceptCountries, ...criteria } = {}) => ({
+  ...criteria,
+  ...(exceptCountries?.length ? { countries: countriesExcept(exceptCountries) } : criteria.countries ? { countries: expandCountries(criteria.countries) } : {}),
+});
+const isWaitingForRules = criteria => (criteria?.countries || []).includes(NO_COUNTRIES);
 
 const ORDER_HEAVY_KEYS = new Set([
   'user_id', 'raw_json', 'original_order_json', 'address_check_suggestion_json', 'address_check_provenance_json',
@@ -134,7 +143,7 @@ const recipientList = value => {
   return [...new Set(list)];
 };
 
-const PROVIDERS_SEND = ['sftp', 'shipbob'];
+const PROVIDERS_SEND = ['sftp', 'shipbob', 'partner'];
 const SOURCE_SYNC_PATHS = {
   stripe: '/api/stripe/sync',
   paypal: '/api/paypal/sync',
@@ -258,7 +267,7 @@ const AGENT_TOOLS = [
     name: 'omnifill_list_orders',
     title: 'List orders',
     kind: 'api',
-    description: 'List and filter orders (newest first) with line items. shipping_status says whether an order is ready, sent, or needs review, review_reasons says why, and matching_rules lists the export rules it matches, not where it was sent. Returns total and hasMore for pagination.',
+    description: 'List and filter orders (newest first) with line items. shipping_status says whether an order is ready, sent, or needs review, review_reasons says why, and matching_rules lists the warehouses it belongs to, not where it was sent. The dates on a rule only limit its next batch, so a ready order outside them is not in that batch yet. Returns total and hasMore for pagination.',
     inputSchema: schema(ORDER_FILTER_PROPS),
     annotations: { readOnlyHint: true },
     build: args => ({ method: 'GET', path: '/api/orders', query: args.deleted ? { deleted: '1' } : {} }),
@@ -457,10 +466,10 @@ const AGENT_TOOLS = [
     name: 'omnifill_create_export_rule',
     title: 'Create export rule',
     kind: 'api',
-    description: 'Create a routing rule. Fields: name, destination, active, criteria { allOrders, productIds, sources, countries, states, minQuantity, maxQuantity, requireProduct, requireShippingAddress, datePreset (today|last7|last30|custom), dateFrom, dateTo }, mapping (CSV columns; omit for the default).',
+    description: 'Create a routing rule. Fields: name, destination, active, criteria { allOrders, productIds, sources, countries (two-letter codes, or EU for all EU countries; empty means every country), exceptCountries (instead of countries: every country but these), states (US only), notProductIds and notSources (every product or shop but these), postalCodes and notPostalCodes (arrays of starts such as "90" or ranges such as "100-149"), minQuantity and maxQuantity (items in the whole order), minValue and maxValue (order total, with valueCurrency as a three-letter code; orders in other currencies do not fit), minWeight and maxWeight (order weight in kg from the product weights; orders with an unknown weight do not fit), requireProduct, requireShippingAddress, takesRest (true makes it the default warehouse, which takes every order no other warehouse takes; do not combine it with any filter), datePreset (today|last7|last30|custom), dateFrom, dateTo }, mapping (CSV columns { header, field }; field fixed with value writes the same text in every row, order_date can have a format such as DD.MM.YYYY; omit for the default), separator (comma|semicolon|tab|pipe).',
     inputSchema: schema({ rule: obj('Rule fields') }, ['rule']),
     annotations: { readOnlyHint: false, destructiveHint: false },
-    build: args => ({ method: 'POST', path: '/api/export-rules', body: args.rule }),
+    build: args => ({ method: 'POST', path: '/api/export-rules', body: { ...args.rule, ...(args.rule?.criteria ? { criteria: readCriteria(args.rule.criteria) } : {}) } }),
   },
   {
     name: 'omnifill_update_export_rule',
@@ -478,6 +487,7 @@ const AGENT_TOOLS = [
       const current = list.find(rule => Number(rule.id) === id);
       if (!current) throw new Error(`No export rule with ID ${id}`);
       const changes = args.changes || {};
+      const criteria = readCriteria(changes.criteria || {});
       return {
         method: 'PATCH',
         path: `/api/export-rules/${id}`,
@@ -487,7 +497,14 @@ const AGENT_TOOLS = [
           active: current.active,
           mapping: current.mapping,
           ...changes,
-          criteria: { ...(current.criteria || {}), ...(changes.criteria || {}) },
+          // The default warehouse takes all the rest, so what it chose before no longer counts.
+          criteria: {
+            ...(current.criteria || {}),
+            ...(criteria.takesRest === true ? NO_FILTERS : {}),
+            // A warehouse that waits for its rules has no countries. Choosing a product or shop means every country.
+            ...(isWaitingForRules(current.criteria) && hasFiltersBesideCountry(criteria) ? { countries: [] } : {}),
+            ...criteria,
+          },
         },
       };
     },
@@ -545,7 +562,7 @@ const AGENT_TOOLS = [
     async prepare(args, { read }) {
       const request = this.build(args);
       const preview = await read(request.path.replace(/\/email$/, '/preview'), request.body.includeSent ? { includeSent: '1' } : {});
-      if (!preview?.email?.connected) throw new Error('Gmail is not connected, so nothing can be emailed yet. The owner connects it once under Settings, Integrations.');
+      if (!preview?.email?.connected) throw new Error('Gmail is not connected, so nothing can be emailed yet. The owner connects it once under Settings, Emails and invoices.');
       const matching = preview.orderIds || [];
       const wanted = request.body.orderIds;
       const missing = wanted.filter(id => !matching.includes(id));
@@ -590,7 +607,7 @@ const AGENT_TOOLS = [
     name: 'omnifill_set_auto_send',
     title: 'Turn auto-send on or off',
     kind: 'api',
-    description: 'Turn automatic sending of new matching orders on or off for a rule that already has SFTP or ShipBob set up.',
+    description: 'Turn automatic sending of new matching orders on or off for a rule that already has SFTP or ShipBob set up, or a connected warehouse in Omnifill (partner). For a connected warehouse, turning it on also sends the orders that are ready now.',
     inputSchema: schema({ ruleId: int('Rule ID'), provider: str('Delivery provider', { enum: PROVIDERS_SEND }), enabled: bool('On or off') }, ['ruleId', 'provider', 'enabled']),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     build: args => {
@@ -616,7 +633,7 @@ const AGENT_TOOLS = [
     name: 'omnifill_send_to_fulfillment',
     title: 'Send orders to fulfillment',
     kind: 'api',
-    description: 'Send a rule\'s matching orders to its configured SFTP or ShipBob destination. Accepted orders are marked routed. This hands real orders to a warehouse.',
+    description: 'Send a rule\'s matching orders to its configured SFTP or ShipBob destination, or to the connected warehouse in Omnifill (partner). Accepted orders are marked routed. This hands real orders to a warehouse.',
     inputSchema: schema({ ruleId: int('Rule ID'), provider: str('Delivery provider', { enum: PROVIDERS_SEND }) }, ['ruleId', 'provider']),
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     build: args => {

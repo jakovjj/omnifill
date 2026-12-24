@@ -24,15 +24,6 @@ const resizeProductImage = (file) => new Promise((resolve, reject) => {
   reader.readAsDataURL(file);
 });
 
-const ProductThumb = ({ src, size = 38 }) => (
-  <div style={{ width:size, height:size, borderRadius:8, background: src ? 'transparent' : '#F3F4F6', border: src ? 'none' : '1px solid #E5E7EB', overflow:'hidden', flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center' }}>
-    {src
-      ? <img src={src} alt="" style={{ width:'100%', height:'100%', objectFit:'cover' }}/>
-      : <Package size={Math.max(15, Math.round(size * 0.45))} strokeWidth={1.7} color="#9CA3AF"/>
-    }
-  </div>
-);
-
 const ProductForm = ({ product, rawName, onSaved, onCancel }) => {
   const [name, setName] = useState(product?.name || rawName || '');
   const [sku, setSku] = useState(product?.sku || '');
@@ -127,7 +118,7 @@ const ProductForm = ({ product, rawName, onSaved, onCancel }) => {
       </OfOpen>
       {error && <p className="of-bad" role="alert">{error}</p>}
       <div className="of-inline is-wide">
-        <button type="submit" className="of-btn is-primary" disabled={saving || !name.trim()}>{saving ? 'Saving' : product ? 'Save product' : 'Add product'}</button>
+        <OfButton primary type="submit" disabled={saving || !name.trim()}>{saving ? 'Saving' : product ? 'Save product' : 'Add product'}</OfButton>
         {onCancel && <OfLink onClick={onCancel}>Cancel</OfLink>}
       </div>
     </form>

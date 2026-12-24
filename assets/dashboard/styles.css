@@ -3351,11 +3351,12 @@
       color: #334155;
     }
     .ops-new-chat-btn {
-      border: 1px solid #D5DDE7;
-      background: #FFFFFF;
-      color: #0F172A;
+      border: 0;
+      border-radius: 6px;
+      background: #E9EDF2;
+      color: #06111F;
     }
-    .ops-new-chat-btn:hover { border-color: #006FDD; color: #006FDD; }
+    .ops-new-chat-btn:hover { background: #DFE5EC; }
     .ops-rail-settings-link { color: #64748B; }
     .ops-rail-settings-link:hover { color: #006FDD; }
     .ops-rail-body {
@@ -3400,6 +3401,10 @@
     .ops-thread-item.is-active .ops-thread-del,
     .ops-thread-del:focus-visible { opacity: 1; }
     .ops-thread-del:hover { color: #B91C1C; }
+    .ops-thread-del.is-sure { width: auto; padding: 0 8px; opacity: 1; font-size: 12.5px; font-weight: 600; color: #B91C1C; background: #FEECEC; }
+    .ops-thread-btn small { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; color: #A15C07; }
+    .ops-thread-btn span { display: block; overflow: hidden; text-overflow: ellipsis; }
+    @media (hover: hover) { .ops-thread-item:not(:hover, .is-active, :focus-within) .ops-thread-del { display: none; } }
 
     .ops-agent-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
     .ops-mobile-bar { display: none; }
@@ -3429,9 +3434,9 @@
     }
     .ops-starters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
     .ops-starters button {
-      border: 1px solid #D5DDE7;
-      background: #FFFFFF;
-      border-radius: 10px;
+      border: 0;
+      background: #F1F4F7;
+      border-radius: 6px;
       min-height: 46px;
       padding: 0 14px;
       display: flex;
@@ -3444,7 +3449,7 @@
       cursor: pointer;
     }
     .ops-starters button svg { flex-shrink: 0; color: #64748B; }
-    .ops-starters button:hover { border-color: #006FDD; color: #005FBF; }
+    .ops-starters button:hover { background: #E8EDF2; color: #06111F; }
 
     .ops-upload { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-bottom: 6px; text-align: center; }
     .ops-upload p { margin: 0; font-size: 14.5px; color: #475569; }
@@ -3456,14 +3461,14 @@
     .ops-agent-stream-inner { max-width: var(--ops-col); margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
     .ops-msg { display: flex; gap: 12px; align-items: flex-start; font-size: 15.5px; line-height: 1.6; color: #1E293B; }
     .ops-msg.is-user { justify-content: flex-end; }
-    .ops-msg-avatar { width: 32px; height: 32px; margin-top: -3px; flex-shrink: 0; }
+    .ops-msg-avatar { width: 40px; height: 40px; margin-top: -7px; flex-shrink: 0; }
     .ops-msg-body { min-width: 0; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
     .ops-msg.is-assistant .ops-msg-body { flex: 1; padding-top: 1px; }
     .ops-msg.is-user .ops-msg-body {
       max-width: min(80%, 820px);
       background: #EAF2FC;
       color: #0F172A;
-      border-radius: 14px;
+      border-radius: 6px;
       padding: 10px 14px;
     }
     .ops-msg-text { overflow-wrap: anywhere; max-width: min(100%, var(--ops-text)); }
@@ -3490,7 +3495,10 @@
     .ops-link:hover { text-decoration-color: currentColor; }
     .ops-msg-images { display: flex; flex-wrap: wrap; gap: 6px; }
     .ops-msg-images img { max-width: 200px; max-height: 150px; border-radius: 8px; object-fit: cover; display: block; }
-    .ops-msg-file { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+    .ops-msg-file { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; font-size: 13px; font-weight: 600; }
+    .ops-msg-file svg { flex-shrink: 0; }
+    .ops-msg-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ops-to-form { display: none; }
     .ops-steps { display: flex; flex-wrap: wrap; gap: 2px 14px; padding-top: 2px; }
     .ops-step {
       border: 0;
@@ -3509,34 +3517,13 @@
     .ops-step.is-pending { color: #A15C07; }
     .ops-step.is-error { color: #B91C1C; }
 
-    .ops-btn {
-      min-height: 34px;
-      padding: 0 13px;
-      border: 1px solid #D5DDE7;
-      border-radius: 8px;
-      background: #FFFFFF;
-      color: #0F172A;
-      font-size: 13px;
-      font-weight: 600;
-      line-height: 1;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      cursor: pointer;
-      text-decoration: none;
-    }
-    .ops-btn:hover:not(:disabled) { background: #F1F5F9; }
-    .ops-btn.is-primary { background: #006FDD; border-color: #006FDD; color: #FFFFFF; }
-    .ops-btn.is-primary:hover:not(:disabled) { background: #005BB5; }
-    .ops-btn:disabled { opacity: 0.6; cursor: wait; }
     .ops-msg-actions { display: flex; flex-wrap: wrap; gap: 8px; }
     .ops-suggestions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
     .ops-suggestions > span { margin-right: 4px; font-size: 13.5px; color: #64748B; }
     .ops-suggestions button {
-      border: 1px solid #A9CBF0;
-      border-radius: 18px;
-      background: #F5F9FE;
+      border: 0;
+      border-radius: 6px;
+      background: #EDF4FC;
       min-height: 36px;
       padding: 6px 15px;
       font-size: 14px;
@@ -3546,11 +3533,11 @@
       text-align: left;
       cursor: pointer;
     }
-    .ops-suggestions button:hover { border-color: #006FDD; background: #E4F0FD; }
+    .ops-suggestions button:hover { background: #DFECFA; }
     .ops-approval {
       width: 100%;
       border: 1px solid #D5DDE7;
-      border-radius: 10px;
+      border-radius: 6px;
       padding: 14px 16px;
       display: flex;
       flex-direction: column;
@@ -3569,19 +3556,67 @@
     .ops-approval-actions { display: flex; gap: 8px; }
     .ops-approval-status { display: flex; align-items: flex-start; gap: 7px; font-weight: 600; color: #475569; }
     .ops-approval-status svg { flex-shrink: 0; margin-top: 3px; }
-    .ops-approval-status.is-approved { color: #15803D; }
+    .ops-approval-status.is-approved { color: #2F7D1B; }
     .ops-approval-status.is-failed { color: #B91C1C; }
-    .ops-typing { height: 26px; display: inline-flex; align-items: center; gap: 5px; }
-    .ops-typing span { width: 6px; height: 6px; border-radius: 50%; background: #94A3B8; animation: loadingDot 1s ease-in-out infinite; }
-    .ops-typing span:nth-child(2) { animation-delay: 120ms; }
-    .ops-typing span:nth-child(3) { animation-delay: 240ms; }
-    @media (prefers-reduced-motion: reduce) { .ops-typing span { animation: none; } }
+    .ops-thinking {
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      color: #64748B;
+      background: linear-gradient(90deg, #64748B 40%, #B6C2D1 50%, #64748B 60%) 100% 0 / 250% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: opsShimmer 1.8s linear infinite;
+    }
+    .ops-msg.is-waiting { animation: opsRise 220ms ease-out both; }
+    .ops-msg.is-new .ops-msg-body > * { animation: opsRise 240ms ease-out both; }
+
+    /* The bot. Moves are small and slow; percentages are of its own size. */
+    .ops-bot { display: block; position: relative; flex: 0 0 auto; }
+    .ops-bot span, .ops-bot svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+    .ops-bot-look { transition: transform 0.5s ease; }
+    .ops-bot-eyes { transform-origin: 50% 53.2%; }
+    .ops-bot-eyes { animation: opsBlink 6s infinite; }
+    .ops-bot .ops-bot-ears, .ops-bot .ops-bot-smile { opacity: 0; transition: opacity 0.3s ease; }
+
+    .ops-bot.is-listening .ops-bot-look { transform: translateY(3%); }
+
+    .ops-bot.is-thinking .ops-bot-look { animation: opsThink 6s ease-in-out infinite; }
+    .ops-bot.is-thinking .ops-bot-ears { animation: opsEars 2.4s ease-in-out infinite; }
+
+    .ops-bot.is-reading .ops-bot-look { animation: opsRead 3.6s ease-in-out infinite; }
+    .ops-bot.is-reading .ops-bot-ears { animation: opsEars 2.4s ease-in-out infinite; }
+
+    .ops-bot.is-speaking .ops-bot-look { animation: opsLookBack 0.5s ease both; }
+    .ops-bot.is-speaking .ops-bot-all { animation: opsTalk 0.9s ease-in-out infinite; }
+    .ops-bot.is-speaking .ops-bot-ears { animation: opsEars 0.9s ease-in-out infinite; }
+
+    .ops-bot.is-happy .ops-bot-all { animation: opsNod 0.7s ease-in-out; }
+    .ops-bot.is-happy .ops-bot-look { opacity: 0; }
+    .ops-bot.is-happy .ops-bot-smile { opacity: 1; }
+
+    .ops-bot.is-sorry .ops-bot-look { transform: translateY(5%); }
+    .ops-bot.is-sorry .ops-bot-eyes { animation: none; transform: scaleY(0.6); }
+
+    @keyframes opsShimmer { to { background-position: 0 0; } }
+    @keyframes opsRise { from { opacity: 0; transform: translateY(6px); } }
+    @keyframes opsBlink { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(0.1); } }
+    @keyframes opsThink { 0%, 40%, 100% { transform: translate(3.5%, -4%); } 50%, 90% { transform: translate(-3.5%, -4%); } }
+    @keyframes opsRead { 0%, 100% { transform: translate(-4.5%, 2%); } 50% { transform: translate(4.5%, 2%); } }
+    @keyframes opsLookBack { from { transform: translateY(-4%); } }
+    @keyframes opsEars { 0%, 100% { opacity: 0; } 50% { opacity: 0.85; } }
+    @keyframes opsTalk { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3%); } }
+    @keyframes opsNod { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-7%); } }
+    @media (prefers-reduced-motion: reduce) {
+      .ops-bot *, .ops-bot svg, .ops-thinking, .ops-msg.is-waiting, .ops-msg.is-new .ops-msg-body > * { animation: none !important; transition: none !important; }
+      .ops-thinking { background: none; -webkit-text-fill-color: currentColor; }
+    }
 
     .ops-composer-dock { padding: 4px var(--ops-pad) 20px; overflow: hidden; scrollbar-gutter: stable both-edges; }
     .ops-composer { width: 100%; max-width: var(--ops-col); margin: 0 auto; }
     .ops-composer-box {
       border: 1px solid #CBD5E1;
-      border-radius: 14px;
+      border-radius: 6px;
       background: #FFFFFF;
       padding: 8px;
     }
@@ -3661,7 +3696,29 @@
     .ops-attachment.is-image { padding: 0; width: 60px; height: 60px; }
     .ops-attachment.is-image img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; display: block; }
     .ops-attachment.is-image button { position: absolute; top: -7px; right: -7px; background: #0F172A; color: #FFFFFF; }
-    .ops-rail-scrim { display: none; }
+    /* The small chat beside the export rules form. */
+    .ops-agent-page.is-small { --ops-pad: 18px; grid-template-columns: minmax(0, 1fr); background: #F4F7FB; }
+    .ops-small-bar { display: flex; align-items: center; gap: 9px; min-height: 52px; padding: 0 18px; font: 400 14px/20px Inter, system-ui, sans-serif; }
+    .ops-small-bar b { flex: 1; }
+    .ops-small-bar .ops-small-close { display: none; }
+    .ops-small-intro { margin: 0; font-size: 14.5px; line-height: 1.55; color: #475569; }
+    .ops-small-intro b { display: block; margin: 12px 0 4px; font-size: 19px; line-height: 1.3; letter-spacing: -.01em; color: #0F172A; }
+    .is-small .ops-welcome { justify-content: flex-end; padding: 18px; gap: 18px; }
+    .is-small .ops-starters { display: flex; flex-wrap: wrap; gap: 8px; }
+    .is-small .ops-welcome .ops-composer { order: 2; margin: 0; }
+    .is-small .ops-starters button { min-height: 36px; padding: 7px 13px; line-height: 1.35; border-radius: 6px; background: #E4ECF6; font-size: 13.5px; color: #084A8F; }
+    .is-small .ops-starters button:hover { background: #D6E3F2; color: #084A8F; }
+    .is-small .ops-suggestions button { background: #E4ECF6; }
+    .is-small .ops-starters button svg { display: none; }
+    .is-small .ops-agent-stream { padding: 12px 18px; scrollbar-gutter: auto; }
+    .is-small .ops-composer-dock { padding: 4px 18px 18px; scrollbar-gutter: auto; }
+    .is-small .ops-msg { font-size: 14.5px; gap: 9px; }
+    .is-small .ops-msg.is-user .ops-msg-body { background: #006FDD; color: #FFFFFF; }
+    .is-small .ops-msg-avatar { width: 24px; height: 24px; margin-top: 0; }
+    .is-small .ops-approval, .is-small .ops-composer-box { background: #FFFFFF; }
+    .is-small .ops-suggestions > span { width: 100%; }
+    .is-small .ops-approval-rows { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .is-small .ops-approval-rows dd { margin-bottom: 8px; }
     @media (max-width: 900px) {
       .ops-agent-page { grid-template-columns: minmax(0, 1fr); }
       .ops-suggestions > span { width: 100%; }
@@ -3675,7 +3732,11 @@
       }
       .ops-rail-scrim { display: block; position: absolute; inset: 0; z-index: 19; border: 0; background: rgba(15, 23, 42, 0.38); }
       .ops-mobile-bar { display: flex; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid #E5EAF0; }
-      .ops-thread-del { opacity: 1; }
+      .ops-thread-del { opacity: 1; width: 44px; height: 44px; margin: 0; }
+      .ops-new-chat-btn, .ops-thread-btn, .ops-icon-btn, .ops-rail-settings-link { min-height: 44px; }
+      .ops-icon-btn { min-width: 44px; }
+      .ops-to-form { display: block; }
+      .is-small .ops-starters button, .ops-suggestions button { min-height: 44px; }
       .ops-welcome { padding: 20px 14px; }
       .ops-welcome h1 { font-size: 23px; }
       .ops-starters { grid-template-columns: 1fr; }

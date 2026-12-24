@@ -1,474 +1,393 @@
 // ─── ANALYTICS ──────────────────────────────────────────────────
 const REPORT_RANGES = [['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['all', 'All time']];
 
-const reportMoney = (n, cur) => {
-  const sym = { usd: '$', eur: '€', gbp: '£', cad: 'C$', aud: 'A$' };
-  const s = sym[(cur || 'usd').toLowerCase()] || (cur || 'USD').toUpperCase() + ' ';
-  return s + (n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-};
+// From few orders to many: the colour gets darker all the way, so it also reads without colour vision.
+const HEAT_COLORS = [
+  [0, 150, 220, 120, 0],
+  [0.16, 134, 214, 110, 0.44],
+  [0.38, 38, 178, 160, 0.66],
+  [0.66, 0, 111, 221, 0.80],
+  [1, 8, 38, 104, 0.90],
+];
+// A place needs this many orders before it can get the darkest colour.
+const HEAT_FULL_ORDERS = 6;
+const HEAT_CELL = 3;
+const HEAT_EDGE = Math.exp(-4.5);
+const HEAT_MARGIN = 90;
+const HEAT_DOT_ZOOM = 10;
+const HEAT_MAP_STYLE = [
+  { elementType:'geometry', stylers:[{ saturation:-100 }, { lightness:25 }] },
+  { elementType:'labels.icon', stylers:[{ visibility:'off' }] },
+  { elementType:'labels.text.fill', stylers:[{ color:'#5B6675' }] },
+  { elementType:'labels.text.stroke', stylers:[{ color:'#FFFFFF' }] },
+  { featureType:'water', elementType:'geometry', stylers:[{ color:'#DFE7EF' }] },
+  { featureType:'poi', stylers:[{ visibility:'off' }] },
+  { featureType:'transit', stylers:[{ visibility:'off' }] },
+  { featureType:'administrative.country', elementType:'geometry.stroke', stylers:[{ color:'#A9B6C6' }] },
+];
 
-const shippingMapModeForZoom = zoom => {
-  const z = Number(zoom || 2);
-  if (z >= 10) return 'exact';
-  if (z >= 6) return 'place';
-  return 'wide';
-};
-const shippingMapCountryCode = value => (
-  countryCodeFromValue(value) || String(value || '').trim().toUpperCase() || 'unknown'
-);
-const shippingMapUsStateCode = value => {
-  const raw = String(value || '').trim();
-  if (!raw) return '';
-  const normalized = typeof normalizeUsStateCode === 'function'
-    ? normalizeUsStateCode(raw)
-    : raw.replace(/\./g, '').replace(/\s+/g, ' ').toUpperCase();
-  const validCodes = typeof ALL_US_STATE_CODES !== 'undefined' ? ALL_US_STATE_CODES : [];
-  return validCodes.includes(normalized) ? normalized : '';
-};
-const shippingMapUsStateName = code => {
-  const rows = typeof US_STATE_OPTIONS !== 'undefined' ? US_STATE_OPTIONS : [];
-  return rows.find(([candidate]) => candidate === code)?.[1] || code;
-};
-const shippingMapPlaceLabel = location => {
-  const country = shippingMapCountryCode(location.country);
-  const countryLabel = countryDisplayName(country);
-  const city = String(location.city || '').trim();
-  if (city) return [city, countryLabel].filter(Boolean).join(', ');
-  const stateCode = country === 'US' ? shippingMapUsStateCode(location.state) : '';
-  if (stateCode) return `${shippingMapUsStateName(stateCode)}, United States`;
-  const state = String(location.state || '').trim();
-  const rawLabel = String(location.label || '').trim();
-  const startsWithState = state && rawLabel.toLowerCase().startsWith(`${state.toLowerCase()},`);
-  return startsWithState ? (countryLabel || 'Shipping location') : (rawLabel || countryLabel || 'Shipping location');
-};
-const shippingMapLevelLabel = level => (
-  level === 'state' ? 'state' :
-  level === 'country' ? 'country' :
-  level === 'place' ? 'place' :
-  'shipping location'
-);
-const aggregateShippingMapLocations = (locations, zoom) => {
-  const mode = shippingMapModeForZoom(zoom);
-  if (mode === 'exact') {
-    return (locations || []).map(location => ({
-      ...location,
-      label:shippingMapPlaceLabel(location),
-      country:shippingMapCountryCode(location.country),
-      level:'exact',
-      locationCount: Number(location.locationCount || 1),
-    }));
-  }
-  const groups = new Map();
-  (locations || []).forEach(location => {
-    const country = shippingMapCountryCode(location.country);
-    const stateCode = country === 'US' ? shippingMapUsStateCode(location.state) : '';
-    const useStateGroup = mode === 'wide' && country === 'US' && stateCode;
-    const useCountryGroup = mode === 'wide' && country !== 'US' && country !== 'unknown';
-    const city = String(location.city || '').trim();
-    const fallbackKey = `${Number(location.latitude || 0).toFixed(4)}:${Number(location.longitude || 0).toFixed(4)}`;
-    const key = useStateGroup
-      ? `state:${stateCode}`
-      : useCountryGroup
-        ? `country:${country}`
-        : `place:${country}:${(city || fallbackKey).toLowerCase()}`;
-    const label = useStateGroup
-      ? `${shippingMapUsStateName(stateCode)}, United States`
-      : useCountryGroup
-        ? countryDisplayName(country)
-        : shippingMapPlaceLabel(location);
-    const count = Number(location.count || 0);
-    const current = groups.get(key) || {
-      latitudeSum:0,
-      longitudeSum:0,
-      count:0,
-      locationCount:0,
-      label,
-      city:useStateGroup || useCountryGroup ? '' : city,
-      state:useStateGroup ? stateCode : '',
-      country,
-      level:useStateGroup ? 'state' : useCountryGroup ? 'country' : 'place',
-    };
-    current.latitudeSum += Number(location.latitude || 0) * count;
-    current.longitudeSum += Number(location.longitude || 0) * count;
-    current.count += count;
-    current.locationCount += Number(location.locationCount || 1);
-    groups.set(key, current);
-  });
-  return Array.from(groups.values())
-    .filter(group => group.count > 0)
-    .map(group => ({
-      latitude:group.latitudeSum / group.count,
-      longitude:group.longitudeSum / group.count,
-      count:group.count,
-      locationCount:group.locationCount,
-      label:group.label,
-      city:group.city,
-      state:group.state,
-      country:group.country,
-      level:group.level,
-    }))
-    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
-};
-const createShippingMapPopup = (maps, map) => {
-  const overlay = new maps.OverlayView();
-  const container = document.createElement('div');
-  container.style.cssText = [
-    'position:absolute',
-    'display:none',
-    'transform:translate(-50%, calc(-100% - 14px))',
-    'z-index:20',
-    'pointer-events:none',
-    'font-family:Inter,sans-serif',
-  ].join(';');
-  const card = document.createElement('div');
-  card.style.cssText = [
-    'display:flex',
-    'align-items:center',
-    'gap:10px',
-    'min-width:180px',
-    'max-width:260px',
-    'padding:10px 12px',
-    'background:#FFFFFF',
-    'border:1px solid rgba(148,163,184,0.35)',
-    'border-radius:12px',
-    'box-shadow:0 16px 42px rgba(15,23,42,0.20)',
-    'color:#0F172A',
-  ].join(';');
-  const flagWrap = document.createElement('div');
-  flagWrap.style.cssText = [
-    'width:26px',
-    'height:26px',
-    'border-radius:999px',
-    'overflow:hidden',
-    'display:flex',
-    'align-items:center',
-    'justify-content:center',
-    'background:#EEF6FF',
-    'border:1px solid #D7E7FF',
-    'flex-shrink:0',
-  ].join(';');
-  const textWrap = document.createElement('div');
-  textWrap.style.cssText = 'min-width:0;display:grid;gap:2px;';
-  const title = document.createElement('div');
-  title.style.cssText = 'font-size:13px;font-weight:900;line-height:1.25;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
-  const meta = document.createElement('div');
-  meta.style.cssText = 'font-size:11px;font-weight:700;line-height:1.3;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
-  textWrap.append(title, meta);
-  const arrow = document.createElement('div');
-  arrow.style.cssText = [
-    'position:absolute',
-    'left:50%',
-    'bottom:-6px',
-    'width:12px',
-    'height:12px',
-    'background:#fff',
-    'border-right:1px solid rgba(148,163,184,0.35)',
-    'border-bottom:1px solid rgba(148,163,184,0.35)',
-    'transform:translateX(-50%) rotate(45deg)',
-  ].join(';');
-  card.append(flagWrap, textWrap);
-  container.append(card, arrow);
-  let position = null;
-  overlay.onAdd = () => overlay.getPanes().floatPane.appendChild(container);
-  overlay.draw = () => {
-    if (!position) return;
-    const point = overlay.getProjection().fromLatLngToDivPixel(position);
-    container.style.left = `${point.x}px`;
-    container.style.top = `${point.y}px`;
-  };
-  overlay.onRemove = () => container.remove();
-  overlay.show = location => {
-    position = new maps.LatLng(Number(location.latitude), Number(location.longitude));
-    flagWrap.replaceChildren();
-    const flagSrc = countryFlagSrc(location.country);
-    if (flagSrc) {
-      const img = document.createElement('img');
-      img.src = flagSrc;
-      img.alt = '';
-      img.style.cssText = 'width:100%;height:100%;display:block;';
-      flagWrap.appendChild(img);
-    } else {
-      const dot = document.createElement('span');
-      dot.style.cssText = 'width:10px;height:10px;border-radius:999px;background:#006FDD;display:block;';
-      flagWrap.appendChild(dot);
+const heatPalette = (() => {
+  const palette = new Uint8ClampedArray(256 * 4);
+  for (let i = 0; i < 256; i += 1) {
+    const at = i / 255;
+    const next = Math.max(1, HEAT_COLORS.findIndex(stop => stop[0] >= at));
+    const [from, to] = [HEAT_COLORS[next - 1], HEAT_COLORS[next]];
+    const part = (at - from[0]) / (to[0] - from[0]);
+    for (let c = 0; c < 4; c += 1) {
+      const value = from[c + 1] + (to[c + 1] - from[c + 1]) * part;
+      palette[i * 4 + c] = c === 3 ? value * 255 : value;
     }
-    title.textContent = location.label || 'Shipping location';
-    const orderText = `${Number(location.count || 0).toLocaleString()} order${Number(location.count || 0) === 1 ? '' : 's'}`;
-    const locationText = Number(location.locationCount || 0) > 1
-      ? ` · ${Number(location.locationCount || 0).toLocaleString()} locations`
-      : '';
-    meta.textContent = `${orderText}${locationText} · ${shippingMapLevelLabel(location.level)}`;
-    container.style.display = 'block';
-    overlay.draw();
+  }
+  return palette;
+})();
+
+// How far one order spreads, in pixels.
+const heatSpread = zoom => Math.max(11, Math.min(26, 5 + zoom * 2.4));
+
+const heatWorldPoint = (location, zoom) => {
+  const size = 256 * 2 ** zoom;
+  const sin = Math.sin(Number(location.latitude) * Math.PI / 180);
+  return {
+    x:(Number(location.longitude) + 180) / 360 * size,
+    y:(0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * size,
   };
-  overlay.hide = () => {
-    position = null;
-    container.style.display = 'none';
-  };
-  overlay.setMap(map);
-  return overlay;
 };
 
-// Where parcels went, on a real map. Opens in place under the countries.
-const ShippingMap = ({ range, productId }) => {
-  const [shippingMapData, setShippingMapData] = useState(null);
-  const [shippingMapReady, setShippingMapReady] = useState(false);
-  const [shippingMapError, setShippingMapError] = useState('');
-  const shippingMapRef = useRef(null);
-  const shippingMapInstance = useRef(null);
-  const shippingMapCircles = useRef([]);
-  const shippingMapZoomListener = useRef(null);
-  const shippingMapClickListener = useRef(null);
-  const shippingMapPopupOverlay = useRef(null);
-  const shippingMapFittedFilter = useRef('');
+// The hottest spot at this zoom. Colours are measured against it, so they stay put while the map moves.
+const heatPeak = (locations, zoom) => {
+  const spread = heatSpread(zoom);
+  const points = locations.map(location => ({ ...heatWorldPoint(location, zoom), count:location.count }));
+  return points.reduce((peak, a) => Math.max(peak, points.reduce((sum, b) => (
+    sum + b.count * Math.exp(-((a.x - b.x) ** 2 + (a.y - b.y) ** 2) / (2 * spread * spread))
+  ), 0)), HEAT_FULL_ORDERS);
+};
+
+const heatCountry = location => countryCodeFromValue(location.country) || String(location.country || '').trim().toUpperCase();
+
+const heatTop = (members, nameOf) => {
+  const names = new Map();
+  members.forEach(member => {
+    const name = nameOf(member);
+    if (!name) return;
+    const key = name.toLowerCase();
+    const entry = names.get(key) || { name, count:0 };
+    entry.count += member.count;
+    names.set(key, entry);
+  });
+  return [...names.values()].sort((a, b) => b.count - a.count);
+};
+
+const heatGroupLabel = (members, count) => {
+  const countries = heatTop(members, heatCountry);
+  const cities = heatTop(members, member => String(member.city || '').trim());
+  const country = countries[0] ? countryDisplayName(countries[0].name) : '';
+  if (cities[0] && cities[0].count * 2 >= count) {
+    return [cities.length > 1 ? `${cities[0].name} area` : cities[0].name, country].filter(Boolean).join(', ');
+  }
+  if (countries.length > 1) return `${country} and nearby`;
+  return country || 'Unknown place';
+};
+
+// Addresses that share one smudge on the screen count as one place.
+const heatGroups = (locations, zoom) => {
+  const reach = heatSpread(zoom) * 2;
+  const groups = [];
+  [...locations].sort((a, b) => b.count - a.count).forEach(location => {
+    const point = heatWorldPoint(location, zoom);
+    let nearest = null;
+    let best = reach;
+    groups.forEach(group => {
+      const distance = Math.hypot(group.x - point.x, group.y - point.y);
+      if (distance < best) { best = distance; nearest = group; }
+    });
+    if (!nearest) { nearest = { ...point, count:0, members:[] }; groups.push(nearest); }
+    const total = nearest.count + location.count;
+    nearest.x += (point.x - nearest.x) * location.count / total;
+    nearest.y += (point.y - nearest.y) * location.count / total;
+    nearest.count = total;
+    nearest.members.push(location);
+  });
+  return groups.map(group => ({
+    count:group.count,
+    members:group.members,
+    addresses:group.members.reduce((sum, member) => sum + Number(member.locationCount || 1), 0),
+    label:heatGroupLabel(group.members, group.count),
+    country:heatTop(group.members, heatCountry)[0]?.name || '',
+  }));
+};
+
+// Google removed its own heatmap in May 2026, so this draws one over the map.
+const createHeatLayer = (maps, map, onMove) => {
+  const layer = new maps.OverlayView();
+  const canvas = document.createElement('canvas');
+  const small = document.createElement('canvas');
+  canvas.style.cssText = 'position:absolute;pointer-events:none;';
+  let locations = [];
+  let peak = { zoom:null, value:1 };
+  let groups = { zoom:null, list:[] };
+  let frame = 0;
+  let listener = null;
+
+  // Screen positions, once for every copy of the world in view.
+  const place = location => {
+    const projection = layer.getProjection();
+    const point = projection.fromLatLngToContainerPixel(new maps.LatLng(Number(location.latitude), Number(location.longitude)));
+    const world = projection.getWorldWidth();
+    return [-1, 0, 1].map(copy => ({ x:point.x + copy * world, y:point.y }));
+  };
+
+  const paint = () => {
+    frame = 0;
+    const projection = layer.getProjection();
+    if (!projection || !canvas.parentNode) return;
+    const box = map.getDiv();
+    const width = box.offsetWidth + HEAT_MARGIN * 2;
+    const height = box.offsetHeight + HEAT_MARGIN * 2;
+    const zoom = map.getZoom();
+    const spread = heatSpread(zoom);
+    if (peak.zoom !== zoom) peak = { zoom, value:heatPeak(locations, zoom) };
+
+    const columns = Math.ceil(width / HEAT_CELL);
+    const rows = Math.ceil(height / HEAT_CELL);
+    const heat = new Float32Array(columns * rows);
+    const reach = Math.ceil(spread * 3 / HEAT_CELL);
+    const fall = 2 * (spread / HEAT_CELL) ** 2;
+    const dots = [];
+    locations.forEach(location => place(location).forEach(point => {
+      const x = point.x + HEAT_MARGIN;
+      const y = point.y + HEAT_MARGIN;
+      if (x < -spread * 3 || y < -spread * 3 || x > width + spread * 3 || y > height + spread * 3) return;
+      dots.push({ x, y, count:location.count });
+      const cx = x / HEAT_CELL;
+      const cy = y / HEAT_CELL;
+      for (let row = Math.max(0, Math.floor(cy) - reach); row <= Math.min(rows - 1, Math.floor(cy) + reach); row += 1) {
+        for (let column = Math.max(0, Math.floor(cx) - reach); column <= Math.min(columns - 1, Math.floor(cx) + reach); column += 1) {
+          // Taking the last bit off makes the edge fade to nothing instead of stopping.
+          const near = Math.exp(-((column + 0.5 - cx) ** 2 + (row + 0.5 - cy) ** 2) / fall) - HEAT_EDGE;
+          if (near > 0) heat[row * columns + column] += location.count * near;
+        }
+      }
+    }));
+
+    small.width = columns;
+    small.height = rows;
+    const smallContext = small.getContext('2d');
+    const image = smallContext.createImageData(columns, rows);
+    heat.forEach((value, i) => {
+      if (!value) return;
+      // Close to a square root, so a single order stays visible next to a big city.
+      const color = Math.min(255, Math.round((value / peak.value) ** 0.55 * 255)) * 4;
+      for (let c = 0; c < 4; c += 1) image.data[i * 4 + c] = heatPalette[color + c];
+    });
+    smallContext.putImageData(image, 0, 0);
+
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    const center = map.getCenter();
+    const inPane = projection.fromLatLngToDivPixel(center);
+    const inBox = projection.fromLatLngToContainerPixel(center);
+    canvas.style.left = `${inPane.x - inBox.x - HEAT_MARGIN}px`;
+    canvas.style.top = `${inPane.y - inBox.y - HEAT_MARGIN}px`;
+    const context = canvas.getContext('2d');
+    context.scale(ratio, ratio);
+    context.imageSmoothingQuality = 'high';
+    // Up close the heat gives way to the addresses themselves.
+    context.globalAlpha = zoom >= HEAT_DOT_ZOOM + 2 ? 0.45 : 1;
+    context.drawImage(small, 0, 0, columns * HEAT_CELL, rows * HEAT_CELL);
+    context.globalAlpha = 1;
+    if (zoom >= HEAT_DOT_ZOOM) dots.forEach(dot => {
+      context.beginPath();
+      context.arc(dot.x, dot.y, Math.min(12, 4 + Math.sqrt(dot.count)), 0, Math.PI * 2);
+      context.fillStyle = '#006FDD';
+      context.fill();
+      context.lineWidth = 1.5;
+      context.strokeStyle = '#FFFFFF';
+      context.stroke();
+    });
+  };
+  const queue = () => { if (!frame) frame = requestAnimationFrame(paint); };
+
+  layer.onAdd = () => {
+    layer.getPanes().overlayLayer.appendChild(canvas);
+    listener = map.addListener('bounds_changed', () => { queue(); onMove(); });
+  };
+  layer.draw = queue;
+  layer.onRemove = () => {
+    if (frame) cancelAnimationFrame(frame);
+    if (listener) maps.event.removeListener(listener);
+    canvas.remove();
+  };
+  layer.setLocations = next => {
+    locations = next;
+    peak = { zoom:null, value:1 };
+    groups = { zoom:null, list:[] };
+    queue();
+  };
+  // The place under the pointer, and where to put its label.
+  layer.groupAt = pixel => {
+    if (!layer.getProjection()) return null;
+    const zoom = map.getZoom();
+    if (groups.zoom !== zoom) groups = { zoom, list:heatGroups(locations, zoom) };
+    let found = null;
+    let best = heatSpread(zoom) * 1.6;
+    groups.list.forEach(group => group.members.forEach(member => place(member).forEach(point => {
+      const distance = Math.hypot(point.x - pixel.x, point.y - pixel.y);
+      if (distance < best) { best = distance; found = { group, x:point.x, y:point.y }; }
+    })));
+    return found;
+  };
+  layer.setMap(map);
+  return layer;
+};
+
+// Where parcels went, as a heatmap on a real map.
+const ShippingMapPopup = ({ range, productId, period, onClose }) => {
+  const [data, setData] = useState(null);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState('');
+  const [spot, setSpot] = useState(null);
+  const boxRef = useRef(null);
+  const mapRef = useRef(null);
+  const layerRef = useRef(null);
+  const spotRef = useRef(null);
+  const movedRef = useRef(false);
+  const showSpot = next => { spotRef.current = next; setSpot(next); };
 
   useEffect(() => {
     let active = true;
     let retryTimer = null;
-    const qs = new URLSearchParams();
-    qs.set('range', range);
-    if (productId) qs.set('product_ids', productId);
-
-    setShippingMapData(null);
-    setShippingMapReady(false);
-    setShippingMapError('');
+    const query = new URLSearchParams({ range, ...(productId ? { product_ids:productId } : {}) });
     const load = attempt => {
-      api('GET', `/api/analytics/shipping-map?${qs}`).then(({ ok, data: mapData }) => {
+      api('GET', `/api/analytics/shipping-map?${query}`).then(({ ok, data:body }) => {
         if (!active) return;
-        if (!ok) {
-          setShippingMapError(mapData?.error || 'The map could not be loaded.');
-          return;
-        }
-        setShippingMapData(mapData);
-        if (mapData.pendingCount > 0 && !mapData.geocodingError && attempt < 7) {
+        if (!ok) { setError(body?.error || 'The map could not be loaded.'); return; }
+        if (!body.browserApiKey) { setError('The map is not set up on this server.'); return; }
+        setData(body);
+        if (body.pendingCount > 0 && !body.geocodingError && attempt < 7) {
           retryTimer = setTimeout(() => load(attempt + 1), 1100);
         }
-      });
+      }).catch(() => { if (active) setError('The map could not be loaded.'); });
     };
     load(0);
-
-    return () => {
-      active = false;
-      if (retryTimer) clearTimeout(retryTimer);
-    };
+    return () => { active = false; if (retryTimer) clearTimeout(retryTimer); };
   }, [range, productId]);
 
   useEffect(() => {
-    if (!shippingMapData || !shippingMapRef.current) return;
-    if (!shippingMapData.browserApiKey) {
-      setShippingMapError('The map is not set up on this server.');
-      return;
-    }
+    if (!data?.browserApiKey) return undefined;
     let active = true;
-    const onAuthFailure = () => {
-      if (active) setShippingMapError('Google Maps did not accept this server.');
-    };
-    window.addEventListener(GOOGLE_MAPS_AUTH_FAILURE_EVENT, onAuthFailure);
-    loadGoogleMaps(shippingMapData.browserApiKey).then(maps => {
-      if (!active || !shippingMapRef.current) return;
-      if (!shippingMapInstance.current) {
-        shippingMapInstance.current = new maps.Map(shippingMapRef.current, {
-          center:{ lat:20, lng:0 },
-          zoom:2,
-          gestureHandling:'greedy',
-          mapTypeControl:false,
-          streetViewControl:false,
-          fullscreenControl:false,
+    const box = boxRef.current;
+    const refuse = () => { if (active) setError('Google Maps did not accept this server.'); };
+    const moved = () => { movedRef.current = true; };
+    window.addEventListener(GOOGLE_MAPS_AUTH_FAILURE_EVENT, refuse);
+    box?.addEventListener('wheel', moved, { passive:true });
+    box?.addEventListener('pointerdown', moved);
+    loadGoogleMaps(data.browserApiKey).then(maps => {
+      if (!active || !box) return;
+      const map = new maps.Map(box, {
+        center:{ lat:30, lng:0 },
+        zoom:2,
+        minZoom:2,
+        maxZoom:16,
+        styles:HEAT_MAP_STYLE,
+        backgroundColor:'#DFE7EF',
+        gestureHandling:'greedy',
+        clickableIcons:false,
+        mapTypeControl:false,
+        streetViewControl:false,
+        fullscreenControl:false,
+        cameraControl:false,
+        zoomControl:true,
+      });
+      mapRef.current = map;
+      const layer = createHeatLayer(maps, map, () => { if (spotRef.current) showSpot(null); });
+      layerRef.current = layer;
+      map.addListener('mousemove', event => {
+        const next = layer.groupAt(event.pixel);
+        map.setOptions({ draggableCursor:next ? 'pointer' : null });
+        if (next?.group !== spotRef.current?.group) showSpot(next);
+      });
+      map.addListener('mouseout', () => showSpot(null));
+      // With a mouse the label is already there, so a click goes closer. A first tap shows the label.
+      map.addListener('click', event => {
+        const next = layer.groupAt(event.pixel);
+        if (!next || next.group !== spotRef.current?.group) { showSpot(next); return; }
+        const bounds = new maps.LatLngBounds();
+        next.group.members.forEach(member => bounds.extend({ lat:Number(member.latitude), lng:Number(member.longitude) }));
+        const zoom = map.getZoom();
+        showSpot(null);
+        map.fitBounds(bounds, 80);
+        maps.event.addListenerOnce(map, 'idle', () => {
+          if (map.getZoom() <= zoom) map.setZoom(zoom + 1);
+          else if (map.getZoom() > 13) map.setZoom(Math.max(13, zoom));
         });
-      }
-      setShippingMapReady(true);
-    }).catch(() => {
-      if (active) setShippingMapError('The map could not be loaded.');
-    });
+      });
+      setReady(true);
+    }).catch(() => { if (active) setError('The map could not be loaded.'); });
     return () => {
       active = false;
-      window.removeEventListener(GOOGLE_MAPS_AUTH_FAILURE_EVENT, onAuthFailure);
+      window.removeEventListener(GOOGLE_MAPS_AUTH_FAILURE_EVENT, refuse);
+      box?.removeEventListener('wheel', moved);
+      box?.removeEventListener('pointerdown', moved);
+      layerRef.current?.setMap(null);
+      layerRef.current = null;
     };
-  }, [shippingMapData?.browserApiKey]);
+  }, [data?.browserApiKey]);
 
   useEffect(() => {
     const maps = window.google?.maps;
-    const map = shippingMapInstance.current;
-    if (!shippingMapReady || !maps || !map) return;
+    const map = mapRef.current;
+    if (!ready || !maps || !map) return;
+    const locations = (data?.locations || []).map(location => ({ ...location, count:Number(location.count || 0) })).filter(location => location.count > 0);
+    showSpot(null);
+    layerRef.current?.setLocations(locations);
+    if (!locations.length || movedRef.current) return;
+    const bounds = new maps.LatLngBounds();
+    locations.forEach(location => bounds.extend({ lat:Number(location.latitude), lng:Number(location.longitude) }));
+    map.fitBounds(bounds, 48);
+    maps.event.addListenerOnce(map, 'idle', () => { if (map.getZoom() > 9 && !movedRef.current) map.setZoom(9); });
+  }, [ready, data]);
 
-    shippingMapCircles.current.forEach(({ circle }) => circle.setMap(null));
-    shippingMapCircles.current = [];
-    if (shippingMapZoomListener.current) {
-      maps.event.removeListener(shippingMapZoomListener.current);
-      shippingMapZoomListener.current = null;
-    }
-    if (shippingMapClickListener.current) {
-      maps.event.removeListener(shippingMapClickListener.current);
-      shippingMapClickListener.current = null;
-    }
-    if (shippingMapPopupOverlay.current) {
-      shippingMapPopupOverlay.current.hide();
-      shippingMapPopupOverlay.current.setMap(null);
-      shippingMapPopupOverlay.current = null;
-    }
+  const found = (data?.locations || []).length;
+  const pending = data?.pendingCount > 0 && !data.geocodingError;
+  const failed = data?.failedCount || 0;
+  const notes = [
+    !ready ? 'Loading the map' : pending ? 'Finding the last addresses' : !found ? 'No addresses in this period.' : '',
+    failed > 0 && `${ofPlural(failed, 'address', 'addresses')} could not be placed.`,
+    data?.truncated && 'Only the busiest places are shown.',
+  ].filter(Boolean).join(' ');
+  const width = boxRef.current?.offsetWidth || 0;
 
-    const sourceLocations = shippingMapData?.locations || [];
-    if (!sourceLocations.length) {
-      return;
-    }
-    const popup = createShippingMapPopup(maps, map);
-    shippingMapPopupOverlay.current = popup;
-    const bubbleRadiusPx = (count, maxCount, level) => {
-      const base = level === 'exact' ? 7 : level === 'place' ? 10 : 14;
-      const spread = level === 'exact' ? 19 : level === 'place' ? 23 : 30;
-      return base + spread * Math.sqrt(Number(count || 0) / Math.max(Number(maxCount || 0), 1));
-    };
-    const metersPerPixel = (latitude, zoom) => (
-      156543.03392 * Math.cos(Number(latitude || 0) * Math.PI / 180) / Math.pow(2, zoom)
-    );
-    const clearCircles = () => {
-      shippingMapCircles.current.forEach(({ circle }) => circle.setMap(null));
-      shippingMapCircles.current = [];
-    };
-    const renderBubbles = () => {
-      popup.hide();
-      clearCircles();
-      const zoom = map.getZoom() || 2;
-      const locations = aggregateShippingMapLocations(sourceLocations, zoom);
-      const maxCount = Math.max(...locations.map(location => Number(location.count || 0)), 1);
-      shippingMapCircles.current = locations.map(location => {
-        const center = { lat:Number(location.latitude), lng:Number(location.longitude) };
-        const circle = new maps.Circle({
-          map,
-          center,
-          radius:1000,
-          strokeColor:'#006FDD',
-          strokeOpacity:0.92,
-          strokeWeight:1.5,
-          fillColor:'#006FDD',
-          fillOpacity:location.level === 'exact' ? 0.32 : location.level === 'place' ? 0.28 : 0.24,
-          clickable:true,
-          zIndex:Math.min(1000, Number(location.count || 0)),
-        });
-        circle.addListener('mouseover', () => popup.show(location));
-        circle.addListener('click', () => popup.show(location));
-        circle.addListener('mouseout', () => popup.hide());
-        return { circle, location, radiusPx:bubbleRadiusPx(location.count, maxCount, location.level) };
-      });
-      shippingMapCircles.current.forEach(({ circle, location, radiusPx }) => {
-        circle.setRadius(Math.max(20, radiusPx * metersPerPixel(location.latitude, zoom)));
-      });
-    };
-
-    const filterKey = `${range}:${productId}`;
-    if (shippingMapFittedFilter.current !== filterKey) {
-      const bounds = new maps.LatLngBounds();
-      sourceLocations.forEach(location => bounds.extend({ lat:Number(location.latitude), lng:Number(location.longitude) }));
-      if (sourceLocations.length === 1) {
-        map.setCenter(bounds.getCenter());
-        map.setZoom(9);
-        renderBubbles();
-      } else {
-        map.fitBounds(bounds, 48);
-        maps.event.addListenerOnce(map, 'idle', () => {
-          if (map.getZoom() > 10) map.setZoom(10);
-          renderBubbles();
-        });
-      }
-      shippingMapFittedFilter.current = filterKey;
-    } else {
-      renderBubbles();
-    }
-    shippingMapZoomListener.current = map.addListener('zoom_changed', renderBubbles);
-    shippingMapClickListener.current = map.addListener('click', () => popup.hide());
-
-    return () => {
-      clearCircles();
-      if (shippingMapZoomListener.current) {
-        maps.event.removeListener(shippingMapZoomListener.current);
-        shippingMapZoomListener.current = null;
-      }
-      if (shippingMapClickListener.current) {
-        maps.event.removeListener(shippingMapClickListener.current);
-        shippingMapClickListener.current = null;
-      }
-      if (shippingMapPopupOverlay.current) {
-        shippingMapPopupOverlay.current.setMap(null);
-        shippingMapPopupOverlay.current = null;
-      }
-    };
-  }, [shippingMapReady, shippingMapData, range, productId]);
-
-  const found = (shippingMapData?.locations || []).length;
-  const pending = shippingMapData?.pendingCount > 0 && !shippingMapData.geocodingError;
-  const failed = shippingMapData?.failedCount || 0;
-  if (shippingMapError) return <p className="of-bad">{shippingMapError}</p>;
   return (
-    <div className="of-stack">
-      <div className="of-big-map" ref={shippingMapRef}/>
-      <p className="of-muted">
-        {!shippingMapReady ? 'Loading the map' : pending ? 'Finding the last addresses' : !found ? 'No addresses in this period.' : 'Bigger circles mean more orders. Zoom in to see cities.'}
-        {failed > 0 && ` ${ofPlural(failed, 'address', 'addresses')} could not be placed.`}
-        {shippingMapData?.truncated && ' Only the busiest places are shown.'}
-      </p>
-    </div>
+    <OfPopup title="Where parcels went" onClose={onClose}>
+      <div className="of-popup-head">
+        <div className="of-row-text"><h2>Where parcels went</h2><p className="of-muted">{period}</p></div>
+        <button type="button" className="of-icon" aria-label="Close" onClick={onClose}><X size={20} strokeWidth={1.8}/></button>
+      </div>
+      {error ? <p className="of-bad of-heat-foot" role="alert">{error}</p> : (
+        <>
+          <div className="of-heat">
+            <div className="of-heat-map" ref={boxRef}/>
+            {spot && (
+              <div className={`of-heat-tip${spot.y < 90 ? ' is-under' : ''}`} style={{ left:Math.max(120, Math.min(width - 120, spot.x)), top:spot.y }}>
+                <OfFlag country={spot.group.country}/>
+                <div>
+                  <strong>{spot.group.label}</strong>
+                  <span>{ofPlural(spot.group.count, 'order')}{spot.group.addresses > 1 && `, ${ofPlural(spot.group.addresses, 'address', 'addresses')}`}</span>
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="of-heat-foot">
+            <span className="of-heat-key">Fewer orders<i/>More orders</span>
+            {notes && <span className="of-muted" role="status">{notes}</span>}
+          </div>
+        </>
+      )}
+    </OfPopup>
   );
-};
-
-const ReportBars = ({ rows, money }) => {
-  const [all, setAll] = useState(false);
-  const most = Math.max(...rows.map(row => row.value), 1);
-  const total = rows.reduce((sum, row) => sum + row.value, 0) || 1;
-  return (
-    <>
-      {(all ? rows : rows.slice(0, 6)).map(row => (
-        <div key={row.id} className="of-bar">
-          {row.icon}
-          <span className="of-bar-name">{row.name}</span>
-          <span className="of-bar-line"><i style={{ width:`${Math.max(1, (row.value / most) * 100)}%` }}/></span>
-          <span className="of-strong">{money ? reportMoney(row.value, money) : row.value.toLocaleString('en-US')}</span>
-          <span className="of-muted">{Math.round((row.value / total) * 100)}%</span>
-        </div>
-      ))}
-      {rows.length > 6 && <OfLink onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${rows.length}`}</OfLink>}
-    </>
-  );
-};
-
-const ReportChart = ({ rows, metric, currency }) => {
-  const canvas = useRef(null);
-  const [problem, setProblem] = useState('');
-  useEffect(() => {
-    let chart = null;
-    let active = true;
-    const format = value => metric === 'revenue' ? reportMoney(value, currency) : ofPlural(value, 'order');
-    loadChartJs().then(() => {
-      if (!active || !canvas.current) return;
-      const green = '#4FA82E';
-      const tick = { font:{ family:'Inter, sans-serif', size:12 }, color:'#5B6675' };
-      chart = new window.Chart(canvas.current, {
-        type:'line',
-        data:{
-          labels:rows.map(row => ofDate(row.date)),
-          datasets:[{
-            data:rows.map(row => row.value),
-            borderColor:green, borderWidth:2, tension:0.08, fill:false,
-            pointRadius:rows.length > 30 ? 0 : 3, pointHoverRadius:4, pointHitRadius:18,
-            pointBackgroundColor:'#fff', pointBorderColor:green,
-          }],
-        },
-        options:{
-          responsive:true, maintainAspectRatio:false, animation:false,
-          interaction:{ mode:'index', intersect:false },
-          plugins:{ legend:{ display:false }, tooltip:{ displayColors:false, callbacks:{ label:item => format(item.raw) } } },
-          scales:{
-            x:{ grid:{ display:false }, border:{ color:'#E5EAF0' }, ticks:{ ...tick, maxTicksLimit:8, maxRotation:0 } },
-            y:{
-              beginAtZero:true, grid:{ color:'#E5EAF0' }, border:{ display:false },
-              ticks:{ ...tick, maxTicksLimit:6, precision:0, callback:value => metric === 'revenue' ? reportMoney(value, currency).replace(/\.00$/, '') : value },
-            },
-          },
-        },
-      });
-    }).catch(() => { if (active) setProblem('The chart could not be loaded.'); });
-    return () => { active = false; chart?.destroy(); };
-  }, [rows, metric, currency]);
-  return problem ? <p className="of-bad">{problem}</p> : <div className="of-chart"><canvas ref={canvas} role="img" aria-label={metric === 'revenue' ? 'Revenue per day' : 'Orders per day'}/></div>;
 };
 
 const AnalyticsScreen = ({ products = [] }) => {
@@ -544,12 +463,19 @@ const AnalyticsScreen = ({ products = [] }) => {
           <div className="of-columns">
             <section className="of-section"><h2>{word} by source</h2><ReportBars rows={sources} money={money}/></section>
             <section className="of-section">
-              <div className="of-section-head"><h2>{word} by country</h2><OfLink onClick={() => setMapOpen(!mapOpen)}>{mapOpen ? 'Hide the map' : 'Show on a map'}</OfLink></div>
+              <div className="of-section-head"><h2>{word} by country</h2><OfLink onClick={() => setMapOpen(true)}>Show on a map</OfLink></div>
               <ReportBars rows={countries} money={money}/>
             </section>
           </div>
-          {mapOpen && <section className="of-section"><h2>Where parcels went</h2><ShippingMap range={range} productId={productId}/></section>}
         </>
+      )}
+      {mapOpen && (
+        <ShippingMapPopup
+          range={range}
+          productId={productId}
+          period={[REPORT_RANGES.find(([value]) => value === range)?.[1], products.find(product => String(product.id) === productId)?.name].filter(Boolean).join(', ')}
+          onClose={() => setMapOpen(false)}
+        />
       )}
     </OfPage>
   );

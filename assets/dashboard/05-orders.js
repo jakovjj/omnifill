@@ -92,16 +92,6 @@ const exportOrdersCsv = orders => {
   URL.revokeObjectURL(url);
 };
 
-let mapsConfigPromise = null;
-const fetchMapsConfig = () => {
-  if (!mapsConfigPromise) {
-    mapsConfigPromise = api('GET', '/api/maps-config')
-      .then(({ ok, data }) => (ok && data ? data : { browserApiKey:'', addressCheckConfigured:false }))
-      .catch(() => ({ browserApiKey:'', addressCheckConfigured:false }));
-  }
-  return mapsConfigPromise;
-};
-
 const orderSuggestedAddress = order => {
   if (!order.address_check_suggestion_available) return null;
   try {
@@ -109,13 +99,6 @@ const orderSuggestedAddress = order => {
     return suggestion?.address_line1 ? { ...suggestion, address_line2:order.address_line2, country:suggestion.country || order.country } : null;
   } catch { return null; }
 };
-
-const orderAddressLines = address => [
-  address.address_line1,
-  address.address_line2,
-  [address.postal_code, cleanCity(address.city)].filter(Boolean).join(' '),
-  [address.state, countryDisplayName(address.country)].filter(Boolean).join(', '),
-].map(line => String(line || '').trim()).filter(Boolean);
 
 // Words that the other address does not have are marked: red on the typed one, green on the suggestion.
 const OrderAddressLines = ({ address, against, mark:Mark }) => {
@@ -128,33 +111,6 @@ const OrderAddressLines = ({ address, against, mark:Mark }) => {
       ))}
     </div>
   ));
-};
-
-const orderMapPoint = order => {
-  const { address_check_lat:lat, address_check_lng:lng } = order;
-  if (lat == null || lat === '' || lng == null || lng === '') return null;
-  const point = { lat:Number(lat), lng:Number(lng) };
-  if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return null;
-  return Math.abs(point.lat) < 0.0001 && Math.abs(point.lng) < 0.0001 ? null : point;
-};
-
-const OrderMap = ({ order, apiKey }) => {
-  const mapRef = useRef(null);
-  const point = orderMapPoint(order);
-  const zoom = order.address_check_status === 'valid' ? 16 : 13;
-  useEffect(() => {
-    if (!point || !apiKey) return undefined;
-    let active = true;
-    loadGoogleMaps(apiKey).then(maps => {
-      if (!active || !mapRef.current) return;
-      const map = new maps.Map(mapRef.current, {
-        center:point, zoom, mapTypeControl:false, streetViewControl:false, fullscreenControl:false,
-      });
-      new maps.Marker({ map, position:point, title:order.address_check_formatted || order.address_line1 || 'Shipping address' });
-    }).catch(() => {});
-    return () => { active = false; };
-  }, [point?.lat, point?.lng, zoom, apiKey]);
-  return point && apiKey ? <div ref={mapRef} className="of-map"/> : null;
 };
 
 // The items sit in the same row as the address, so the map below can use the full width.
@@ -329,7 +285,7 @@ const OrderEditForm = ({ order, guardRef, onCancel, onSaved }) => {
       )}
       {error && <p className="of-bad" role="alert">{error}</p>}
       <div className="of-inline is-wide">
-        <button type="submit" className="of-btn is-primary" disabled={saving}>{saving ? 'Saving' : 'Save changes'}</button>
+        <OfButton primary type="submit" disabled={saving}>{saving ? 'Saving' : 'Save changes'}</OfButton>
         <OfLink onClick={onCancel} disabled={saving}>Cancel</OfLink>
       </div>
     </form>
@@ -420,9 +376,9 @@ const OrderDetails = ({ order, products = [], dateFormat, guardRef, start = '', 
   const history = [
     [order.date, `Came in from ${PLATFORM_CFG[order.source]?.label || order.source || 'a file'}`],
     ...(isEditedOrder(order) ? [['', 'Edited by hand']] : []),
-    ...(order.sent_to || []).map(sent => [sent.sentAt, `Sent to ${sent.name}`]),
+    ...(order.sent_to || []).map(sent => [sent.sentAt, <>Sent to <OfWarehouse name={sent.name} logo={sent.logo}/></>]),
     ...(order.refund?.history || []).map(item => [item.at, item.text]),
-    ...(order.shipments || []).map(shipment => [shipment.shippedAt, `Shipped by ${shipment.name}${shipment.carrier ? ` with ${shipment.carrier}` : ''}${shipment.tracking ? `, tracking ${shipment.tracking}` : ''}`]),
+    ...(order.shipments || []).map(shipment => [shipment.shippedAt, <>Shipped by <OfWarehouse name={shipment.name} logo={shipment.logo}/>{shipment.carrier && ` with ${shipment.carrier}`}{shipment.tracking && `, tracking ${shipment.tracking}`}</>]),
   ];
 
   if (panel === 'edit') {
@@ -504,7 +460,7 @@ const OrderDetails = ({ order, products = [], dateFormat, guardRef, start = '', 
 
       <div className="of-history">
         {history.map(([date, text], index) => (
-          <div key={index}><span className="of-muted">{date ? formatDate(String(date).slice(0, 10), dateFormat) : ''}</span>{text}</div>
+          <div key={index}><span className="of-muted">{date ? formatDate(String(date).slice(0, 10), dateFormat) : ''}</span><span>{text}</span></div>
         ))}
         {(order.source_id || order.stripe_id) && <div><span className="of-muted">Source ID</span><span className="of-break">{order.source_id || order.stripe_id}</span></div>}
       </div>
@@ -1188,7 +1144,7 @@ const OrdersScreen = ({ orders, products, ordersLoading = false, ordersError = '
     const { ok, status, data } = await api('POST', '/api/orders/ai-audit', {});
     setAiAuditLoading(false);
     setAiAuditResult(ok ? data : null);
-    if (!ok) setAiAuditError(data?.error || (status === 503 ? 'The Ops Agent is not set up yet.' : 'The check failed. Try again in a minute.'));
+    if (!ok) setAiAuditError(data?.error || (status === 503 ? 'Ops Agent is not set up yet.' : 'The check failed. Try again in a minute.'));
   };
 
   const customVariableByColumnId = Object.fromEntries(orderTableSettings.customVariables.map(variable => [`custom:${variable.id}`, variable]));
@@ -1501,7 +1457,7 @@ const OrdersScreen = ({ orders, products, ordersLoading = false, ordersError = '
                       <td className="is-pick" onClick={event => event.stopPropagation()}><input type="checkbox" className="of-pick" aria-label={`Select order ${order.id}`} checked={selectedIds.has(order.id)} onChange={() => toggleSelected(order.id)}/></td>
                       <td className="is-logo"><OfSourceLogo source={order.source}/></td>
                       {shownColumns.map(column => cell(column, order))}
-                      {!fixing && <td className="is-cut">{ofOrderWarehouse(order) || <span className="of-muted">None</span>}</td>}
+                      {!fixing && <td className="is-cut"><OfOrderWarehouse order={order}/></td>}
                       <td className="is-state"><OfOrderStatus order={order}/></td>
                       <td className="is-menu" onClick={event => event.stopPropagation()}>
                         <OfMenu label={`Actions for ${ofOrderName(order)}`} items={orderActions(order).map(action => ({ ...action, onClick:() => runMenuAction(order, action) }))}/>
@@ -1515,7 +1471,7 @@ const OrdersScreen = ({ orders, products, ordersLoading = false, ordersError = '
           )}
           {filtered.length > limit && <div className="of-notice"><OfButton onClick={() => setLimit(current => current + ORDERS_PER_PAGE)}>Show {Math.min(ORDERS_PER_PAGE, filtered.length - limit)} more of {filtered.length}</OfButton></div>}
           {shown === 'review' && !aiAuditOpen && (
-            <div className="of-section"><OfRow Icon={OpsAgentIcon} title="Look for anything else" detail="The Ops Agent reads your open orders for problems the automatic checks miss." onClick={runAiAudit}><ChevronRight size={18} strokeWidth={1.8}/></OfRow></div>
+            <div className="of-section"><OfRow Icon={OpsAgentIcon} title="Look for anything else" detail="Ops Agent reads your open orders for problems the automatic checks miss." onClick={runAiAudit}><ChevronRight size={18} strokeWidth={1.8}/></OfRow></div>
           )}
         </>
       )}

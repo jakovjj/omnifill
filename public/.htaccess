@@ -96,7 +96,7 @@ RewriteRule ^site\.webmanifest$ /assets/partner-site.webmanifest [L]
 </IfModule>
 
 RewriteCond %{HTTP_HOST} ^partner\.omnifill\.net$ [NC]
-RewriteRule ^(?:clients|orders|activity|settings)?/?$ /partner-dashboard.html [L]
+RewriteRule ^(?:batches|orders|clients|analytics|ops-agent|format|activity|help|settings)?/?$ /partner-dashboard.html [L]
 
 RewriteCond %{HTTP_HOST} ^admin\.omnifill\.net$ [NC]
 RewriteRule ^(?:users|partners|support|delivery-logs|ocf)?/?$ /admin.html [L]
@@ -122,4 +122,5 @@ RewriteRule ^agentic-interface-order-fulfillment$ https://omnifill.net/resources
 RewriteRule ^docs$ /documentation.html [L]
 RewriteRule ^documentation$ /documentation.html [L]
 RewriteRule ^warehouses$ /warehouses-next.html [L]
+RewriteRule ^pricing$ /pricing.html [L]
 RewriteRule ^api$ /api.html [L]

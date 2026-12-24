@@ -1,0 +1,81 @@
+/* The plan pages in both Settings, see assets/dashboard/00-plan.js. Greens for sellers, blues for warehouses. */
+.of-plan-now, .of-plan-card { --plan: #DDF4D1; --shape: #CDEDBC; --on-plan: #0D2A06; --on-plan-2: #234A18; --mark: #2F7D1B; --button: #73D04B; --on-button: #0B2105; }
+.is-business { --plan: #0E4429; --shape: #14553A; --on-plan: #fff; --on-plan-2: #C9E8D2; --mark: #8FE36A; }
+.is-scale { --plan: #061F17; --shape: #0C3024; --on-plan: #fff; --on-plan-2: #BFD9CC; --mark: #8FE36A; }
+.of-plan-now.is-warehouse, .of-plan-card.is-warehouse { --plan: #0A4FA3; --shape: #1760B8; --on-plan: #fff; --on-plan-2: #D3E6FF; --mark: #9CCBFF; --button: #fff; --on-button: #06336C; }
+.of-plan-now.is-enterprise, .of-plan-card.is-enterprise { --plan: #071A38; --shape: #0E2850; --on-plan: #fff; --on-plan-2: #C2D4EC; --mark: #9CCBFF; --button: #fff; --on-button: #06336C; }
+
+.of-plan-now, .of-plan-card { position: relative; isolation: isolate; overflow: hidden; background: var(--plan); color: var(--on-plan); border-radius: 20px; }
+.of-plan-now::before, .of-plan-card::before { content: ""; position: absolute; z-index: -1; width: 300px; height: 300px; right: -90px; top: -120px; border-radius: 50%; background: var(--shape); }
+.of-plan-now::before { width: 420px; height: 420px; right: auto; left: -150px; top: -190px; }
+.of-plan-mark { display: block; width: 84px; height: auto; }
+
+.of-plan-now { display: grid; grid-template-columns: auto minmax(200px, 1fr) minmax(0, 1.7fr); gap: 28px 40px; margin-top: 24px; padding: 34px 36px; }
+.of-plan-now > .of-plan-mark { width: 104px; margin-top: 4px; }
+.of-page .of-plan-now h2 { font: 800 22px/28px Inter, sans-serif; letter-spacing: -.02em; }
+.of-plan-now p { color: var(--on-plan-2); }
+.of-page .of-plan-now .of-plan-failed { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: #fff; color: var(--bad); font-weight: 600; }
+.of-plan-cost-big { margin: 16px 0 0; font: 800 46px/50px Inter, sans-serif; letter-spacing: -.045em; white-space: nowrap; }
+.of-plan-cost-big small { margin-left: 3px; font: 700 17px/24px Inter, sans-serif; letter-spacing: -.01em; }
+
+.of-plan-button { display: flex; align-items: center; justify-content: center; gap: 10px; height: 52px; padding: 0 24px; border: 0; border-radius: 12px; background: var(--button); color: var(--on-button); font: 700 16px/20px Inter, sans-serif; text-decoration: none; cursor: pointer; transition: background .15s; }
+.of-plan-button svg { transition: transform .15s; }
+.of-plan-button:hover { background: color-mix(in srgb, var(--button) 86%, #fff); }
+.is-warehouse .of-plan-button:hover, .is-enterprise .of-plan-button:hover { background: #E3F0FF; }
+.of-plan-button:hover svg { transform: translateX(3px); }
+.of-plan-button.is-second { background: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--on-plan) 55%, transparent); color: var(--on-plan); }
+.of-plan-card .of-plan-button.is-second:hover, .of-plan-now .of-plan-button.is-second:hover { background: color-mix(in srgb, var(--on-plan) 12%, transparent); }
+.of-plan-button:focus-visible { outline: 3px solid #9CC8F7; outline-offset: 2px; }
+.of-plan-button:disabled { opacity: .7; cursor: default; }
+.of-plan-now .of-plan-button { display: inline-flex; height: 44px; margin-top: 22px; padding: 0 20px; font-size: 15px; }
+
+.of-meters { display: grid; align-content: center; gap: 22px; }
+.of-meter > div:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding-bottom: 8px; }
+.of-meter > div:first-child span:last-child { font-weight: 600; }
+.of-meter-bar { height: 12px; border-radius: 6px; background: color-mix(in srgb, var(--on-plan) 18%, transparent); overflow: hidden; }
+.of-meter-bar i { display: block; height: 100%; border-radius: 6px; background: var(--mark); }
+/* Over the allowance: the coloured part was included, the white part is extra. */
+.of-meter-bar.is-over { background: #fff; }
+.of-meter-bar.is-over i { border-radius: 6px 0 0 6px; }
+.of-meter p { padding-top: 8px; font-size: 13px; }
+
+.of-plan-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0 56px; }
+.of-table.of-plan-cost { margin-bottom: 10px; }
+.of-table.of-plan-cost td { height: 42px; }
+.of-table.of-plan-cost td:not(:first-child), .of-table.of-plan-cost th:not(:first-child) { text-align: right; padding-right: 0; }
+.of-table.of-plan-cost tr.of-strong td { border-bottom: 0; font-size: 16px; }
+
+.of-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 18px; padding: 10px 0 16px; }
+.of-plan-card { display: flex; flex-direction: column; padding: 30px; container-type: inline-size; }
+.of-plan-card > .of-plan-mark { position: absolute; right: 26px; top: 30px; }
+.of-page .of-plan-card h3 { font: 800 22px/28px Inter, sans-serif; letter-spacing: -.02em; color: inherit; }
+.of-plan-card p { min-height: 20px; color: var(--on-plan-2); }
+.of-plan-card ul { display: grid; gap: 12px; margin: 18px 0 28px; padding: 22px 0 0; border-top: 1px solid color-mix(in srgb, var(--on-plan) 20%, transparent); list-style: none; font: 600 15px/20px Inter, sans-serif; }
+.of-plan-card li { display: flex; gap: 10px; }
+.of-plan-card li svg { margin-top: 1px; color: var(--mark); }
+.of-plan-card .of-plan-button { margin-top: auto; }
+.of-page .of-plan-rule { max-width: 720px; padding-bottom: 8px; }
+/* Room for the logo beside a longer line on phones. */
+@media (max-width: 860px) { .of-plan-now > div:not(.of-meters) > p { padding-right: 84px; } }
+.of-page .of-plan-safe { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+/* One larger plan left to offer: a single wide card. */
+@media (min-width: 1100px) {
+  .of-plans.is-one .of-plan-card { display: grid; grid-template-columns: auto 1fr 1.2fr auto; align-items: center; gap: 36px; }
+  .is-one .of-plan-card > .of-plan-mark { position: static; }
+  .is-one .of-plan-card > div > p:last-child { display: none; }
+  .is-one .of-plan-card ul { margin: 0; padding: 0; border: 0; }
+  .is-one .of-plan-card .of-plan-button { margin: 0; }
+}
+@media (max-width: 1099px) { .of-plan-now { grid-template-columns: minmax(200px, 1fr) minmax(0, 1.5fr); } .of-plan-now > .of-plan-mark { display: none; } }
+@media (max-width: 860px) {
+  .of-plan-now { grid-template-columns: minmax(0, 1fr); margin-top: 18px; padding: 24px 22px; border-radius: 18px; }
+  .of-plan-now > .of-plan-mark { display: block; position: absolute; right: 22px; top: 24px; width: 72px; margin: 0; }
+  .of-plan-now .of-plan-button { display: flex; width: 100%; height: 48px; }
+  .of-plan-card { padding: 24px 22px; }
+  .of-plan-card > .of-plan-mark { right: 22px; top: 24px; width: 72px; }
+  .of-page .of-table.of-plan-cost { display: table; }
+  .of-page .of-table.of-plan-cost tbody { display: table-row-group; }
+  .of-page .of-table.of-plan-cost thead { display: table-header-group; }
+}
+/* In a narrow card the logo would sit on the text. */
+@container (max-width: 310px) { .of-plan-card > .of-plan-mark { display: none; } }

@@ -41,6 +41,8 @@ const homeNames = orders => {
 };
 
 const homeRuleRegion = rule => {
+  if (rule.criteria?.takesRest) return 'Default warehouse';
+  if ((rule.criteria?.countries || []).includes('__NONE__')) return 'Gets no orders until you set its export rules';
   const countries = (rule.criteria?.countries || []).filter(code => /^[A-Z]{2}$/.test(code));
   if (!countries.length) return 'All countries';
   if (countries.length <= 3) return countries.map(countryDisplayName).join(', ');
@@ -117,23 +119,13 @@ const HomeToday = ({ orders, rules, sources, sync, syncing, setupSteps, onNaviga
   const brokenSources = sources.filter(source => source.health.key === 'error');
   const warehouses = orders.length ? rules.filter(rule => rule.shipping && rule.active) : [];
   const unplaced = orders.filter(order => orderStateOf(order) === 'ready' && !(order.fulfillment_destinations || []).length);
-  const openSteps = setupSteps.filter(step => step.status !== 'done');
   const latest = [...orders]
     .sort((a, b) => (parseOrderDate(b)?.getTime() || 0) - (parseOrderDate(a)?.getTime() || 0))
     .slice(0, 8);
 
   return (
     <>
-      {openSteps.length > 0 && (
-        <section className="of-section">
-          <h2>Finish setting up</h2>
-          {openSteps.map(step => (
-            <OfRow key={step.key} Icon={step.Icon} title={step.title} detail={step.detail} onClick={() => onNavigate(step.screen)}>
-              <span className="of-link">{step.action} <ArrowRight size={16} strokeWidth={1.8}/></span>
-            </OfRow>
-          ))}
-        </section>
-      )}
+      <SetupTrack steps={setupSteps} onNavigate={onNavigate}/>
       {(groups.length > 0 || brokenSources.length > 0) && (
         <section className="of-section">
           <h2>Needs a fix</h2>
@@ -165,6 +157,7 @@ const HomeToday = ({ orders, rules, sources, sync, syncing, setupSteps, onNaviga
             <OfRow
               key={rule.id}
               Icon={Warehouse}
+              logo={rule.partnerLogo}
               title={rule.name || rule.destination}
               detail={[homeRuleRegion(rule), rule.lastSentAt ? `Last batch ${ofDate(rule.lastSentAt)}` : 'No batch sent yet'].join('. ')}
             >
@@ -173,11 +166,17 @@ const HomeToday = ({ orders, rules, sources, sync, syncing, setupSteps, onNaviga
                   <span className="of-strong">{ofPlural(rule.matchCount, 'order')}</span>
                   <OfButton primary onClick={() => { setOpenTarget('warehouses', { id:rule.id }); onNavigate('warehouses'); }}>Review and send</OfButton>
                 </>
-              ) : <span className="of-ok">Nothing waiting</span>}
+              ) : rule.overLimitCount > 0
+                ? <OfButton onClick={() => onNavigate('settings', 'tab=plan')}>{ofPlural(rule.overLimitCount, 'order')} over your free plan</OfButton>
+                : (rule.criteria?.countries || []).includes('__NONE__')
+                  ? <OfButton primary onClick={() => onNavigate('warehouses', `rules=${rule.id}`)}>Set export rules</OfButton>
+                  : ofOutsideDates(orders, rule) > 0
+                    ? <OfButton onClick={() => { setOpenTarget('warehouses', { id:rule.id }); onNavigate('warehouses'); }}>{ofPlural(ofOutsideDates(orders, rule), 'order')} outside its dates</OfButton>
+                    : <span className="of-ok">Nothing waiting</span>}
             </OfRow>
           ))}
           {unplaced.length > 0 && (
-            <OfRow Icon={Package} title="Not in any warehouse yet" detail="These orders are fine, but no warehouse takes their country, product or date." onClick={() => onNavigate('orders', 'filter=unplaced')}>
+            <OfRow Icon={Package} title="Not in any warehouse yet" detail="These orders are fine, but no warehouse takes their country or product." onClick={() => onNavigate('orders', 'filter=unplaced')}>
               <span className="of-strong">{ofPlural(unplaced.length, 'order')}</span>
               <span className="of-link">See them <ArrowRight size={16} strokeWidth={1.8}/></span>
             </OfRow>
@@ -202,10 +201,12 @@ const homeBillingNote = user => {
   return days <= 3 ? `Your trial ends in ${ofPlural(days, 'day')}.` : '';
 };
 
-const HomeScreen = ({ user, orders, rules, setupSteps = [], ordersLoading = false, ordersError = '', onNavigate, onRefresh, onUserChange }) => {
+const HomeScreen = ({ user, orders, rules, setupSteps:openSetup = [], ordersLoading = false, ordersError = '', onNavigate, onRefresh, onUserChange }) => {
   const lastRefreshRef = useRef(Date.now());
   const refresh = () => { onRefresh?.(); onUserChange?.(); };
   const { sources, sync, syncing } = useHomeSources(user, refresh);
+  // A connected shop finishes the first step, even before its first order.
+  const setupSteps = openSetup.map(step => (step.key === 'source' && sources.some(source => source.connected) ? { ...step, status:'done' } : step));
 
   useEffect(() => {
     const refreshIfStale = () => {
@@ -237,14 +238,20 @@ const HomeScreen = ({ user, orders, rules, setupSteps = [], ordersLoading = fals
     : synced.length ? `All sources synced ${timeAgo(new Date(Math.min(...synced)))}` : 'Waiting for the first sync';
   const billingNote = homeBillingNote(user);
 
+  const billing = billingNote && (
+    <OfRow Icon={CreditCard} title={billingNote}><OfButton onClick={() => onNavigate('settings', 'tab=billing')}>Open billing</OfButton></OfRow>
+  );
+
+  if (!ordersLoading && !ordersError && !orders.length) {
+    return <WelcomeHome sources={sources} rules={rules} setupSteps={setupSteps} onNavigate={onNavigate}>{billing}</WelcomeHome>;
+  }
+
   return (
     <OfPage>
       <OfHead title={title} sub={sourceNote && <div className="of-inline">{sources.map(source => <OfSourceLogo key={source.id} source={source.id}/>)}{sourceNote}</div>}>
         {ordersError && !orders.length && <OfButton Icon={RefreshCw} onClick={refresh}>Try again</OfButton>}
       </OfHead>
-      {billingNote && (
-        <OfRow Icon={CreditCard} title={billingNote}><OfButton onClick={() => onNavigate('settings', 'tab=billing')}>Open billing</OfButton></OfRow>
-      )}
+      {billing}
       {ordersLoading
         ? <div className="of-section" role="status" aria-label="Loading orders" style={{ display:'grid', gap:18 }}>{[70, 55, 62, 48].map(width => <SkeletonPill key={width} width={`${width}%`} height={18}/>)}</div>
         : <HomeToday orders={active} rules={rules} sources={sources} sync={sync} syncing={syncing} setupSteps={setupSteps} onNavigate={onNavigate}/>}

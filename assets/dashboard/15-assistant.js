@@ -9,6 +9,10 @@ const ASSISTANT_SCREEN_LABELS = {
   analytics: 'Analytics',
   help: 'Help',
   settings: 'Settings',
+  // Only on the warehouse side.
+  batches: 'Batches',
+  clients: 'Clients',
+  format: 'Import format',
 
   setup: 'Home',
   reports: 'Analytics',
@@ -42,50 +46,66 @@ const ASSISTANT_TOOL_LABELS = {
   omnifill_get_account: 'Checked account',
   omnifill_get_analytics: 'Checked analytics',
   omnifill_list_orders: 'Checked orders',
-  omnifill_get_order: 'Inspected order',
-  omnifill_update_order: 'Order update',
-  omnifill_import_orders: 'Order import',
-  omnifill_import_order_file: 'Order file import',
+  omnifill_get_order: 'Checked order',
+  omnifill_update_order: 'Edit order',
+  omnifill_import_orders: 'Add orders',
+  omnifill_import_order_file: 'Add orders from a file',
+  omnifill_set_file_format: 'Set the file format',
   omnifill_read_attached_rows: 'Read the file',
   omnifill_ignore_order: 'Ignore order',
-  omnifill_validate_addresses: 'Address validation',
-  omnifill_map_order_item: 'Map product item',
-  omnifill_bulk_order_action: 'Bulk order action',
+  omnifill_validate_addresses: 'Check addresses',
+  omnifill_map_order_item: 'Match item to a product',
+  omnifill_bulk_order_action: 'Change several orders',
   omnifill_list_products: 'Checked products',
-  omnifill_create_product: 'Create product',
-  omnifill_update_product: 'Update product',
+  omnifill_create_product: 'Add product',
+  omnifill_update_product: 'Edit product',
   omnifill_delete_product: 'Delete product',
-  omnifill_list_export_rules: 'Checked export rules',
-  omnifill_create_export_rule: 'Create export rule',
-  omnifill_update_export_rule: 'Update export rule',
-  omnifill_delete_export_rule: 'Delete export rule',
+  omnifill_list_export_rules: 'Checked warehouses',
+  omnifill_create_export_rule: 'Add warehouse',
+  omnifill_update_export_rule: 'Edit warehouse',
+  omnifill_delete_export_rule: 'Delete warehouse',
   omnifill_preview_export: 'Previewed export',
   omnifill_email_export: 'Email export',
   omnifill_schedule_email_export: 'Schedule email export',
-  omnifill_set_auto_send: 'Change auto-send',
-  omnifill_define_bundle: 'Define bundle',
+  omnifill_set_auto_send: 'Change automatic sending',
+  omnifill_define_bundle: 'Set up a bundle',
   omnifill_apply_suggested_address: 'Apply suggested address',
   omnifill_revert_order: 'Revert order edits',
-  omnifill_generate_export_csv: 'Generate CSV export',
-  omnifill_send_to_fulfillment: 'Send to fulfillment',
-  omnifill_list_fulfillment_logs: 'Checked fulfillment logs',
+  omnifill_generate_export_csv: 'Create a warehouse file',
+  omnifill_send_to_fulfillment: 'Send to warehouse',
+  omnifill_list_fulfillment_logs: 'Checked deliveries',
   omnifill_get_sources_status: 'Checked sources',
   omnifill_sync_source: 'Sync source',
   omnifill_resend_confirmation_email: 'Resend confirmation email',
-  omnifill_list_support_tickets: 'Checked support tickets',
-  omnifill_create_support_ticket: 'Create support ticket',
-  omnifill_reply_support_ticket: 'Reply to ticket',
-  omnifill_update_settings: 'Update settings',
-  omnifill_list_api_routes: 'Checked API routes',
-  omnifill_api_request: 'API action',
-  omnifill_save_business_memory: 'Saved business memory',
-  omnifill_delete_business_memory: 'Removed business memory',
+  omnifill_list_support_tickets: 'Checked help messages',
+  omnifill_create_support_ticket: 'Write to Omnifill',
+  omnifill_reply_support_ticket: 'Reply to Omnifill',
+  omnifill_update_settings: 'Edit settings',
+  omnifill_list_api_routes: 'Checked what it can do',
+  omnifill_api_request: 'Other change',
+  omnifill_save_business_memory: 'Added to memory',
+  omnifill_delete_business_memory: 'Removed from memory',
+  warehouse_list_orders: 'Checked orders',
+  warehouse_list_batches: 'Checked batches',
+  warehouse_mark_shipped: 'Mark as shipped',
+  warehouse_undo_shipped: 'Put back under To ship',
+  warehouse_report_problem: 'Report a problem',
+  warehouse_set_format: 'Change the import format',
 };
 
 const formatAssistantToolLabel = name => {
   const key = String(name || '').trim();
   if (ASSISTANT_TOOL_LABELS[key]) return ASSISTANT_TOOL_LABELS[key];
   return key.replace(/^omnifill_/, '').replace(/_/g, ' ') || 'Tool call';
+};
+
+// What a request is called in the chat and in the audit log.
+const BULK_ORDER_ACTION_LABELS = { mark_sent:'Mark orders as sent', mark_exported:'Mark orders as sent', resend_confirmation_email:'Send order confirmations again' };
+const agentRequestTitle = request => {
+  const bulk = request.payload?.path === '/api/orders/bulk-action' && BULK_ORDER_ACTION_LABELS[request.payload.body?.action];
+  if (bulk) return bulk;
+  if (request.toolName && request.toolName !== 'omnifill_api_request' && ASSISTANT_TOOL_LABELS[request.toolName]) return ASSISTANT_TOOL_LABELS[request.toolName];
+  return request.summary || request.actionLabel || ASSISTANT_TOOL_LABELS.omnifill_api_request;
 };
 
 const assistantEscapeRegExp = value => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -122,10 +142,18 @@ const normalizeAssistantActionClient = action => {
   return { type, screen, focus, url, label };
 };
 
+// A saved message keeps the names of its files in a last line, "Attached: a.csv, b.csv".
+const splitAttachedLine = text => {
+  const [, before, names] = String(text || '').match(/^([\s\S]*?)\n?Attached: ([^\n]+\.\w{2,5})$/) || [];
+  return names ? { text:before, files:names.split(/(?<=\.\w{2,5}), /).map(name => ({ name })) } : null;
+};
+
 const normalizeAssistantMessage = (message, fallbackRole = 'assistant') => ({
   id: message?.id || null,
   role: message?.role === 'user' ? 'user' : fallbackRole,
   text: String(message?.text || message?.reply || '').trim(),
+  retry: !!message?.retry,
+  drafted: !!message?.formatDraft,
   hasImages: !!message?.hasImages,
   actions: Array.isArray(message?.actions) ? message.actions.map(normalizeAssistantActionClient).filter(Boolean) : [],
   suggestions: Array.isArray(message?.suggestions) ? message.suggestions.map(item => String(item || '').trim()).filter(Boolean).slice(0, 4) : [],
@@ -133,10 +161,14 @@ const normalizeAssistantMessage = (message, fallbackRole = 'assistant') => ({
   pendingRequests: Array.isArray(message?.pendingRequests) ? message.pendingRequests.slice(0, 8) : [],
   files: Array.isArray(message?.files) ? message.files : [],
   images: Array.isArray(message?.images) ? message.images.slice(0, ASSISTANT_MAX_ATTACHED_IMAGES) : [],
+  ...(message?.role === 'user' ? splitAttachedLine(message.text) : null),
 });
 
 // Which screen a finished step belongs to, so the step itself is a shortcut.
 const ASSISTANT_TOOL_SCREENS = [
+  [/^warehouse_list_batches/, 'batches'],
+  [/^warehouse_set_format/, 'format'],
+  [/^warehouse_/, 'orders'],
   [/order|address|bundle/, 'orders'],
   [/product/, 'products'],
   [/export|fulfillment|auto_send/, 'warehouses'],
@@ -185,6 +217,7 @@ const assistantEntityTitle = entity => ({
   orders:'Show these orders',
   product:'Open product',
   rule:'Open export rule',
+  client:'Show the orders of this client',
 }[entity.type] || 'Open');
 
 const AssistantLinkedText = ({ text, entities, actions = [], onEntity, onAction }) => {
@@ -337,6 +370,11 @@ const readAssistantTextFile = async file => {
   return { name:file.name, text:text.slice(0, limit), truncated:text.length > limit };
 };
 
+// Why a file cannot be read, before it is read as text and turns into nonsense.
+const assistantFileProblem = file => (ASSISTANT_TEXT_FILE_RE.test(file.name || '') ? '' : /\.(xls|xlsb|numbers|ods)$/i.test(file.name || '')
+  ? `${file.name} is an older or different spreadsheet format. Save it as .xlsx or CSV, then use that file.`
+  : `${file.name || 'This file'} cannot be read here. Use an image, Excel, CSV, TXT, EML, or JSON file.`);
+
 const approvalSummary = value => {
   if (value === null || value === undefined || value === '') return 'empty';
   if (typeof value === 'boolean') return value ? 'yes' : 'no';
@@ -363,6 +401,22 @@ const describeImportRequest = ({ orderCount, statuses, firstOrders = [], file })
   ].filter(Boolean).map(([label, value]) => [label, String(value).slice(0, 900)]);
 };
 
+// Export rules use codes, IDs and empty lists. People get names.
+const describeRuleValue = (key, value, products) => {
+  const list = Array.isArray(value) ? value : null;
+  if (list && ['countries', 'productIds', 'notProductIds', 'sources', 'notSources', 'states'].includes(key)) {
+    if (!list.length) return key.startsWith('not') ? 'none' : 'all';
+    if (list.includes('__NONE__')) return 'none';
+    const left = key === 'countries' && list.length > ALL_COUNTRY_CODES.length / 2 ? ALL_COUNTRY_CODES.filter(code => !list.includes(code)) : null;
+    const name = item => (key === 'countries' ? ALL_COUNTRIES.find(country => country.code === item)?.name
+      : ['productIds', 'notProductIds'].includes(key) ? products.find(product => Number(product.id) === Number(item))?.name
+      : ['sources', 'notSources'].includes(key) ? PLATFORM_CFG[item]?.label : '') || String(item);
+    return `${left ? 'all except ' : ''}${(left || list).map(name).join(', ')}`;
+  }
+  return approvalSummary(value);
+};
+const RULE_FIELD_LABELS = { countries:'Countries', states:'US states', productIds:'Products', sources:'Shops', takesRest:'Default warehouse', notProductIds:'Products left out', notSources:'Shops left out', postalCodes:'Postal codes', notPostalCodes:'Postal codes left out', minQuantity:'At least this many items', maxQuantity:'At most this many items', minValue:'Order value from', maxValue:'Order value up to', valueCurrency:'Currency of the order value', minWeight:'Weight from, kg', maxWeight:'Weight up to, kg' };
+
 // Turns a queued request into the few lines the owner needs to decide on it.
 const describeApprovalRequest = (req, { products, rules }) => {
   const path = String(req.payload?.path || '');
@@ -378,7 +432,7 @@ const describeApprovalRequest = (req, { products, rules }) => {
   const recipients = Array.isArray(body.recipients) ? body.recipients : body.recipients ? [String(body.recipients)] : [];
   if (recipients.length) rows.push(['To', recipients.join(', ')]);
   if (isOrderPath) rows.push(['Order', orderId]);
-  if (rule) rows.push(['Export rule', rule.name]);
+  if (rule) rows.push(['Warehouse', rule.name]);
   if (product) rows.push(['Product', product.name]);
   if (Array.isArray(body.orderIds)) {
     // Long lists are cut in the stored preview, so 50 means "at least 50".
@@ -386,19 +440,37 @@ const describeApprovalRequest = (req, { products, rules }) => {
     const shown = body.orderIds.slice(0, 8);
     rows.push(['Orders', `${count}: ${shown.join(', ')}${body.orderIds.length > shown.length ? ' and more' : ''}`]);
   }
+  // Once it ran, the warehouse already has these rules, so there is no difference left to show.
+  if (rule && body.criteria && req.status !== 'pending') {
+    Object.keys(RULE_FIELD_LABELS).forEach(key => {
+      const value = body.criteria[key];
+      if (Array.isArray(value) ? value.length : value) rows.push([RULE_FIELD_LABELS[key], describeRuleValue(key, value, products)]);
+    });
+    return rows;
+  }
+  // The title already says which action it is.
+  if (path === '/api/orders/bulk-action') delete body.action;
   const { recipients:_r, orderIds:_o, ruleId:_u, markRouted, includeFulfilled, ...rest } = body;
 
   // Product and rule updates send the whole record, so show only what differs.
   const current = req.payload?.method === 'PATCH' ? product || (rule && path === `/api/export-rules/${rule.id}` ? rule : null) : null;
+  const fieldLabel = column => (column.field === 'fixed' ? `“${column.value || ''}”` : column.field === 'blank' ? 'empty' : EXPORT_FIELD_DEFS.find(item => item.key === column.field)?.label || column.field);
   const pushFields = (fields, before, prefix = '') => Object.entries(fields).forEach(([key, value]) => {
     const same = before && (JSON.stringify(before[key]) === JSON.stringify(value) || (before[key] == null && (value == null || value === '')));
     if (same) return;
+    if (key === 'mapping' && Array.isArray(value)) { rows.push(['Columns', value.map(column => `${column.header} (${fieldLabel(column)}${column.format ? ` ${column.format}` : ''})`).join(', ')]); return; }
     if (key === 'criteria' && value && typeof value === 'object') return pushFields(value, before?.criteria);
+    if (RULE_FIELD_LABELS[key]) {
+      if (!value && !before?.[key]) return;
+      const now = describeRuleValue(key, value || false, products);
+      rows.push([RULE_FIELD_LABELS[key], before ? `${describeRuleValue(key, before[key] || false, products)} → ${now}` : now]);
+      return;
+    }
     rows.push([approvalFieldLabel(prefix + key), before && before[key] !== undefined ? `${approvalSummary(before[key])} → ${approvalSummary(value)}` : approvalSummary(value)]);
   });
   pushFields(rest, current);
-  if (markRouted !== undefined) rows.push(['Afterwards', markRouted === false ? 'Orders keep their status' : 'Orders are marked routed']);
-  if (includeFulfilled) rows.push(['Includes', 'Orders already fulfilled']);
+  if (markRouted !== undefined) rows.push(['Afterwards', markRouted === false ? 'Orders keep their status' : 'Orders are marked as sent']);
+  if (includeFulfilled) rows.push(['Includes', 'Orders already sent']);
   return rows.map(([label, value]) => [label, value.length > 400 ? `${value.slice(0, 397)}...` : value]);
 };
 
@@ -406,18 +478,18 @@ const OpsApprovalCard = ({ req, review, onReview, products, rules, link }) => {
   const busy = review?.state === 'loading';
   const failed = review?.state === 'failed' || req.executionStatus === 'failed';
   const isEmail = req.toolName === 'omnifill_email_export';
-  const rows = useMemo(() => describeApprovalRequest(req, { products, rules }), [req.id, req.payload, req.status === 'pending' && products, req.status === 'pending' && rules]);
+  const rows = useMemo(() => req.rows || describeApprovalRequest(req, { products, rules }), [req.id, req.payload, req.status === 'pending' && products, req.status === 'pending' && rules]);
   const recipients = req.payload?.body?.recipients;
   const skipped = req.sent?.skippedOrderIds?.length || 0;
   const doneText = isEmail && req.sent
     ? `Sent ${req.sent.orderCount} order${req.sent.orderCount === 1 ? '' : 's'} to ${approvalSummary(recipients)}.${skipped ? ` ${skipped} left out because they no longer matched the rule.` : ''}`
     : req.imported
       ? `Added ${ofPlural(req.imported.inserted, 'order')}.${req.imported.total > req.imported.inserted ? ` ${(req.imported.total - req.imported.inserted).toLocaleString('en-US')} were already in Omnifill.` : ''}`
-      : 'Done.';
+      : req.doneText || 'Done.';
 
   return (
     <div className="ops-approval">
-      <div className="ops-approval-title">{isEmail ? <Mail size={15} strokeWidth={2}/> : <ShieldCheck size={15} strokeWidth={2}/>}{formatAssistantToolLabel(req.toolName || req.actionLabel)}</div>
+      <div className="ops-approval-title">{isEmail ? <Mail size={15} strokeWidth={2}/> : <ShieldCheck size={15} strokeWidth={2}/>}{agentRequestTitle(req)}</div>
       {rows.length > 0 && (
         <dl className="ops-approval-rows">
           {rows.slice(0, 14).map(([label, value], index) => (
@@ -429,32 +501,118 @@ const OpsApprovalCard = ({ req, review, onReview, products, rules, link }) => {
         <details className="ops-approval-details"><summary>Full request</summary><pre>{JSON.stringify(req.payload, null, 2)}</pre></details>
       )}
       {failed ? (
-        <div className="ops-approval-status is-failed"><XCircle size={15}/><span>{String(review?.message || req.error || 'This action failed.').replace(/^Omnifill returned HTTP \d+: /, '')} {req.imported ? `${req.imported.inserted.toLocaleString('en-US')} of ${ofPlural(req.imported.total, 'order')} were added.` : 'Ask the agent to try again.'}</span></div>
+        <div className="ops-approval-status is-failed"><XCircle size={15}/><span>{String(review?.message || req.error || 'This action failed.').replace(/^Omnifill returned HTTP \d+: /, '')} {req.imported ? `${req.imported.inserted.toLocaleString('en-US')} of ${ofPlural(req.imported.total, 'order')} were added.` : req.rows ? '' : 'Ask Ops Agent to try again.'}</span></div>
       ) : req.status === 'approved' ? (
         <div className="ops-approval-status is-approved"><CheckCircle2 size={15}/><span>{doneText}</span></div>
       ) : req.status !== 'pending' ? (
-        <div className="ops-approval-status"><XCircle size={15}/><span>{req.status === 'cancelled' ? 'Cancelled.' : 'Rejected. Nothing was changed.'}</span></div>
+        <div className="ops-approval-status"><XCircle size={15}/><span>{req.status === 'cancelled' ? 'Cancelled.' : 'Declined. Nothing was changed.'}</span></div>
       ) : (
         <div className="ops-approval-actions">
-          <button type="button" className="ops-btn is-primary" disabled={busy} onClick={() => onReview(req.id, 'approve')}>
-            {busy ? 'Working...' : isEmail ? 'Approve and send' : 'Approve and run'}
-          </button>
-          <button type="button" className="ops-btn" disabled={busy} onClick={() => onReview(req.id, 'reject')}>Reject</button>
+          <OfButton primary Icon={Check} disabled={busy} onClick={() => onReview(req.id, 'approve')}>{busy ? 'Working' : isEmail ? 'Approve and send' : 'Approve'}</OfButton>
+          <OfButton Icon={X} disabled={busy} onClick={() => onReview(req.id, 'reject')}>Decline</OfButton>
         </div>
       )}
       {req.file && (
-        <a className="ops-btn ops-download" href={`/api/agent-interface/requests/${req.id}/file`} download={req.file.name}>
-          <Download size={14} strokeWidth={2}/>Download CSV
+        <a className="of-btn ops-download" href={`/api/agent-interface/requests/${req.id}/file`} download={req.file.name}>
+          Download CSV<Download size={18}/>
         </a>
       )}
     </div>
   );
 };
 
+// The Ops Agent logo, drawn in the page so it can move. Each mood is a class in styles.css: idle, listening,
+// thinking, reading, speaking, happy, sorry. Every moving part is its own layer on top of the head, because
+// browsers move whole elements smoothly but redraw shapes inside one SVG frame by frame.
+const OpsBot = ({ mood = 'idle', size = 40 }) => {
+  const id = `ops-botbot${React.useId().replace(/[^a-z0-9]/gi, '')}`;
+  const fill = name => `url(#${id}${name})`;
+  const view = '2 0.5 124 124';
+  const gradient = (name, stops) => (
+    <linearGradient id={id + name} x1="0" y1="0" x2="0" y2="1">
+      {stops.map(([offset, color]) => <stop key={offset} offset={offset} stopColor={color}/>)}
+    </linearGradient>
+  );
+  return (
+    <span className={`ops-bot is-${mood}`} style={{ width:size, height:size }} aria-hidden="true">
+      <span className="ops-bot-all">
+        <svg viewBox={view}>
+          <defs>
+            {gradient('head', [[0, '#2F93FF'], [0.55, '#0A72E3'], [1, '#0057BD']])}
+            {gradient('visor', [[0, '#16345C'], [1, '#050F20']])}
+            {gradient('green', [[0, '#8BE35C'], [1, '#46A822']])}
+            {gradient('eye', [[0, '#C4FF9E'], [1, '#6FDC3E']])}
+            <linearGradient id={id + 'smile'} gradientUnits="userSpaceOnUse" x1="0" y1="60" x2="0" y2="76"><stop offset="0" stopColor="#C4FF9E"/><stop offset="1" stopColor="#6FDC3E"/></linearGradient>
+          </defs>
+          {[5, 106].map(x => <rect key={x} x={x} y="44" width="17" height="40" rx="7.5" fill={fill('green')}/>)}
+          {[10, 114].map(x => <rect key={x} x={x} y="53" width="4" height="22" rx="2" fill="#2F7F12" opacity=".55"/>)}
+          <path d="M48 12H80C101 12 113 26 113 47V76C113 99 99 113 79 113H49C29 113 15 99 15 76V47C15 26 27 12 48 12Z" fill={fill('head')}/>
+          <path d="M86 18.5C94 20 99.5 23.5 103 28.5" fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth="3.5" strokeLinecap="round"/>
+          <path d="M50 12V31M78 12V31" stroke="#004FAE" strokeWidth="3"/>
+          <path d="M35 40H93C107 40 113 49 112 60L111 74C110 86 102 93 91 93H83C74 93 72 84 64 84C56 84 54 93 45 93H37C26 93 18 86 17 74L16 60C15 49 21 40 35 40Z" fill={fill('visor')} stroke={fill('green')} strokeWidth="6" strokeLinejoin="round"/>
+          <path d="M31 49H58" stroke="#fff" strokeOpacity=".28" strokeWidth="4.5" strokeLinecap="round"/>
+        </svg>
+        <span className="ops-bot-look">
+          <svg className="ops-bot-eyes" viewBox={view}>
+            {[35, 76].map(x => (
+              <g key={x}>
+                <rect x={x} y="54" width="17" height="25" rx="8.5" fill={fill('eye')}/>
+                <circle cx={x + 11} cy="61.5" r="3.6" fill="#fff"/>
+              </g>
+            ))}
+          </svg>
+        </span>
+        <svg className="ops-bot-ears" viewBox={view}>
+          {[10, 114].map(x => <rect key={x} x={x} y="53" width="4" height="22" rx="2" fill="#F1FFE8"/>)}
+        </svg>
+        <svg className="ops-bot-smile" viewBox={view}>
+          <path d="M34 73C36 58 51 58 53 73M75 73C77 58 92 58 94 73" fill="none" stroke={fill('smile')} strokeWidth="7" strokeLinecap="round"/>
+        </svg>
+      </span>
+    </span>
+  );
+};
+
+const opsPrefersStill = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+// The start of an answer, cut after a whole word, with bold and code marks closed.
+const cutAssistantText = (text, length) => {
+  if (length >= text.length) return text;
+  const space = text.slice(length).search(/\s/);
+  let cut = space < 0 ? text : text.slice(0, length + space);
+  const line = cut.slice(cut.lastIndexOf('\n') + 1);
+  if ((line.match(/\*\*/g) || []).length % 2) cut = cut.endsWith('**') ? cut.slice(0, -2) : `${cut}**`;
+  if ((line.match(/`/g) || []).length % 2) cut = cut.endsWith('`') ? cut.slice(0, -1) : `${cut}\``;
+  return cut;
+};
+
+// Writes a new answer out word by word. Long answers go faster, so none takes over 1.8 seconds.
+const OPS_SPEAK_MS_PER_CHAR = 7;
+const OPS_SPEAK_MAX_MS = 1800;
+const AssistantSpokenText = ({ text, onProgress, onDone, ...link }) => {
+  const [length, setLength] = useState(0);
+  const callbacks = useRef({});
+  callbacks.current = { onProgress, onDone };
+  useEffect(() => {
+    const startedAt = performance.now();
+    const duration = Math.min(OPS_SPEAK_MAX_MS, Math.max(350, text.length * OPS_SPEAK_MS_PER_CHAR));
+    const timer = setInterval(() => {
+      const progress = (performance.now() - startedAt) / duration;
+      if (progress < 1) { setLength(Math.ceil(text.length * progress)); return; }
+      clearInterval(timer);
+      callbacks.current.onDone?.();
+    }, 40);
+    return () => clearInterval(timer);
+  }, [text]);
+  const shown = cutAssistantText(text, length);
+  useEffect(() => { callbacks.current.onProgress?.(); }, [shown]);
+  return <AssistantText text={shown} {...link}/>;
+};
+
 const OPS_STARTERS = [
   { Icon:Package, text:'What is ready to ship?' },
   { Icon:Mail, text:'Email an export to my warehouse' },
-  { Icon:AlertTriangle, text:'Which orders need attention?' },
+  { Icon:AlertTriangle, text:'Which orders need a fix?' },
   { Icon:Paperclip, text:'Turn a customer email into an order', attach:true },
 ];
 
@@ -465,16 +623,30 @@ const OPS_UPLOAD_EXAMPLES = [
   'Your own list from Excel or Google Sheets',
 ];
 
-const OpsAgentScreen = ({ onNavigate, onDataChanged, orders = [], products = [], rules = [], onUpdateOrder, dateFormat, dashboardContext }) => {
+const opsRuleStarters = (rule, products) => [
+  { Icon:MapPin, text:'Send all US orders here' },
+  { Icon:MapPin, text:'Everything outside the EU' },
+  products[0]?.name && { Icon:Package, text:`Only ${products[0].name}` },
+  !rule.main && { Icon:Warehouse, text:'Make this the default warehouse' },
+].filter(Boolean);
+
+// With a rule, this is the small chat on that warehouse's export rules page. The memory is the same everywhere.
+// With a desk, it is the chat of the warehouse side (assets/partner-dashboard/02-agent.js) or the small one beside
+// a file format, on either side (OfFormatChat in 00b-file-format.js).
+// The last open chat of a warehouse, so it is still there after looking at another page.
+const opsLastThread = { key:'omnifill_wh_chat', get() { try { return Number(sessionStorage.getItem(this.key)) || null; } catch { return null; } }, set(id) { try { if (id) sessionStorage.setItem(this.key, id); else sessionStorage.removeItem(this.key); } catch {} } };
+
+const OpsAgentScreen = ({ rule = null, desk = null, onClose, onNavigate, onDataChanged, orders = [], products = [], rules = [], onUpdateOrder, dateFormat, dashboardContext }) => {
   const [threads, setThreads] = useState([]);
   const [threadsLoading, setThreadsLoading] = useState(true);
+  const small = !!(rule || desk?.small);
   const [activeThreadId, setActiveThreadId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [messagesLoading, setMessagesLoading] = useState(false);
   const [railOpen, setRailOpen] = useState(false);
 
   // Sources sends people here to upload an order file, with the message already written.
-  const [uploadMode, setUploadMode] = useState(() => takeOpenTarget('ops-agent')?.upload === true);
+  const [uploadMode, setUploadMode] = useState(() => !small && takeOpenTarget('ops-agent')?.upload === true);
   const [input, setInput] = useState(uploadMode ? OPS_UPLOAD_MESSAGE : '');
   const [attachedImages, setAttachedImages] = useState([]);
   const [attachedFiles, setAttachedFiles] = useState([]);
@@ -482,16 +654,25 @@ const OpsAgentScreen = ({ onNavigate, onDataChanged, orders = [], products = [],
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [usage, setUsage] = useState(null);
+  const [chatSettings, setChatSettings] = useState(null);
   const [reviewState, setReviewState] = useState({});
   const [openOrderId, setOpenOrderId] = useState(null);
+  // What the bot next to the newest answer is doing once it stops thinking: speaking, happy, sorry or idle.
+  const [mood, setMood] = useState('idle');
+  const [slow, setSlow] = useState(false);
+  // The chat whose cross was pressed once. The second press deletes it.
+  const [deleting, setDeleting] = useState(null);
 
   const streamRef = useRef(null);
   const fileInputRef = useRef(null);
   const inputRef = useRef(null);
   // Changes whenever another conversation is shown, so a late answer never lands in the wrong one.
   const viewRef = useRef(0);
+  // The words of a suggestion that needs a file. They are filled in once the file is there.
+  const fileMessageRef = useRef('');
+  const atBottomRef = useRef(true);
 
-  const entities = useMemo(() => buildAssistantEntities({ orders, products, rules }), [orders, products, rules]);
+  const entities = useMemo(() => desk?.entities || buildAssistantEntities({ orders, products, rules }), [desk?.entities, orders, products, rules]);
   const openOrder = openOrderId ? orders.find(order => order.id === openOrderId) : null;
   const openOrderRef = useRef(null);
   useEffect(() => { openOrderRef.current?.scrollIntoView({ block:'start', behavior:'smooth' }); }, [openOrderId]);
@@ -502,9 +683,8 @@ const OpsAgentScreen = ({ onNavigate, onDataChanged, orders = [], products = [],
   const isEmpty = messages.length === 0 && !messagesLoading && !loading;
 
   const loadThreads = useCallback(async () => {
-    setThreadsLoading(true);
     try {
-      const { ok, data } = await api('GET', '/api/assistant/threads');
+      const { ok, data } = await api('GET', `/api/assistant/threads${desk ? `?${new URLSearchParams(desk.params)}` : small ? `?ruleId=${rule.id}` : ''}`);
       if (ok && Array.isArray(data?.threads)) setThreads(data.threads);
     } finally {
       setThreadsLoading(false);
@@ -519,14 +699,57 @@ const OpsAgentScreen = ({ onNavigate, onDataChanged, orders = [], products = [],
       .catch(() => {})
   ), []);
 
+  // The small chat goes on where it stopped for this warehouse. Beside the import format it starts new,
+  // because the form does not keep what an old chat talks about.
+  useEffect(() => { if (rule && threads[0] && !viewRef.current && !messages.length) openThread(threads[0].id); }, [threads.length]);
+
   useEffect(() => {
     loadThreads();
     refreshAssistantUsage();
+    // If this fails, the chat looks the way it does by default.
+    api('GET', '/api/assistant/settings')
+      .then(({ ok, data }) => setChatSettings(ok && data?.settings ? data.settings : { suggestions:true, steps:true }))
+      .catch(() => setChatSettings({ suggestions:true, steps:true }));
   }, [loadThreads, refreshAssistantUsage]);
+
+  const remembers = !!desk && !small;
+  useEffect(() => { if (remembers && opsLastThread.get()) openThread(opsLastThread.get()); }, []);
+  useEffect(() => { if (remembers && activeThreadId) opsLastThread.set(activeThreadId); }, [activeThreadId]);
+  useEffect(() => { desk?.onBusy?.(loading); }, [loading]);
+
+  // The field moves to the bottom with the first message. Keep the cursor in it.
+  useEffect(() => { if (!isEmpty && loading && window.matchMedia('(hover: hover)').matches) inputRef.current?.focus(); }, [isEmpty]);
+
+  // Escape closes what covers the page on a phone.
+  useEffect(() => {
+    if (!railOpen && !(small && onClose)) return undefined;
+    const key = event => { if (event.key === 'Escape' && !document.querySelector('.of-popup')) { setRailOpen(false); if (small) onClose(); } };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, [railOpen, onClose]);
 
   useEffect(() => {
     if (streamRef.current) streamRef.current.scrollTop = streamRef.current.scrollHeight;
   }, [messages.length, loading, activeThreadId]);
+
+  // Follows the answer down while it is written, unless the reader has scrolled up.
+  const followAnswer = useCallback(() => {
+    if (streamRef.current && atBottomRef.current) streamRef.current.scrollTop = streamRef.current.scrollHeight;
+  }, []);
+  useEffect(() => { if (mood !== 'speaking') followAnswer(); }, [mood, followAnswer]);
+
+  useEffect(() => {
+    if (mood !== 'happy' && mood !== 'sorry') return undefined;
+    const timer = setTimeout(() => setMood('idle'), mood === 'happy' ? 2200 : 4000);
+    return () => clearTimeout(timer);
+  }, [mood]);
+
+  useEffect(() => {
+    setSlow(false);
+    if (!loading) return undefined;
+    const timer = setTimeout(() => setSlow(true), 9000);
+    return () => clearTimeout(timer);
+  }, [loading]);
 
   useEffect(() => {
     const field = inputRef.current;
@@ -543,12 +766,17 @@ const OpsAgentScreen = ({ onNavigate, onDataChanged, orders = [], products = [],
     setMessages([]);
     setMessagesLoading(true);
     setLoading(false);
+    setMood('idle');
     setError('');
     try {
       const { ok, data } = await api('GET', `/api/assistant/threads/${threadId}`);
       if (view !== viewRef.current) return;
       if (ok && Array.isArray(data?.messages)) setMessages(data.messages.map(m => normalizeAssistantMessage(m, m.role)));
-      else setError('Could not open this conversation.');
+      else {
+        setActiveThreadId(null);
+        if (remembers) opsLastThread.set(null);
+        setError('This chat could not be opened. Try again.');
+      }
     } finally {
       if (view === viewRef.current) setMessagesLoading(false);
     }
@@ -556,11 +784,13 @@ const OpsAgentScreen = ({ onNavigate, onDataChanged, orders = [], products = [],
 
   const startNewChat = () => {
     viewRef.current += 1;
+    if (remembers) opsLastThread.set(null);
     setRailOpen(false);
     setActiveThreadId(null);
     setMessages([]);
     setMessagesLoading(false);
     setLoading(false);
+    setMood('idle');
     setError('');
     setInput('');
     setUploadMode(false);
@@ -570,8 +800,10 @@ const OpsAgentScreen = ({ onNavigate, onDataChanged, orders = [], products = [],
   };
 
   const deleteThread = async threadId => {
+    if (deleting !== threadId) { setDeleting(threadId); return; }
+    setDeleting(null);
     const { ok } = await api('DELETE', `/api/assistant/threads/${threadId}`);
-    if (!ok) return;
+    if (!ok) { setError('This chat could not be deleted. Try again.'); return; }
     setThreads(prev => prev.filter(t => t.id !== threadId));
     if (activeThreadId === threadId) startNewChat();
   };
@@ -601,9 +833,7 @@ const OpsAgentScreen = ({ onNavigate, onDataChanged, orders = [], products = [],
           texts.push(next);
           if (next.truncated) problems.push(`${file.name} is long, so only the first part is read.`);
         } else {
-          throw new Error(/\.(xls|xlsb|numbers|ods)$/i.test(file.name || '')
-            ? `${file.name} is an older or different spreadsheet format. Save it as .xlsx or CSV, then attach that file.`
-            : `${file.name || 'This file'} can't be read here. Attach an image, Excel, CSV, TXT, EML, or JSON file.`);
+          throw new Error(assistantFileProblem(file));
         }
       } catch (err) {
         problems.push(err?.message || 'Could not attach that file.');
@@ -612,6 +842,8 @@ const OpsAgentScreen = ({ onNavigate, onDataChanged, orders = [], products = [],
     if (images.length) setAttachedImages(prev => [...prev, ...images].slice(0, ASSISTANT_MAX_ATTACHED_IMAGES));
     if (texts.length) setAttachedFiles(prev => [...prev, ...texts].slice(0, ASSISTANT_MAX_ATTACHED_FILES));
     if (problems.length) setError(problems[0]);
+    if ((images.length || texts.length) && fileMessageRef.current) setInput(fileMessageRef.current);
+    fileMessageRef.current = '';
     inputRef.current?.focus();
   };
 
@@ -632,6 +864,7 @@ const OpsAgentScreen = ({ onNavigate, onDataChanged, orders = [], products = [],
   };
 
   const openSettingsPage = page => {
+    if (desk?.onSettings) { desk.onSettings(); return; }
     try { sessionStorage.setItem('omnifill_settings_page', page); } catch {}
     onNavigate?.('settings');
   };
@@ -659,18 +892,19 @@ const OpsAgentScreen = ({ onNavigate, onDataChanged, orders = [], products = [],
 
   // Orders open in the chat; products and rules open on their own screen.
   const openEntity = useCallback(entity => {
+    if (desk?.onEntity) { desk.onEntity(entity); return; }
     if (entity.type === 'order') { setOpenOrderId(entity.id); return; }
     const screen = { orders:'orders', product:'products', rule:'warehouses' }[entity.type];
     if (!screen) return;
     setOpenTarget(screen, { id:entity.id, search:entity.search });
     onNavigate?.(screen);
-  }, [onNavigate]);
+  }, [onNavigate, desk]);
 
   const handleReviewRequest = async (requestId, decision) => {
     if (reviewState[requestId]?.state === 'loading') return;
     setReviewState(prev => ({ ...prev, [requestId]: { state: 'loading' } }));
     try {
-      const { ok, data } = await api('POST', `/api/agent-interface/requests/${requestId}/review`, { decision });
+      const { ok, data } = await api('POST', `${desk?.params.workspace === 'warehouse' ? '/api/partner/agent' : '/api/agent-interface'}/requests/${requestId}/review`, { decision });
       if (!ok) throw new Error(data?.error || 'Could not update request.');
       if (data?.request) {
         setMessages(prev => prev.map(message => (
@@ -680,29 +914,37 @@ const OpsAgentScreen = ({ onNavigate, onDataChanged, orders = [], products = [],
         )));
       }
       setReviewState(prev => ({ ...prev, [requestId]: null }));
-      if (decision === 'approve') onDataChanged?.();
+      if (remembers) loadThreads();
+      if (decision === 'approve') {
+        setMood(data?.request?.executionStatus === 'failed' ? 'sorry' : 'happy');
+        onDataChanged?.();
+      }
     } catch (err) {
       // Some of the orders may have been added before it stopped.
       if (decision === 'approve') onDataChanged?.();
+      setMood('sorry');
       setReviewState(prev => ({ ...prev, [requestId]: { state: 'failed', message: err?.message || 'Could not review action.' } }));
     }
   };
 
-  const submitMessage = async (overrideText = '') => {
-    const text = String(overrideText || input || '').trim();
-    const images = overrideText ? [] : attachedImages;
-    const files = overrideText ? [] : attachedFiles;
+  // again: the message that got no answer, sent once more in its own place.
+  const submitMessage = async (overrideText = '', overrideFiles = [], again = null) => {
+    const text = String(again ? again.text : overrideText || input || '').trim();
+    const images = again ? again.images : overrideText ? [] : attachedImages;
+    const files = again ? again.files : overrideText ? overrideFiles : attachedFiles;
     if ((!text && !images.length && !files.length) || loading) return;
     if (uploadMode && !hasAttachments && text === OPS_UPLOAD_MESSAGE) { fileInputRef.current?.click(); return; }
     setUploadMode(false);
     const view = viewRef.current;
-    setMessages(prev => [...prev, { role:'user', text, images, files, hasImages:images.length > 0 }]);
-    if (!overrideText) {
+    setMessages(prev => [...(again ? prev.slice(0, -2) : prev), { role:'user', text, images, files, hasImages:images.length > 0 }]);
+    if (!overrideText && !again) {
       setInput('');
       setAttachedImages([]);
       setAttachedFiles([]);
     }
     setError('');
+    setMood('idle');
+    atBottomRef.current = true;
     setLoading(true);
     try {
       const { ok, data } = await api('POST', '/api/assistant/chat', {
@@ -710,26 +952,57 @@ const OpsAgentScreen = ({ onNavigate, onDataChanged, orders = [], products = [],
         message: text,
         images,
         files: files.map(({ name, text:content }) => ({ name, text:content })),
-        currentScreen: 'ops-agent',
+        currentScreen: small ? 'warehouses' : 'ops-agent',
+        ruleId: rule?.id,
+        ...(again ? { retry:true } : {}),
         dashboardContext,
+        ...desk?.params,
+        ...desk?.body?.(),
       });
-      if (!ok) throw new Error(data?.error || 'Omnifill Ops Agent could not answer right now.');
+      if (!ok) throw Object.assign(new Error(data?.error || 'Ops Agent could not answer right now.'), { retry:!data?.error || data.retry, thread:data?.thread });
       if (data?.thread?.id) setThreads(prev => [data.thread, ...prev.filter(t => t.id !== data.thread.id)]);
       if (Array.isArray(data?.executedActions) && data.executedActions.length) onDataChanged?.();
       refreshAssistantUsage();
       if (view !== viewRef.current) return;
+      desk?.onAnswer?.(data);
       if (data?.thread?.id) setActiveThreadId(data.thread.id);
-      setMessages(prev => [...prev, normalizeAssistantMessage(data, 'assistant')]);
+      const answer = normalizeAssistantMessage(data, 'assistant');
+      const changed = Array.isArray(data?.executedActions) && data.executedActions.length > 0;
+      setMessages(prev => [...prev, { ...answer, moodAfter:changed ? 'happy' : 'idle' }]);
+      setMood(answer.text && !opsPrefersStill() ? 'speaking' : changed ? 'happy' : 'idle');
     } catch (err) {
+      if (err.thread) setThreads(prev => [err.thread, ...prev.filter(t => t.id !== err.thread.id)]);
       if (view !== viewRef.current) return;
+      if (err.thread) setActiveThreadId(err.thread.id);
+      const instead = desk?.onFailed?.(files);
+      setMood('sorry');
       setMessages(prev => [...prev, normalizeAssistantMessage({
-        text: err?.message || 'Omnifill Ops Agent could not answer right now.',
-        actions: [{ type:'navigate', label:'Help', screen:'help' }],
+        text: instead || (err instanceof TypeError ? 'No connection. Try again.' : err?.message) || 'Ops Agent could not answer right now.',
+        retry: err instanceof TypeError || err.retry,
+        formatDraft: !!instead,
       })]);
     } finally {
       if (view === viewRef.current) setLoading(false);
     }
   };
+
+  // A file that is sent as soon as it is chosen, with the message already written.
+  const sendFile = async (file, message) => {
+    if (loading) return;
+    setError('');
+    try {
+      const problem = assistantFileProblem(file);
+      if (problem) throw new Error(problem);
+      const [first] = /\.xlsx$/i.test(file.name) ? await readAssistantExcelFile(file) : [await readAssistantTextFile(file)];
+      await submitMessage(message, [first]);
+    } catch (err) {
+      setError(err?.message || 'This file could not be read. Try again.');
+      desk?.onFileProblem?.(err?.message || 'This file could not be read. Try again.');
+    }
+  };
+  const sendFileRef = useRef(null);
+  sendFileRef.current = sendFile;
+  useEffect(() => { if (desk?.sent) sendFileRef.current(desk.sent.file, desk.sent.message); }, [desk?.sent]);
 
   const handleKeyDown = event => {
     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent?.isComposing) return;
@@ -770,7 +1043,7 @@ const OpsAgentScreen = ({ onNavigate, onDataChanged, orders = [], products = [],
               addFiles(picked);
             }}
           />
-          <button type="button" className="ops-icon-btn" onClick={() => fileInputRef.current?.click()} title="Attach files" aria-label="Attach files">
+          <button type="button" className="ops-icon-btn" onClick={() => { fileMessageRef.current = ''; fileInputRef.current?.click(); }} title="Attach files" aria-label="Attach files">
             <Paperclip size={18} strokeWidth={2}/>
           </button>
           <textarea
@@ -779,7 +1052,7 @@ const OpsAgentScreen = ({ onNavigate, onDataChanged, orders = [], products = [],
             onChange={event => setInput(event.target.value)}
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
-            placeholder="Message Ops Agent"
+            placeholder={desk?.placeholder || (small ? 'Which orders go here?' : 'Message Ops Agent')}
             aria-label="Message Ops Agent"
             rows={1}
             maxLength={1600}
@@ -793,23 +1066,31 @@ const OpsAgentScreen = ({ onNavigate, onDataChanged, orders = [], products = [],
     </div>
   );
 
+  const sent = loading ? messages[messages.length - 1] : null;
+  const readingFile = sent?.files?.length === 1 ? sent.files[0].name : sent?.files?.length ? 'your files' : sent?.images?.length ? 'your image' : '';
+
   const renderMessage = (message, index) => {
     const isUser = message.role === 'user';
     const actions = message.actions || [];
     const link = { entities, actions, onEntity:openEntity, onAction:runAction };
     const isLast = index === messages.length - 1;
+    // The card below already says what waits and how it ended.
+    const steps = message.pendingRequests?.length ? message.toolCalls.filter(call => call.status !== 'pending_approval') : message.toolCalls || [];
+    // The rest of a new answer (cards, buttons, suggestions) appears once its text is written out.
+    const speaking = isLast && !isUser && mood === 'speaking';
+    const isNew = !isUser && message.moodAfter !== undefined;
     return (
-      <div key={message.id || `new-${index}`} className={`ops-msg ${isUser ? 'is-user' : 'is-assistant'}`}>
-        {!isUser && <div className="ops-msg-avatar"><PilotLogo size={32}/></div>}
+      <div key={message.id || `new-${index}`} className={`ops-msg ${isUser ? 'is-user' : 'is-assistant'}${isNew ? ' is-new' : ''}`}>
+        {!isUser && <div className="ops-msg-avatar">{isLast ? <OpsBot size={small ? 24 : 40} mood={mood === 'idle' && input.trim() ? 'listening' : mood}/> : <PilotLogo size={small ? 24 : 40}/>}</div>}
         <div className="ops-msg-body">
           {message.images?.length > 0 && (
             <div className="ops-msg-images">{message.images.map((img, i) => <img key={i} src={img.dataUrl} alt={img.name || 'Attached image'}/>)}</div>
           )}
           {isUser && !message.images?.length && message.hasImages && <div className="ops-msg-file"><Paperclip size={13}/>Image attached</div>}
-          {message.files?.map((file, i) => <div key={i} className="ops-msg-file"><FileText size={13}/>{file.name}</div>)}
-          {!isUser && message.toolCalls.length > 0 && (
+          {message.files?.map((file, i) => <div key={i} className="ops-msg-file"><FileText size={13}/><span title={file.name}>{file.name}</span></div>)}
+          {!isUser && chatSettings?.steps && steps.length > 0 && (
             <div className="ops-steps">
-              {message.toolCalls.map((call, i) => {
+              {steps.map((call, i) => {
                 const screen = assistantToolScreen(call.name);
                 const Icon = call.status === 'error' ? XCircle : call.status === 'pending_approval' ? Clock3 : Check;
                 return (
@@ -820,26 +1101,34 @@ const OpsAgentScreen = ({ onNavigate, onDataChanged, orders = [], products = [],
                     disabled={!screen}
                     onClick={() => (screen === 'settings' ? openSettingsPage('assistant') : onNavigate?.(screen))}
                   >
-                    <Icon size={13} strokeWidth={2.4}/>{formatAssistantToolLabel(call.name)}
+                    <Icon size={13} strokeWidth={2.4}/>{(call.status !== 'error' && desk?.stepLabels?.[call.name]) || formatAssistantToolLabel(call.name)}
                   </button>
                 );
               })}
             </div>
           )}
-          {message.text && <div className="ops-msg-text"><AssistantText text={message.text} {...link}/></div>}
-          {!isUser && message.pendingRequests.map(req => (
+          {message.text && (
+            <div className="ops-msg-text">
+              {speaking
+                ? <AssistantSpokenText text={message.text} onProgress={followAnswer} onDone={() => setMood(message.moodAfter || 'idle')} {...link}/>
+                : <AssistantText text={message.text} {...link}/>}
+            </div>
+          )}
+          {!isUser && !speaking && message.pendingRequests.map(req => (
             <OpsApprovalCard key={req.id} req={req} review={reviewState[req.id]} onReview={handleReviewRequest} products={products} rules={rules} link={{ ...link, actions:[] }}/>
           ))}
-          {!isUser && actions.length > 0 && (
+          {!isUser && !speaking && actions.length > 0 && (
             <div className="ops-msg-actions">
               {actions.map(action => (
-                <button key={assistantActionKey(action)} type="button" className="ops-btn" onClick={() => runAction(action)}>
-                  {action.type === 'docs' ? <ExternalLink size={13} strokeWidth={2}/> : <ArrowRight size={13} strokeWidth={2}/>}{action.label}
-                </button>
+                <OfButton key={assistantActionKey(action)} Icon={action.type === 'docs' ? ExternalLink : ArrowRight} onClick={() => runAction(action)}>{action.label}</OfButton>
               ))}
             </div>
           )}
-          {!isUser && isLast && !loading && message.suggestions.length > 0 && (
+          {!isUser && !speaking && message.drafted && onClose && <span className="ops-to-form"><OfButton primary onClick={onClose}>Check the columns</OfButton></span>}
+          {!isUser && isLast && !loading && message.retry && messages[index - 1]?.role === 'user' && (
+            <OfButton Icon={RefreshCw} onClick={() => submitMessage('', [], messages[index - 1])}>Try again</OfButton>
+          )}
+          {!isUser && isLast && !loading && !speaking && chatSettings?.suggestions && message.suggestions.length > 0 && (
             <div className="ops-suggestions" role="group" aria-label="Suggested questions">
               <span aria-hidden="true">You can ask</span>
               {message.suggestions.map(suggestion => <button key={suggestion} type="button" onClick={() => submitMessage(suggestion)}>{suggestion}</button>)}
@@ -852,12 +1141,12 @@ const OpsAgentScreen = ({ onNavigate, onDataChanged, orders = [], products = [],
 
   return (
     <div
-      className={`ops-agent-page ${dragOver ? 'is-dragover' : ''}`.trim()}
+      className={`ops-agent-page ${small ? 'is-small' : ''} ${dragOver ? 'is-dragover' : ''}`.trim()}
       onDragOver={event => { event.preventDefault(); setDragOver(true); }}
       onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget)) setDragOver(false); }}
       onDrop={handleDrop}
     >
-      {railOpen && <button type="button" className="ops-rail-scrim" aria-label="Close conversations" onClick={() => setRailOpen(false)}/>}
+      {!small && <>{railOpen && <button type="button" className="ops-rail-scrim" aria-label="Close conversations" onClick={() => setRailOpen(false)}/>}
       <aside className={`ops-agent-rail ${railOpen ? 'is-mobile-open' : ''}`.trim()} aria-label="Ops Agent conversations">
         <button type="button" className="ops-new-chat-btn" onClick={startNewChat}><Plus size={16} strokeWidth={2.2}/>New chat</button>
         <div className="ops-rail-body">
@@ -870,26 +1159,35 @@ const OpsAgentScreen = ({ onNavigate, onDataChanged, orders = [], products = [],
             <div className="ops-rail-empty">Past conversations will appear here.</div>
           ) : threads.map(thread => (
             <div key={thread.id} className={`ops-thread-item ${activeThreadId === thread.id ? 'is-active' : ''}`.trim()}>
-              <button type="button" className="ops-thread-btn" onClick={() => openThread(thread.id)} title={thread.title}>{thread.title}</button>
-              <button type="button" className="ops-thread-del" onClick={() => deleteThread(thread.id)} title="Delete conversation" aria-label={`Delete ${thread.title}`}><X size={13} strokeWidth={2.2}/></button>
+              <button type="button" className="ops-thread-btn" onClick={() => openThread(thread.id)} title={thread.title}><span>{thread.title}</span>{thread.waiting && <small>Waiting for you</small>}</button>
+              <button type="button" className={`ops-thread-del${deleting === thread.id ? ' is-sure' : ''}`} onClick={() => deleteThread(thread.id)} onBlur={() => setDeleting(null)} title="Delete chat" aria-label={`${deleting === thread.id ? 'Yes, delete' : 'Delete'} ${thread.title}`}>{deleting === thread.id ? 'Delete' : <X size={13} strokeWidth={2.2}/>}</button>
             </div>
           ))}
         </div>
         <button type="button" className="ops-rail-settings-link" onClick={() => openSettingsPage('assistant')}><Settings size={14} strokeWidth={2}/>Memory and settings</button>
-      </aside>
+      </aside></>}
 
-      <section className={`ops-agent-main ${isEmpty ? 'is-empty' : ''}`.trim()} aria-label="Omnifill Ops Agent chat">
-        <div className="ops-mobile-bar">
-          <button type="button" className="ops-btn" onClick={() => setRailOpen(true)}><MessageSquare size={14} strokeWidth={2}/>Chats</button>
-          <button type="button" className="ops-btn" onClick={startNewChat}><Plus size={14} strokeWidth={2.2}/>New chat</button>
-        </div>
+      <section className={`ops-agent-main ${isEmpty ? 'is-empty' : ''}`.trim()} aria-label="Ops Agent chat">
+        {small && (
+          <div className="ops-small-bar">
+            {!isEmpty && <PilotLogo size={26}/>}<b>Ops Agent</b>
+            {!isEmpty ? <OfLink onClick={startNewChat}>New chat</OfLink> : desk && threads[0] && <OfLink onClick={() => openThread(threads[0].id)}>Last chat</OfLink>}
+            {onClose && <button type="button" className="of-icon ops-small-close" aria-label="Close chat" onClick={onClose}><X size={18} strokeWidth={1.8}/></button>}
+          </div>
+        )}
+        {!small && <div className="ops-mobile-bar">
+          <OfButton Icon={MessageSquare} onClick={() => setRailOpen(true)}>Chats</OfButton>
+          <OfButton Icon={Plus} onClick={startNewChat}>New chat</OfButton>
+        </div>}
         {isEmpty ? (
           <div className="ops-welcome">
-            <h1><PilotLogo size={44}/><span>{uploadMode ? 'Upload your order file' : 'What needs doing?'}</span></h1>
+            {small
+              ? <div className="ops-small-intro"><OpsBot size={52} mood={input.trim() ? 'listening' : 'idle'}/>{desk ? desk.intro : <><b>Just tell me the rules</b>I set them for {rule.name}. I also remember what you told me in the main chat.</>}</div>
+              : <h1><OpsBot size={56} mood={input.trim() ? 'listening' : 'idle'}/><span>{uploadMode ? 'Upload your order file' : 'What needs doing?'}</span></h1>}
             {uploadMode && (
               <div className="ops-upload">
                 <p>Ops Agent works out the columns and shows you the orders before adding them.</p>
-                <button type="button" className={`ops-btn${attachedFiles.length ? '' : ' is-primary'}`} onClick={() => fileInputRef.current?.click()}><Upload size={16} strokeWidth={2}/>{attachedFiles.length ? 'Add another file' : 'Choose file'}</button>
+                <OfButton primary={!attachedFiles.length} Icon={Upload} onClick={() => fileInputRef.current?.click()}>{attachedFiles.length ? 'Add another file' : 'Choose file'}</OfButton>
               </div>
             )}
             {composer}
@@ -899,13 +1197,14 @@ const OpsAgentScreen = ({ onNavigate, onDataChanged, orders = [], products = [],
                 <ul>{OPS_UPLOAD_EXAMPLES.map(example => <li key={example}>{example}</li>)}</ul>
               </div>
             ) : <div className="ops-starters">
-              {OPS_STARTERS.map(({ Icon, text, attach }) => (
+              {(desk?.starters || (small ? opsRuleStarters(rule, products) : OPS_STARTERS)).map(({ Icon, text, attach, onClick }) => (
                 <button
                   key={text}
                   type="button"
                   onClick={() => {
+                    if (onClick) { onClick(); return; }
                     if (!attach) { submitMessage(text); return; }
-                    setInput(`${text}: `);
+                    if (desk) fileMessageRef.current = text; else setInput(`${text}: `);
                     fileInputRef.current?.click();
                   }}
                 >
@@ -916,7 +1215,14 @@ const OpsAgentScreen = ({ onNavigate, onDataChanged, orders = [], products = [],
           </div>
         ) : (
           <>
-            <div ref={streamRef} className="ops-agent-stream">
+            <div
+              ref={streamRef}
+              className="ops-agent-stream"
+              onScroll={event => {
+                const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
+                atBottomRef.current = scrollHeight - scrollTop - clientHeight < 60;
+              }}
+            >
               <div className="ops-agent-stream-inner">
                 {messagesLoading ? (
                   <>
@@ -934,9 +1240,9 @@ const OpsAgentScreen = ({ onNavigate, onDataChanged, orders = [], products = [],
                   </section>
                 )}
                 {loading && (
-                  <div className="ops-msg is-assistant" role="status" aria-label="Ops Agent is working">
-                    <div className="ops-msg-avatar"><PilotLogo size={32}/></div>
-                    <div className="ops-typing"><span/><span/><span/></div>
+                  <div className="ops-msg is-assistant is-waiting" role="status">
+                    <div className="ops-msg-avatar"><OpsBot size={small ? 24 : 40} mood={readingFile ? 'reading' : 'thinking'}/></div>
+                    <div className="ops-thinking">{slow ? 'Still working on it' : readingFile ? `Reading ${readingFile}` : 'Thinking'}</div>
                   </div>
                 )}
               </div>

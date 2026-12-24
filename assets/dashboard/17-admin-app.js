@@ -1,358 +1,160 @@
 // ─── ADMIN APP ─────────────────────────────────────────────────
-const ADMIN_VALID_SCREENS = ['home', 'users', 'partners', 'support', 'delivery-logs', 'ocf', 'settings'];
-
-const adminPathToScreen = pathname => {
-  const segment = pathname.replace(/^\//, '').split('/')[0];
-  if (!segment || segment === 'admin.html') return 'home';
-  return ADMIN_VALID_SCREENS.includes(segment) ? segment : 'home';
-};
-
 const ADMIN_NAV = [
-  { id:'home', label:'Overview', Icon: Home },
-  { id:'users', label:'Users', Icon: Users, summaryKey:'users' },
-  { id:'partners', label:'Partner Users', Icon: Truck, summaryKey:'partners' },
-  { id:'support', label:'Support Inbox', Icon: ShieldCheck, summaryKey:'unansweredTickets' },
-  { id:'delivery-logs', label:'Delivery Logs', Icon: Truck },
-  { id:'ocf', label:'OCF Review', Icon: SlidersHorizontal },
-  { id:'settings', label:'Settings', Icon: Settings },
+  [
+    { id:'home', label:'Home', Icon:Home },
+    { id:'support', label:'Messages', Icon:MessageSquare },
+    { id:'users', label:'Sellers', Icon:Users },
+    { id:'partners', label:'Warehouses', Icon:Warehouse },
+  ],
+  [
+    { id:'delivery-logs', label:'Deliveries', Icon:Truck },
+    { id:'ocf', label:'Import words', Icon:BookOpen },
+  ],
 ];
-
-const ADMIN_SCREEN_META = {
-  home: { title:'Overview', eyebrow:'Command center' },
-  users: { title:'Users', eyebrow:'Accounts' },
-  partners: { title:'Partner Users', eyebrow:'Fulfillment network' },
-  support: { title:'Support Inbox', eyebrow:'Customer operations' },
-  'delivery-logs': { title:'Delivery Logs', eyebrow:'Fulfillment audit' },
-  ocf: { title:'OCF Review', eyebrow:'Normalization' },
-  settings: { title:'Admin Settings', eyebrow:'Security' },
+const ADMIN_NAV_FOOT = [{ id:'settings', label:'Settings', Icon:Settings }];
+const ADMIN_SCREENS = [...ADMIN_NAV.flat(), ...ADMIN_NAV_FOOT];
+const adminScreenFromPath = () => {
+  const id = window.location.pathname.split('/')[1];
+  return ADMIN_SCREENS.some(screen => screen.id === id) ? id : 'home';
 };
 
-const useAdminVersion = () => {
-  const [version, setVersion] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      for (const path of ['/version.json', '/api/version']) {
-        try {
-          const res = await fetch(path, { cache:'no-store' });
-          if (!res.ok) continue;
-          const data = await res.json();
-          if (active && data?.version) {
-            setVersion(data.version);
-            return;
-          }
-        } catch {}
-      }
-    };
-    load();
-    return () => { active = false; };
-  }, []);
-
-  return version;
-};
-
-const useAdminSummary = isAdmin => {
-  const [summary, setSummary] = useState(null);
-  const [loading, setLoading] = useState(false);
-
-  const load = useCallback(async ({ quiet = false } = {}) => {
-    if (!isAdmin) {
-      setSummary(null);
-      setLoading(false);
-      return;
-    }
-    if (!quiet) setLoading(true);
-    const { ok, data } = await api('GET', '/api/admin/sidebar-summary');
-    if (ok) setSummary(data || {});
-    setLoading(false);
-  }, [isAdmin]);
-
-  useEffect(() => {
-    let timer = null;
-    load();
-    if (isAdmin) {
-      timer = setInterval(() => load({ quiet:true }), 30000);
-      const refresh = () => load({ quiet:true });
-      window.addEventListener('focus', refresh);
-      window.addEventListener('omnifill:admin-summary-refresh', refresh);
-      return () => {
-        if (timer) clearInterval(timer);
-        window.removeEventListener('focus', refresh);
-        window.removeEventListener('omnifill:admin-summary-refresh', refresh);
-      };
-    }
-    return () => {};
-  }, [isAdmin, load]);
-
-  return { summary, loading, refresh: load };
-};
-
-const AdminAuthScreen = props => <AuthScreen {...props} portal="admin"/>;
-
-const AdminNoAccessScreen = ({ user, onLogout }) => (
-  <div style={{ minHeight:'100vh', background:'#F8F9FA', display:'flex', alignItems:'center', justifyContent:'center', padding:24 }}>
-    <div style={{ width:'100%', maxWidth:460, background:'#fff', border:'1px solid #E5E7EB', borderRadius:12, padding:28, textAlign:'center', boxShadow:'0 4px 24px rgba(15,23,42,0.06)' }}>
-      <div style={{ width:44, height:44, borderRadius:10, background:'#FEF2F2', color:'#DC2626', display:'inline-flex', alignItems:'center', justifyContent:'center', marginBottom:14 }}><Lock size={21} strokeWidth={2}/></div>
-      <h1 style={{ margin:'0 0 8px', color:'#111827', fontSize:20, fontWeight:900 }}>Admin access required</h1>
-      <p style={{ margin:'0 0 20px', color:'#6B7280', fontSize:13, lineHeight:1.55 }}>
-        {user?.email || 'This account'} is signed in, but it is not listed as an Omnifill admin.
-      </p>
-      <div style={{ display:'flex', justifyContent:'center', gap:10, flexWrap:'wrap' }}>
-        <a href="https://dashboard.omnifill.net" style={{ background:'#F3F4F6', color:'#374151', borderRadius:8, padding:'10px 12px', fontSize:13, fontWeight:900, textDecoration:'none' }}>Open dashboard</a>
-        <button onClick={onLogout} style={{ background:'#006FDD', color:'#fff', border:'none', borderRadius:8, padding:'10px 12px', fontSize:13, fontWeight:900, cursor:'pointer' }}>Sign out</button>
-      </div>
-    </div>
-  </div>
-);
-
-const AdminHomeScreen = ({ summary, loading, onNavigate, onRefresh }) => {
-  const metrics = [
-    { label:'Users', value:summary?.users, screen:'users', Icon:Users, detail:'Billing and account access' },
-    { label:'Partner users', value:summary?.partners, screen:'partners', Icon:Truck, detail:'Warehouse portal workspaces' },
-    { label:'Support waiting', value:summary?.unansweredTickets, screen:'support', Icon:ShieldCheck, detail:'Customer questions to review' },
-  ];
-  const workflows = [
-    { title:'Audit fulfillment delivery', description:'Review API, SFTP, and CSV events without exposing secrets.', screen:'delivery-logs', Icon:Truck },
-    { title:'Review normalization rules', description:'Approve OCF aliases and keep raw commerce data moving cleanly into exports.', screen:'ocf', Icon:SlidersHorizontal },
-    { title:'Manage admin security', description:'Use account-level 2FA settings for the admin identity signed into this portal.', screen:'settings', Icon:Lock },
-  ];
-  const supportWaiting = Number(summary?.unansweredTickets || 0);
-
-  return (
-    <div className="dash-page-scroll workspace-page admin-page">
-      <section className="admin-home-hero">
-        <div className="admin-home-hero-copy">
-          <div className="admin-eyebrow">Omnifill operations</div>
-          <h1>Admin command center</h1>
-          <p>
-            Monitor accounts, partner access, customer support, fulfillment delivery logs, and the normalization queue from one operational workspace.
-          </p>
-          <div className="admin-home-actions">
-            <button onClick={() => onNavigate('support')} className="admin-primary-action">
-              <ShieldCheck size={15} strokeWidth={2}/>{supportWaiting > 0 ? `Open ${supportWaiting} waiting` : 'Open support'}
-            </button>
-            <button onClick={() => onRefresh()} disabled={loading} className="admin-secondary-action">
-              <RefreshCw size={15} strokeWidth={2} className={loading ? 'admin-spin-icon' : ''}/>{loading ? 'Refreshing' : 'Refresh data'}
-            </button>
-          </div>
-        </div>
-        <figure className="admin-home-hero-image" aria-hidden="true">
-          <picture>
-            <source type="image/webp" srcSet="/assets/stock/warehouse_2-1800.webp"/>
-            <img src="/assets/stock/warehouse_2.jpg" alt="" width="1800" height="1204" decoding="async"/>
-          </picture>
-        </figure>
-      </section>
-
-      <div className="admin-metric-grid">
-        {metrics.map(card => {
-          const Icon = card.Icon;
-          return (
-            <button key={card.label} onClick={() => onNavigate(card.screen)} className="admin-metric-card">
-              <span className="admin-metric-icon"><Icon size={19} strokeWidth={2}/></span>
-              <span className="admin-metric-body">
-                <span className="admin-metric-label">{card.label}</span>
-                <span className="admin-metric-value">{loading ? <SkeletonPill width={46} height={25}/> : (card.value ?? 0)}</span>
-                <span className="admin-metric-detail">{card.detail}</span>
-              </span>
-              <ArrowRight className="admin-metric-arrow" size={16} strokeWidth={2}/>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="admin-overview-grid">
-        <section className="dash-panel workspace-panel-flat admin-workflow-panel">
-          <div className="dash-panel-header admin-panel-header">
-            <div>
-              <h2>Primary workflows</h2>
-              <p>Fast paths for the admin tasks that affect fulfillment handoff.</p>
-            </div>
-          </div>
-          <div className="admin-workflow-list">
-            {workflows.map(item => {
-              const Icon = item.Icon;
-              return (
-                <button key={item.title} onClick={() => onNavigate(item.screen)} className="admin-workflow-row">
-                  <span className="admin-workflow-icon"><Icon size={18} strokeWidth={2}/></span>
-                  <span className="admin-workflow-copy">
-                    <strong>{item.title}</strong>
-                    <span>{item.description}</span>
-                  </span>
-                  <ArrowRight size={16} strokeWidth={2}/>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        <section className="dash-panel workspace-panel-flat admin-focus-panel">
-          <div className="admin-focus-image" aria-hidden="true">
-            <img src="/assets/stock/truck_2-1800.webp" alt="" width="1800" height="1013" decoding="async"/>
-          </div>
-          <div className="admin-focus-copy">
-            <div className="admin-eyebrow">Operational focus</div>
-            <h2>Keep warehouse handoffs clean</h2>
-            <p>
-              Use delivery logs and OCF review together: one shows what reached partners, the other improves the records that get sent next time.
-            </p>
-            <button onClick={() => onNavigate('delivery-logs')} className="admin-text-action">
-              View delivery logs <ArrowRight size={14} strokeWidth={2}/>
-            </button>
-          </div>
-        </section>
-      </div>
-    </div>
-  );
-};
-
-const AdminSidebar = ({ active, onNavigate, user, onLogout, summary, summaryLoading }) => {
-  const version = useAdminVersion();
-
-  const summaryCount = item => {
-    if (!item.summaryKey || !summary) return null;
-    const count = Number(summary[item.summaryKey]);
-    return Number.isFinite(count) ? count : null;
+const AdminHomeScreen = ({ waiting, onNavigate }) => {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(false);
+  const [openUser, setOpenUser] = useState(null);
+  const [openLog, setOpenLog] = useState(null);
+  const load = async () => {
+    const [users, partners, logs, words] = await Promise.all(['users', 'partners', 'fulfillment-logs?limit=300', 'ocf'].map(path => api('GET', `/api/admin/${path}`)));
+    if (![users, partners, logs, words].every(result => result.ok)) { setError(true); return; }
+    setError(false);
+    setData({ users:users.data.users, partners:partners.data, logs:logs.data.logs, words:words.data.summary.needsReview });
   };
+  useEffect(() => { load().catch(() => setError(true)); }, []);
+  if (!data) return <OfPage><OfHead title="Home"/><p className={error ? 'of-bad' : 'of-muted'} style={{ paddingTop:18 }}>{error ? 'Not everything could be loaded. Reload the page.' : 'Loading'}</p></OfPage>;
 
+  const recent = (value, days) => new Date(`${String(value || '').replace(' ', 'T')}Z`).getTime() > Date.now() - days * 86400000;
+  const failed = data.logs.filter(log => log.status === 'error' && recent(log.createdAt, 7));
+  const overdue = data.users.filter(user => adminPlanOf(user) === 'past_due');
+  const orders = data.users.reduce((sum, user) => sum + user.orderCount, 0);
+  const paying = data.users.filter(user => ['pro_monthly', 'pro_yearly', 'referred', 'custom'].includes(adminPlanOf(user))).length;
+  const joined = data.users.filter(user => recent(user.createdAt, 30)).length;
+  const todo = [
+    waiting > 0 && { id:'support', Icon:MessageSquare, title:`${ofPlural(waiting, 'message')} to answer`, label:'Answer' },
+    failed.length > 0 && { id:'delivery-logs', Icon:Truck, title:`${ofPlural(failed.length, 'failed delivery', 'failed deliveries')} this week`, label:'See them' },
+    overdue.length > 0 && { id:'users', Icon:CreditCard, title:`${ofPlural(overdue.length, 'account')} with an overdue payment`, label:'See them' },
+    data.words > 0 && { id:'ocf', Icon:BookOpen, title:`${ofPlural(data.words, 'new word')} in imported files`, label:'Explain' },
+  ].filter(Boolean);
   return (
-    <aside className="admin-sidebar">
-      <div className="admin-sidebar-brand">
-        <button onClick={() => onNavigate('home')} className="admin-brand-button">
-          <Logo size={18}/>
-        </button>
-        <div className="admin-sidebar-label">Admin portal</div>
-      </div>
-      <nav className="admin-sidebar-nav" aria-label="Admin navigation">
-        <div className="admin-sidebar-section">
-          <ShieldCheck size={11} strokeWidth={2}/>
-          <span>Operations</span>
-        </div>
-        {ADMIN_NAV.map(item => {
-          const activeItem = active === item.id;
-          const count = summaryCount(item);
-          return (
-            <button key={item.id} onClick={() => onNavigate(item.id)} className={`admin-nav-button${activeItem ? ' is-active' : ''}`}>
-              <span className="admin-nav-icon"><item.Icon size={16} strokeWidth={1.8}/></span>
-              <span className="admin-nav-label">{item.label}</span>
-              {item.summaryKey && summaryLoading && count === null && <SkeletonPill width={22} height={16} style={{ flexShrink:0, opacity:0.34 }}/>}
-              {count !== null && <span className="admin-nav-count">{count}</span>}
-            </button>
-          );
-        })}
-      </nav>
-      <div className="admin-sidebar-footer">
-        <a href="https://dashboard.omnifill.net" className="admin-sidebar-link">
-          <ExternalLink size={13} strokeWidth={1.8}/> Merchant dashboard
-        </a>
-        <div className="admin-sidebar-user">
-          <span className="admin-sidebar-user-icon">
-            <UserCircle size={16} strokeWidth={1.8}/>
-          </span>
-          <span className="admin-sidebar-user-copy">
-            <span>Signed in as</span>
-            <strong title={user?.email || undefined}>{user?.email || 'Admin'}</strong>
-          </span>
-        </div>
-        <button onClick={onLogout} className="admin-sidebar-link admin-sidebar-button">
-          <LogOut size={13} strokeWidth={1.8}/> Sign out
-        </button>
-        <div className="admin-sidebar-version">
-          {version ? `Omnifill v${version}` : 'Omnifill'}
-        </div>
-      </div>
-    </aside>
+    <OfPage>
+      <OfHead title={todo.length ? `${ofPlural(todo.length, 'thing')} to look at` : 'All quiet'}/>
+      <OfStats items={[
+        { label:'Sellers', value:data.users.length, note:joined ? `${joined} new in 30 days` : 'none new in 30 days', onClick:() => onNavigate('users') },
+        { label:'On Business', value:paying, note:'paying or given', onClick:() => onNavigate('users') },
+        { label:'Warehouses', value:data.partners.summary.total, note:ofPlural(data.partners.partners.reduce((sum, partner) => sum + partner.activeClients, 0), 'connected client'), onClick:() => onNavigate('partners') },
+        { label:'Orders', value:orders, note:'in all accounts' },
+      ]}/>
+      {todo.length > 0 && (
+        <section className="of-section">
+          <h2>To look at</h2>
+          {todo.map(item => <OfRow key={item.id} Icon={item.Icon} title={item.title} onClick={() => onNavigate(item.id)}><span className="of-link">{item.label}</span><ChevronRight size={18} strokeWidth={1.8}/></OfRow>)}
+        </section>
+      )}
+      <section className="of-section">
+        <div className="of-section-head"><h2>Newest sellers</h2><OfLink onClick={() => onNavigate('users')}>All sellers</OfLink></div>
+        <AdminUserTable users={data.users.slice(0, 5)} onOpen={setOpenUser}/>
+      </section>
+      {data.logs.length > 0 && (
+        <section className="of-section">
+          <div className="of-section-head"><h2>Latest deliveries</h2><OfLink onClick={() => onNavigate('delivery-logs')}>All deliveries</OfLink></div>
+          <DeliveryTable logs={data.logs.slice(0, 5)} onOpen={setOpenLog}/>
+        </section>
+      )}
+      {openUser && <AdminUserPopup user={openUser} onClose={() => setOpenUser(null)} onSaved={() => { setOpenUser(null); load(); }}/>}
+      {openLog && <DeliveryPopup log={openLog} onClose={() => setOpenLog(null)}/>}
+    </OfPage>
   );
 };
 
 const AdminSettingsScreen = ({ user, onUserChange }) => (
-  <div className="dash-page-scroll workspace-page">
-    <div className="dash-panel workspace-panel-flat" style={{ marginBottom:14 }}>
-      <div className="dash-panel-header">
-        <h1 className="dash-page-title">Admin Settings</h1>
-        <p className="dash-page-subtitle" style={{ maxWidth:760 }}>Security settings are account-level and apply to every Omnifill portal this account can access.</p>
-      </div>
-    </div>
-    <TwoFactorSettingsPanel user={user} onUserChange={onUserChange}/>
-  </div>
+  <OfPage>
+    <OfHead title="Settings"/>
+    <section className="of-section">
+      <h2>Your sign-in</h2>
+      <OfRow title="Email" detail={user.email}/>
+      <OfRow title="Password" detail={user.passwordConfigured ? 'You can sign in with your email and password.' : 'You sign in with Google.'}/>
+      <TwoFactorSettingsPanel user={user} onUserChange={onUserChange}/>
+    </section>
+  </OfPage>
 );
 
 const AdminDashboard = ({ user, onLogout, onUserChange }) => {
-  const [screen, setScreen] = useState(() => adminPathToScreen(window.location.pathname));
-  const { summary, loading:summaryLoading, refresh } = useAdminSummary(!!user?.isAdmin);
+  const [screen, setScreen] = useState(adminScreenFromPath);
+  const [summary, setSummary] = useState({});
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const contentRef = useRef(null);
 
   useEffect(() => {
-    const onPopState = () => setScreen(adminPathToScreen(window.location.pathname));
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    const load = () => { if (!document.hidden) api('GET', '/api/admin/sidebar-summary').then(({ ok, data }) => { if (ok) setSummary(data); }).catch(() => {}); };
+    const onPop = () => setScreen(adminScreenFromPath());
+    load();
+    const timer = window.setInterval(load, 60000);
+    window.addEventListener('omnifill:admin-summary-refresh', load);
+    window.addEventListener('popstate', onPop);
+    return () => { window.clearInterval(timer); window.removeEventListener('omnifill:admin-summary-refresh', load); window.removeEventListener('popstate', onPop); };
   }, []);
 
-  useEffect(() => {
-    const current = adminPathToScreen(window.location.pathname);
-    if (current !== screen) {
-      history.pushState({}, '', screen === 'home' ? '/' : `/${screen}`);
-    }
-  }, [screen]);
-
-  const meta = ADMIN_SCREEN_META[screen] || ADMIN_SCREEN_META.home;
-  const screenMap = {
-    home: <AdminHomeScreen summary={summary} loading={summaryLoading} onNavigate={setScreen} onRefresh={refresh}/>,
-    users: <AdminUsersScreen/>,
-    partners: <AdminPartnersScreen/>,
-    support: <SupportScreen user={user} screen={screen} orders={[]} products={[]} adminMode={true}/>,
-    'delivery-logs': <AdminDeliveryLogsScreen/>,
-    ocf: <AdminOcfScreen/>,
-    settings: <AdminSettingsScreen user={user} onUserChange={onUserChange}/>,
+  const navigate = id => {
+    if (id !== screen) window.history.pushState({}, '', id === 'home' ? '/' : `/${id}`);
+    setScreen(id);
+    setMobileOpen(false);
+    if (contentRef.current) contentRef.current.scrollTop = 0;
   };
-
+  const waiting = Number(summary.unansweredTickets || 0);
+  const content = {
+    home:() => <AdminHomeScreen waiting={waiting} onNavigate={navigate}/>,
+    support:() => <SupportScreen user={user} screen={screen} adminMode/>,
+    users:() => <AdminUsersScreen/>,
+    partners:() => <AdminPartnersScreen/>,
+    'delivery-logs':() => <AdminDeliveryLogsScreen/>,
+    ocf:() => <AdminOcfScreen/>,
+    settings:() => <AdminSettingsScreen user={user} onUserChange={onUserChange}/>,
+  }[screen];
   return (
-    <div className="admin-shell">
-      <AdminSidebar active={screen} onNavigate={setScreen} user={user} onLogout={onLogout} summary={summary} summaryLoading={summaryLoading}/>
-      <div className="admin-main">
-        <header className="admin-topbar">
-          <a href="https://omnifill.net" className="admin-topbar-home">
-            <ChevronLeft size={13} strokeWidth={2}/> Homepage
-          </a>
-          <div className="admin-topbar-context">
-            <span>{meta.eyebrow}</span>
-            <strong>{meta.title}</strong>
-          </div>
-          <div className="admin-topbar-user">
-            <span>Admin Portal</span>
-            <strong title={user.email}>{user.email}</strong>
-          </div>
-        </header>
-        <div data-dashboard-content="true" style={{ flex:1, overflow:screen === 'support' ? 'hidden' : 'auto' }}>
-          {screenMap[screen] || screenMap.home}
-        </div>
-      </div>
-    </div>
+    <OfFrame
+      side="admin" title={ADMIN_SCREENS.find(item => item.id === screen).label} contentRef={contentRef} mobileOpen={mobileOpen} onMobile={setMobileOpen}
+      top={<button type="button" onClick={() => navigate('support')}>{waiting ? `${ofPlural(waiting, 'message')} to answer` : 'No messages waiting'}</button>}
+      sidebar={(
+        <OfSidebar brand={<OfBrand src="/assets/logo.webp" colors={['#73D04B', '#3B9BFF']} label="Admin"/>} nav={ADMIN_NAV} foot={ADMIN_NAV_FOOT} screen={screen} onNavigate={navigate}
+          user={user} onLogout={onLogout} mobileOpen={mobileOpen} counts={{ support:[waiting, ofPlural(waiting, 'message to answer', 'messages to answer')] }}
+          links={<a className="of-side-small" href="https://dashboard.omnifill.net">Open the seller dashboard</a>}/>
+      )}
+    >{content()}</OfFrame>
   );
 };
 
-const AdminFullScreenLoader = () => (
-  <div style={{ minHeight:'100vh', display:'flex', alignItems:'center', justifyContent:'center', background:'radial-gradient(circle at 50% 42%, #FFFFFF 0%, #F8F9FA 52%, #EEF6FF 100%)', color:'#1A1A2E' }}>
-    <div style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:18 }}>
-      <img src="/assets/logo-loader.webp" alt="" decoding="async" style={{ width:122, height:122, objectFit:'contain' }}/>
-      <div style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:10 }}>
-        <div style={{ fontSize:24, fontWeight:800, lineHeight:1, userSelect:'none' }}>
-          <span style={{ color:'#73D04B' }}>Omni</span><span style={{ color:'#006FDD' }}>fill</span>
-        </div>
-        <div style={{ color:'#6B7280', fontSize:13, fontWeight:800 }}>Loading admin portal</div>
-      </div>
-    </div>
+const AdminLoading = () => (
+  <div style={{ minHeight:'100vh', display:'grid', placeItems:'center', background:'#fff' }} role="status" aria-label="Loading">
+    <img src="/assets/logo-loader.webp" alt="" style={{ width:96, height:96, objectFit:'contain' }}/>
   </div>
 );
 
 const AdminApp = () => {
-  const { user, loading, login, verifyEmail, verifyMfa, transferAuth, resendVerification, forgotPassword, resetPassword, logout, refreshAuth } = useAuth();
-
-  if (loading) return <AdminFullScreenLoader/>;
-  if (!user) return <AdminAuthScreen onLogin={login} onVerifyEmail={verifyEmail} onVerifyMfa={verifyMfa} onTransferAuth={transferAuth} onResendVerification={resendVerification} onForgotPassword={forgotPassword} onResetPassword={resetPassword}/>;
-  if (!user.isAdmin) return <AdminNoAccessScreen user={user} onLogout={logout}/>;
-
-  return <AdminDashboard user={user} onLogout={logout} onUserChange={refreshAuth}/>;
+  const auth = useAuth();
+  const { user } = auth;
+  if (auth.loading) return <AdminLoading/>;
+  if (!user) return <AuthScreen portal="admin" onLogin={auth.login} onVerifyEmail={auth.verifyEmail} onVerifyMfa={auth.verifyMfa} onTransferAuth={auth.transferAuth} onResendVerification={auth.resendVerification} onForgotPassword={auth.forgotPassword} onResetPassword={auth.resetPassword}/>;
+  if (!user.isAdmin) {
+    return (
+      <OfPage>
+        <div className="of-stack is-narrow">
+          <h1>This page is for Omnifill admins</h1>
+          <p>{user.email} is not one of them.</p>
+          <div className="of-inline is-wide"><a className="of-btn is-wide" href="https://dashboard.omnifill.net">Open the seller dashboard<ArrowRight size={18}/></a><OfLink Icon={LogOut} onClick={auth.logout}>Sign out</OfLink></div>
+        </div>
+      </OfPage>
+    );
+  }
+  return <AdminDashboard user={user} onLogout={auth.logout} onUserChange={auth.refreshAuth}/>;
 };
 
 ReactDOM.createRoot(document.getElementById('root')).render(<AdminApp/>);

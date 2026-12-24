@@ -3,8 +3,9 @@ const EXPORT_RULE_INITIAL = {
   name: '',
   destination: '',
   active: true,
-  criteria: { productIds: [], sources: [], countries: [], states: [], paidOnly: true, excludeRouted: true, datePreset: '', dateFrom: '', dateTo: '', minQuantity: '', maxQuantity: '', requireProduct: false, requireShippingAddress: false },
+  criteria: { productIds: [], sources: [], countries: [], states: [], paidOnly: true, excludeRouted: true, datePreset: '', dateFrom: '', dateTo: '', minQuantity: '', maxQuantity: '', notProductIds: [], notSources: [], postalCodes: [], notPostalCodes: [], minValue: '', maxValue: '', valueCurrency: '', minWeight: '', maxWeight: '', requireProduct: false, requireShippingAddress: false },
   mapping: EXPORT_PROFILES[0].mapping.map(([header, field]) => ({ header, field })),
+  separator: 'comma',
 };
 
 const COUNTRY_GROUPS = [
@@ -51,11 +52,11 @@ const ALL_COUNTRIES = COUNTRY_GROUPS.flatMap(group => group.countries.map(([code
 const ALL_COUNTRY_CODES = ALL_COUNTRIES.map(country => country.code);
 const EU_COUNTRY_CODES = ['AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IE','IT','LV','LT','LU','MT','NL','PL','PT','RO','SK','SI','ES','SE'];
 const EXPORT_REGION_SHORTCUTS = [
-  { name:'European Union', flag:'eu', codes:EU_COUNTRY_CODES },
-  { name:'United States', flag:'us', codes:['US'] },
+  { name:'European Union', short:'EU', flag:'eu', codes:EU_COUNTRY_CODES },
+  { name:'United States', short:'US', flag:'us', codes:['US'] },
   { name:'Canada', flag:'ca', codes:['CA'] },
   { name:'Australia', flag:'au', codes:['AU'] },
-  { name:'United Kingdom', flag:'gb', codes:['GB'] },
+  { name:'United Kingdom', short:'UK', flag:'gb', codes:['GB'] },
 ];
 const NO_PRODUCTS_SELECTED = '__NONE__';
 const NO_COUNTRIES_SELECTED = '__NONE__';
@@ -172,7 +173,7 @@ const ExportBatchList = ({ ruleId, shipping, refreshKey, onChanged, onError }) =
             : <span className="of-warn">Downloaded, {ofPlural(batch.openCount, 'order')} not marked as sent</span>}</>}
         >
           {!batch.sent && <OfButton disabled={busy} onClick={() => run(batch, 'mark-sent', data => onChanged(`${ofPlural(data.orderCount, 'order')} marked as sent.`))}>Mark as sent</OfButton>}
-          {batch.canUndo && <OfLink disabled={busy} title={batch.method === 'partner' ? 'Possible until the warehouse picks it up' : 'For a file that never reached the warehouse'} onClick={() => run(batch, 'undo', data => onChanged(`Undone. ${ofPlural(data.orderCount, 'order')} can be sent again.`))}>Undo</OfLink>}
+          {batch.canUndo && <OfLink disabled={busy} title={batch.method === 'partner' ? 'Possible until the warehouse picks it up' : 'For a file that never reached the warehouse'} onClick={() => run(batch, 'undo', data => onChanged(`Undone. ${ofPlural(data.orderCount, 'order')} can be sent again.${data.autoStopped ? ' Automatic sending is off now.' : ''}`))}>Undo</OfLink>}
           <OfLink Icon={Download} disabled={busy} onClick={() => run(batch, 'csv', data => saveTextFile(data.csv, data.filename))}>Download again</OfLink>
         </OfRow>
       ))}
@@ -413,7 +414,25 @@ const ExportInvoiceBatch = ({ rule, onClose, onNavigate, onComplete }) => {
   );
 };
 
-const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrdersChanged, onNavigate }) => {
+// The Ops Agent can save rules while the form next to it has unsaved picks. Picks it did not touch stay.
+const keepUnsavedPicks = (form, before, saved) => {
+  const changed = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
+  const next = { ...saved, criteria:{ ...saved.criteria } };
+  for (const key of ['name', 'destination', 'mapping', 'separator']) if (changed(form[key], before[key]) && !changed(saved[key], before[key])) next[key] = form[key];
+  if (saved.criteria.takesRest !== before.criteria.takesRest) return next;
+  for (const key of Object.keys(saved.criteria)) if (changed(form.criteria[key], before.criteria[key]) && !changed(saved.criteria[key], before.criteria[key])) next.criteria[key] = form.criteria[key];
+  return next;
+};
+
+const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrdersChanged, onNavigate, agentProps = {} }) => {
+  // /warehouses?rules=12 is the export rules page of one warehouse.
+  const [openFilter, setOpenFilter] = useState('countries');
+  const [addedFilters, setAddedFilters] = useState([]);
+  const [openNots, setOpenNots] = useState({});
+  const [rulesPageId] = useState(() => Number(new URLSearchParams(window.location.search).get('rules')) || null);
+  // /warehouses?format=12 is its file format page.
+  const [formatPageId] = useState(() => Number(new URLSearchParams(window.location.search).get('format')) || null);
+  const [chatOpen, setChatOpen] = useState(false);
   const [rules, setRules] = useState([]);
   const [fields, setFields] = useState(EXPORT_FIELD_DEFS.map(f => ({ key:f.key, label:f.label })));
   const [selectedId, setSelectedId] = useState(null);
@@ -427,9 +446,8 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
   const [createError, setCreateError] = useState('');
   const [csvFormats, setCsvFormats] = useState([]);
   const [csvFormatsLoading, setCsvFormatsLoading] = useState(true);
-  const [csvFormatSaving, setCsvFormatSaving] = useState(false);
-  const [csvFormatName, setCsvFormatName] = useState('');
-  const [csvFormatError, setCsvFormatError] = useState('');
+  const [csvFormatBusy, setCsvFormatBusy] = useState(false);
+  const [csvFormatNote, setCsvFormatNote] = useState(null);
   const [sftpSaving, setSftpSaving] = useState(false);
   const [sftpConfig, setSftpConfig] = useState(null);
   const [sftpForm, setSftpForm] = useState({ host:'', port:22, username:'', password:'', privateKey:'', passphrase:'', remotePath:'/inbound/orders', filePrefix:'omnifill_orders', autoPush:false });
@@ -437,10 +455,6 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
   const [shipbobConfig, setShipbobConfig] = useState(null);
   const [shipbobForm, setShipbobForm] = useState({ token:'', channelId:'', shippingMethod:'Standard', orderType:'DTC', locationId:'', autoPush:false });
   const [logsRefreshKey, setLogsRefreshKey] = useState(0);
-  const [profileSearch, setProfileSearch] = useState('');
-  const [countrySearch, setCountrySearch] = useState('');
-  const [usStatesOpen, setUsStatesOpen] = useState(false);
-  const [openCountryGroups, setOpenCountryGroups] = useState({});
   const [csvIncludeSent, setCsvIncludeSent] = useState(false);
   const [heldOpen, setHeldOpen] = useState(false);
   const [csvBusy, setCsvBusy] = useState(false);
@@ -479,7 +493,7 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
   const shipbobConfigured = !!shipbobConfig?.connection;
   const methodIdForRule = rule => {
     if (!rule) return 'none';
-    if (rule.partnerId) return 'partner';
+    if (rule.partnerId && rule.partnerReceives) return 'partner';
     if (rule.shipbobAutoPush || rule.shipbobConnectionId) return 'shipbob';
     if (rule.sftpAutoPush || rule.sftpConnectionId) return 'sftp';
     return 'none';
@@ -501,8 +515,9 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
         const nextSelected = preferredId ? nextRules.find(rule => rule.id === preferredId) : null;
         if (nextSelected) {
           setSelectedId(nextSelected.id);
-          if (!opts.preserveForm) setForm(ruleToForm(nextSelected));
-        } else if (!preferredId) {
+          if (opts.before) setForm(form => keepUnsavedPicks(form, opts.before, ruleToForm(nextSelected)));
+          else if (!opts.preserveForm) setForm(ruleToForm(nextSelected));
+        } else {
           const firstRule = nextRules.find(rule => rule.criteria?.allOrders !== true) || nextRules[0] || null;
           setSelectedId(firstRule?.id || null);
           if (firstRule && !opts.preserveForm) {
@@ -527,7 +542,7 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
     setCsvFormatsLoading(false);
   }, []);
 
-  useEffect(() => { loadRules(takeOpenTarget('warehouses')?.id || null); }, []);
+  useEffect(() => { loadRules(rulesPageId || formatPageId || takeOpenTarget('warehouses')?.id || null); }, []);
   useEffect(() => { loadCsvFormats(); }, []);
 
   useEffect(() => {
@@ -542,6 +557,7 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
     active: true,
     criteria: {
       allOrders: rule.criteria?.allOrders === true,
+      takesRest: rule.criteria?.takesRest === true,
       productIds: rule.criteria?.productIds || [],
       sources: rule.criteria?.sources || [],
       countries: rule.criteria?.countries || [],
@@ -553,10 +569,20 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
       dateTo: rule.criteria?.dateTo || '',
       minQuantity: rule.criteria?.minQuantity ?? '',
       maxQuantity: rule.criteria?.maxQuantity ?? '',
+      notProductIds: rule.criteria?.notProductIds || [],
+      notSources: rule.criteria?.notSources || [],
+      postalCodes: rule.criteria?.postalCodes || [],
+      notPostalCodes: rule.criteria?.notPostalCodes || [],
+      minValue: rule.criteria?.minValue ?? '',
+      maxValue: rule.criteria?.maxValue ?? '',
+      valueCurrency: rule.criteria?.valueCurrency || '',
+      minWeight: rule.criteria?.minWeight ?? '',
+      maxWeight: rule.criteria?.maxWeight ?? '',
       requireProduct: rule.criteria?.requireProduct === true,
       requireShippingAddress: rule.criteria?.requireShippingAddress === true,
     },
     mapping: rule.mapping?.length ? rule.mapping : EXPORT_RULE_INITIAL.mapping,
+    separator: rule.separator || 'comma',
   });
 
   const nextUnnamedRuleName = () => {
@@ -577,6 +603,7 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
       active: true,
       criteria: EXPORT_RULE_INITIAL.criteria,
       mapping: EXPORT_RULE_INITIAL.mapping,
+      newWarehouse: true,
     };
     const { ok, data } = await api('POST', '/api/export-rules', payload);
     setCreating(false);
@@ -599,94 +626,25 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
   };
 
   const setCriteria = patch => setForm(f => ({ ...f, criteria:{ ...f.criteria, ...patch } }));
-  const setMappingRow = (idx, patch) => setForm(f => ({ ...f, mapping:f.mapping.map((row, i) => i === idx ? { ...row, ...patch } : row) }));
-  const addMappingRow = () => {
-    setForm(f => ({ ...f, mapping:[...f.mapping, { header:'', field:'order_id' }] }));
-  };
-  const removeMappingRow = idx => setForm(f => ({ ...f, mapping:f.mapping.filter((_, i) => i !== idx) }));
-  const moveMappingRow = (idx, direction) => {
-    setForm(f => {
-      const next = [...f.mapping];
-      const target = idx + direction;
-      if (target < 0 || target >= next.length) return f;
-      [next[idx], next[target]] = [next[target], next[idx]];
-      return { ...f, mapping: next };
-    });
-  };
-  const profileToMapping = profile => profile.mapping.map(([header, field]) => ({ header, field }));
-  const profileSearchQuery = profileSearch.trim().toLowerCase();
-  const visibleProfiles = EXPORT_PROFILES.filter(profile => {
-    if (!profileSearchQuery) return true;
-    return [profile.name, profile.partner, profile.mode, profile.region, profile.cadence]
-      .some(value => String(value || '').toLowerCase().includes(profileSearchQuery));
-  });
-  const visibleCsvFormats = csvFormats.filter(format => !profileSearchQuery || format.name.toLowerCase().includes(profileSearchQuery));
-  const applyExportProfile = id => {
-    const profile = EXPORT_PROFILES.find(p => p.id === id);
-    if (!profile) return;
-    setForm(f => ({
-      ...f,
-      destination: (!f.destination || /^(Destination #|Warehouse )\d+$/.test(f.destination) || /^Unnamed Rule #\d+$/.test(f.destination)) ? profile.partner : f.destination,
-      name: (!f.destination || /^(Destination #|Warehouse )\d+$/.test(f.destination) || /^Unnamed Rule #\d+$/.test(f.destination)) ? profile.partner : f.name,
-      mapping: profileToMapping(profile),
-    }));
-  };
-  const chooseExportProfile = id => {
-    applyExportProfile(id);
-    setProfileSearch('');
-  };
-  const chooseCsvFormat = format => {
-    setForm(current => ({ ...current, mapping:format.mapping.map(row => ({ ...row })) }));
-    setCsvFormatName(format.name);
-    setProfileSearch('');
-    setCsvFormatError('');
-  };
-  const saveCsvFormat = async () => {
-    const name = csvFormatName.trim();
-    if (!name) {
-      setCsvFormatError('Enter a name for this CSV format.');
-      return;
-    }
-    setCsvFormatSaving(true);
-    setCsvFormatError('');
-    const { ok, data } = await api('POST', '/api/csv-export-formats', { name, mapping:form.mapping });
-    setCsvFormatSaving(false);
-    if (!ok) {
-      setCsvFormatError(data?.error || 'Could not save CSV format.');
-      return;
-    }
-    const saved = data.format;
-    setCsvFormats(current => [saved, ...current.filter(format => format.id !== saved.id)]);
-    setCsvFormatName(saved.name);
-    setMessage(data.updated ? `CSV format "${saved.name}" updated.` : `CSV format "${saved.name}" saved.`);
+  const saveCsvFormat = async (name, { columns, separator }) => {
+    setCsvFormatBusy(true);
+    const { ok, data } = await api('POST', '/api/csv-export-formats', { name, mapping:columns, separator });
+    setCsvFormatBusy(false);
+    setCsvFormatNote(ok ? ['of-ok', `${data.format.name} is saved.`] : ['of-bad', data?.error || 'That did not save. Try again.']);
+    if (ok) setCsvFormats(current => [data.format, ...current.filter(format => format.id !== data.format.id)]);
   };
   const deleteCsvFormat = async format => {
-    if (!confirm(`Delete CSV format "${format.name}"? Warehouses that already use it do not change.`)) return;
+    setCsvFormatBusy(true);
     const { ok, data } = await api('DELETE', `/api/csv-export-formats/${format.id}`);
-    if (!ok) {
-      setCsvFormatError(data?.error || 'Could not delete CSV format.');
-      return;
-    }
-    setCsvFormats(current => current.filter(item => item.id !== format.id));
-    if (csvFormatName.toLowerCase() === format.name.toLowerCase()) setCsvFormatName('');
+    setCsvFormatBusy(false);
+    setCsvFormatNote(ok ? null : ['of-bad', data?.error || 'That did not save. Try again.']);
+    if (ok) setCsvFormats(current => current.filter(item => item.id !== format.id));
   };
-  const mappingsEqual = profile => {
-    if (!profile || profile.mapping.length !== form.mapping.length) return false;
-    return profile.mapping.every(([header, field], idx) => form.mapping[idx]?.header === header && form.mapping[idx]?.field === field);
-  };
-  const selectedProfile = EXPORT_PROFILES.find(profile => mappingsEqual(profile)) || null;
-  const selectedCsvFormat = csvFormats.find(format =>
-    format.mapping.length === form.mapping.length
-    && format.mapping.every((row, idx) => form.mapping[idx]?.header === row.header && form.mapping[idx]?.field === row.field)
-  ) || null;
 
   const matchingOrders = orders.filter(order => {
     const status = normalizeDashboardOrderStatus(order.status);
     const c = form.criteria;
     const items = orderItemsForDisplay(order);
-    const qty = items.reduce((sum, item) => sum + Number(item.quantity || 0), 0) || Number(order.qty || 0);
-    const minQuantity = Number(c.minQuantity);
-    const maxQuantity = Number(c.maxQuantity);
     if (status === 'ignored') return false;
     if (!orderMatchesExportDate(order, c)) return false;
     if (c.allOrders === true) return items.length > 0;
@@ -698,8 +656,7 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
     if (c.countries.length && !c.countries.includes(String(order.country || '').toUpperCase())) return false;
     if (Array.isArray(c.states) && c.states.includes(NO_US_STATES_SELECTED) && String(order.country || '').toUpperCase() === 'US') return false;
     if (Array.isArray(c.states) && c.states.length && !c.states.includes(NO_US_STATES_SELECTED) && String(order.country || '').toUpperCase() === 'US' && !c.states.includes(normalizeUsStateCode(order.state))) return false;
-    if (Number.isFinite(minQuantity) && minQuantity > 0 && qty < minQuantity) return false;
-    if (Number.isFinite(maxQuantity) && maxQuantity > 0 && qty > maxQuantity) return false;
+    if (!rulesFiltersFit(order, items, c, products)) return false;
     if (c.requireProduct && !items.every(item => item.product_id)) return false;
     if (c.requireShippingAddress && ![order.first_name || order.last_name, order.address_line1, order.city, order.postal_code, order.country].every(value => String(value || '').trim())) return false;
     return items.length > 0;
@@ -718,6 +675,7 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
       active: true,
       criteria: nextForm.criteria,
       mapping: nextForm.mapping,
+      separator: nextForm.separator,
     };
   };
 
@@ -1001,9 +959,13 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
     setMessage(done(data));
   };
   const linkPartner = partner => partnerCall('PUT', `/api/export-rules/${selectedId}/partner`, { partnerId:partner?.id || null },
-    () => (partner ? `Connected. ${partner.name} sees the batches you send from here, and nothing else.` : 'You send this warehouse its orders another way now.'));
+    () => (partner ? `Connected. ${partner.name} sees what is ready, and the names and addresses once you send it.` : 'You send this warehouse its orders another way now.'));
   const endPartner = partner => partnerCall('DELETE', `/api/warehouse-links/${partner.id}`, undefined, () => `${partner.name} is disconnected and sees nothing of yours any more.`);
   const sendToPartner = () => partnerCall('POST', `/api/export-rules/${selectedId}/partner/send`, {}, data => `${ofPlural(data.orderCount, 'order')} sent to ${selectedRule.partnerName}.${refundsNote(data)}`, true);
+
+  const setPartnerAuto = enabled => partnerCall('POST', `/api/export-rules/${selectedId}/partner/auto-push`, { enabled },
+    data => (!enabled ? 'Orders wait until you press Send.'
+      : `Ready orders now go to ${selectedRule.partnerName} automatically.${data.orderCount ? ` ${ofPlural(data.orderCount, 'order')} just went out.` : ''} Orders that need a fix still wait for you.`), enabled);
 
   const productLabel = id => {
     const product = products.find(p => Number(p.id) === Number(id));
@@ -1016,24 +978,18 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
     if (items.length <= 2) return items.map(labelFn).join(', ');
     return `${items.slice(0, 2).map(labelFn).join(', ')} +${items.length - 2}`;
   };
-  const explicitProducts = () => form.criteria.productIds.includes(NO_PRODUCTS_SELECTED)
+  // A new warehouse starts with nothing chosen. The first product or shop picked then counts for every country.
+  const noneChosen = form.criteria.countries.includes(NO_COUNTRIES_SELECTED) && !RULES_FILTERS.some(filter => rulesFilterOn(filter, form.criteria));
+  const startChoosing = noneChosen ? { countries:[] } : {};
+  const explicitProducts = () => noneChosen || form.criteria.productIds.includes(NO_PRODUCTS_SELECTED)
     ? []
     : form.criteria.productIds.length
     ? form.criteria.productIds.filter(id => fulfillableProductIds.map(Number).includes(Number(id)))
     : fulfillableProductIds;
-  const setProducts = ids => {
-    const fulfillable = new Set(fulfillableProductIds.map(Number));
-    const clean = Array.from(new Set(ids)).filter(id => fulfillable.has(Number(id)));
-    setCriteria({ productIds: clean.length === fulfillableProductIds.length ? [] : clean.length === 0 ? [NO_PRODUCTS_SELECTED] : clean });
-  };
-  const productSelected = id => explicitProducts().map(Number).includes(Number(id));
-  const toggleProduct = id => {
-    const current = explicitProducts();
-    setProducts(productSelected(id) ? current.filter(value => Number(value) !== Number(id)) : [...current, id]);
-  };
   const selectedProductSummary = () => {
-    if (form.criteria.productIds.includes(NO_PRODUCTS_SELECTED)) return 'No products';
+    if (noneChosen || form.criteria.productIds.includes(NO_PRODUCTS_SELECTED)) return 'No products';
     if (form.criteria.productIds.length && explicitProducts().length === 0) return 'No products';
+    if (form.criteria.notProductIds.length) return `Not ${selectedSummary(form.criteria.notProductIds, '', productLabel)}`;
     if (!form.criteria.productIds.length) return 'All products';
     return selectedSummary(explicitProducts(), 'All products', productLabel);
   };
@@ -1100,30 +1056,36 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
       ? `${countrySummary}; ${selectedUsStateSummary()}`
       : countrySummary;
   };
-  const explicitSources = () => form.criteria.sources.includes(NO_SOURCES_SELECTED) ? [] : form.criteria.sources.length ? form.criteria.sources : sourceOptions;
-  const setSources = values => {
-    const clean = Array.from(new Set(values)).filter(value => sourceOptions.includes(value));
-    setCriteria({ sources: clean.length === sourceOptions.length ? [] : clean.length === 0 ? [NO_SOURCES_SELECTED] : clean });
-  };
-  const sourceSelected = source => explicitSources().includes(source);
-  const toggleSource = source => {
-    const current = explicitSources();
-    setSources(current.includes(source) ? current.filter(value => value !== source) : [...current, source]);
-  };
-  const advancedActiveCount = [
-    form.criteria.sources?.includes(NO_SOURCES_SELECTED) || form.criteria.sources?.length,
-    form.criteria.minQuantity,
-    form.criteria.maxQuantity,
+  const checksActive = [
     form.criteria.requireProduct,
     form.criteria.requireShippingAddress,
   ].filter(Boolean).length;
   // Shipping and sending words used around the page.
   const method = methodIdForRule(selectedRule);
-  const autoSend = method === 'sftp' ? !!selectedRule?.sftpAutoPush : method === 'shipbob' ? !!selectedRule?.shipbobAutoPush : false;
+  const partnerReceives = !!selectedRule?.partnerReceives;
+  const autoSend = method === 'sftp' ? !!selectedRule?.sftpAutoPush : method === 'shipbob' ? !!selectedRule?.shipbobAutoPush : method === 'partner' && !!selectedRule?.partnerAutoSend;
   const methodName = { none:'File you download', sftp:'SFTP upload', shipbob:'ShipBob', partner:`In Omnifill, to ${selectedRule?.partnerName}` }[method];
   const sendBusy = csvBusy || sftpSaving || shipbobSaving || partnerBusy;
   const dirty = !!selectedRule && JSON.stringify(form) !== JSON.stringify(ruleToForm(selectedRule));
   const orderedRules = [...rules].sort((a, b) => Number(a.criteria?.allOrders === true) - Number(b.criteria?.allOrders === true));
+  // One default warehouse gets every order that no other one chose.
+  const warehouses = rules.filter(rule => rule.shipping && rule.criteria?.allOrders !== true);
+  const otherWarehouses = warehouses.filter(rule => rule.id !== selectedId);
+  const sharesOrders = !!selectedRule?.shipping && selectedRule.criteria?.allOrders !== true && otherWarehouses.length > 0;
+  const mainRule = warehouses.find(rule => rule.criteria?.takesRest) || null;
+  const isMain = sharesOrders && form.criteria.takesRest;
+  const savedEmpty = sharesOrders && ['countries', 'productIds', 'sources'].some(key => (selectedRule.criteria?.[key] || []).includes(NO_COUNTRIES_SELECTED));
+  const warehouseName = rule => rule.name || rule.destination;
+  const setMain = main => setCriteria(main
+    ? { ...RULES_NO_FILTERS, takesRest:true }
+    : { takesRest:false, countries:[NO_COUNTRIES_SELECTED] });
+  const ordersSummary = [
+    isMain ? 'Default warehouse' : sharesOrders && form.criteria.countries.includes(NO_COUNTRIES_SELECTED) ? 'Not set yet' : `${selectedDestinationSummary()}. ${selectedProductSummary()}`,
+    isMain ? '' : RULES_FILTERS.filter(filter => !['states', 'products'].includes(filter.id) && rulesFilterOn(filter, form.criteria)).map(filter => filter.label).join(', '),
+    timelineSummary === 'All time' ? '' : timelineSummary,
+  ].filter(Boolean).join('. ');
+  const openRules = () => onNavigate?.('warehouses', `rules=${selectedId}`);
+  const openFormat = () => { if (!dirty || confirm('Leave without saving your changes?')) onNavigate?.('warehouses', `format=${selectedId}`); };
   const togglePanel = id => { setPanel(current => current === id ? '' : id); setPart(''); };
   const togglePart = id => setPart(current => current === id ? '' : id);
   const missingSkuCount = matchingOrders.filter(order => orderItemsForDisplay(order).some(item => !String(item.display_sku || item.product_sku || item.sku || '').trim())).length;
@@ -1160,80 +1122,10 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
   const check = (key, checked, onChange, content, title) => (
     <label key={key} className="of-check" title={title}><input type="checkbox" checked={!!checked} onChange={onChange}/>{content}</label>
   );
+  const partnerAuto = () => check('partner-auto', selectedRule.partnerAutoSend, event => setPartnerAuto(event.target.checked), 'Send ready orders automatically');
   const allOrNone = (onAll, onNone) => (
     <div className="of-inline" style={{ gap:18 }}><OfLink onClick={onAll}>Select all</OfLink><OfLink onClick={onNone}>Clear</OfLink></div>
   );
-
-  const countriesPanel = () => {
-    const query = countrySearch.trim().toLowerCase();
-    const groups = COUNTRY_GROUPS.map(group => ({
-      ...group,
-      countries:group.countries
-        .filter(([code, name]) => !query || code.toLowerCase().includes(query) || name.toLowerCase().includes(query))
-        .sort((a, b) => a[1].localeCompare(b[1])),
-    })).filter(group => group.countries.length);
-    return (
-      <>
-        <div className="of-inline" style={{ gap:18 }}>
-          <input className="of-field" type="search" value={countrySearch} onChange={event => setCountrySearch(event.target.value)} placeholder="Search countries" aria-label="Search countries"/>
-          {allOrNone(() => setCountries(ALL_COUNTRY_CODES), () => setCountries([]))}
-        </div>
-        <div className="of-inline" style={{ gap:'4px 20px' }}>
-          {EXPORT_REGION_SHORTCUTS.map(shortcut => check(
-            shortcut.name, countryShortcutState(shortcut) === 'all', () => toggleCountryShortcut(shortcut),
-            <><img className="of-flag" src={`/assets/circle-flags/flags/${shortcut.flag}.svg`} alt=""/>{shortcut.name}</>
-          ))}
-        </div>
-        {countrySelected('US') && (
-          <div>
-            <OfLink aria-expanded={usStatesOpen} onClick={() => setUsStatesOpen(open => !open)}>US states: {selectedUsStateSummary()}</OfLink>
-            {usStatesOpen && (
-              <>
-                {allOrNone(() => setUsStates(ALL_US_STATE_CODES), () => setUsStates([]))}
-                <div className="of-checks">{US_STATE_OPTIONS.map(([code, name]) => check(code, usStateSelected(code), () => toggleUsStateCodes([code]), name))}</div>
-              </>
-            )}
-          </div>
-        )}
-        {groups.length === 0 && <p className="of-muted">No country matches that search.</p>}
-        {groups.map(group => {
-          const codes = group.countries.map(([code]) => code);
-          const count = codes.filter(countrySelected).length;
-          const open = !!query || !!openCountryGroups[group.name];
-          return (
-            <div key={group.name}>
-              <div className="of-inline">
-                {check('all', count === codes.length, () => toggleCountryCodes(codes), <span className="of-strong">{group.name}</span>)}
-                <OfLink aria-expanded={open} onClick={() => setOpenCountryGroups(groupsOpen => ({ ...groupsOpen, [group.name]:!open }))}>{count} of {codes.length}, {open ? 'hide' : 'show'}</OfLink>
-              </div>
-              {open && (
-                <div className="of-checks">
-                  {group.countries.map(([code, name]) => check(
-                    code, countrySelected(code), () => toggleCountry(code),
-                    <><img className="of-flag" src={`/assets/circle-flags/flags/${code.toLowerCase()}.svg`} alt=""/>{name}</>
-                  ))}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </>
-    );
-  };
-
-  const productsPanel = () => (products.length === 0
-    ? <p>No products yet. <OfLink onClick={() => onNavigate?.('products')}>Add products</OfLink></p>
-    : (
-      <>
-        {allOrNone(() => setProducts(fulfillableProductIds), () => setProducts([]))}
-        <div className="of-checks is-wide">
-          {fulfillableProducts.map(product => check(
-            product.id, productSelected(product.id), () => toggleProduct(product.id),
-            <><ProductThumb src={product.image_data} size={26}/><span className="is-cut">{product.name || 'Untitled product'}</span><span className="of-muted">{product.sku || 'No SKU'}</span></>
-          ))}
-        </div>
-      </>
-    ));
 
   const datesPanel = () => (
     <>
@@ -1251,83 +1143,16 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
         </div>
       )}
       {form.criteria.datePreset === 'custom' && form.criteria.dateFrom && form.criteria.dateTo && form.criteria.dateFrom > form.criteria.dateTo && <p className="of-bad">The first date must be before the second one.</p>}
-      <p className="of-muted">You do not need dates to avoid sending twice. Every warehouse remembers what it already got.</p>
+      <p className="of-muted">Dates only choose what goes into the next batch. Other orders still belong to this warehouse and wait. You do not need dates to avoid sending twice. Every warehouse remembers what it already got.</p>
     </>
   );
 
-  const limitsPanel = () => (
+  const checksPanel = () => (
     <>
-      <div className="of-inline" style={{ gap:18 }}><span className="of-strong">Sources</span>{allOrNone(() => setSources(sourceOptions), () => setSources([]))}</div>
-      <div className="of-checks">{sourceOptions.map(source => check(source, sourceSelected(source), () => toggleSource(source), <><OfSourceLogo source={source}/><span className="is-cut">{sourceLabel(source)}</span></>))}</div>
-      <div className="of-inline" style={{ gap:18 }}>
-        <label className="of-label">At least this many items<input className="of-field" type="number" min="0" value={form.criteria.minQuantity ?? ''} placeholder="Any" onChange={event => setCriteria({ minQuantity:event.target.value })}/></label>
-        <label className="of-label">At most this many items<input className="of-field" type="number" min="0" value={form.criteria.maxQuantity ?? ''} placeholder="Any" onChange={event => setCriteria({ maxQuantity:event.target.value })}/></label>
-      </div>
       {check('product', form.criteria.requireProduct, event => setCriteria({ requireProduct:event.target.checked }), 'Hold an order until every item has a product')}
       {check('address', form.criteria.requireShippingAddress, event => setCriteria({ requireShippingAddress:event.target.checked }), 'Hold an order until it has a name, street, city, postal code and country')}
     </>
   );
-
-  const formatPanel = () => (method === 'partner' && selectedRule.partnerFormat ? (
-    <>
-      <p>{selectedRule.partnerName} set these columns for all its clients. Your own columns come back if you send another way.</p>
-      <div className="of-scroll">
-        <table className="of-table is-file">
-          <thead><tr><th>Column in the file</th><th>What goes in it</th></tr></thead>
-          <tbody>{selectedRule.partnerFormat.map((row, index) => <tr key={index}><td>{row.header}</td><td>{fields.find(field => field.key === row.field)?.label || row.field}</td></tr>)}</tbody>
-        </table>
-      </div>
-    </>
-  ) : (
-    <>
-      <div className="of-scroll">
-        <table className="of-table is-form">
-          <thead><tr><th>Column in the file</th><th>What goes in it</th><th></th></tr></thead>
-          <tbody>
-            {form.mapping.map((row, index) => (
-              <tr key={index}>
-                <td><input className="of-field" value={row.header} aria-label={`Column ${index + 1} name`} onChange={event => setMappingRow(index, { header:event.target.value })}/></td>
-                <td><select className="of-field" value={row.field} aria-label={`Column ${index + 1} content`} onChange={event => setMappingRow(index, { field:event.target.value })}>{fields.map(field => <option key={field.key} value={field.key}>{field.label}</option>)}</select></td>
-                <td>
-                  <span className="of-inline" style={{ flexWrap:'nowrap', gap:4 }}>
-                    <button type="button" className="of-icon" title="Move up" disabled={index === 0} onClick={() => moveMappingRow(index, -1)}><ChevronUp size={18} strokeWidth={1.8}/></button>
-                    <button type="button" className="of-icon" title="Move down" disabled={index === form.mapping.length - 1} onClick={() => moveMappingRow(index, 1)}><ChevronDown size={18} strokeWidth={1.8}/></button>
-                    <button type="button" className="of-icon" title="Remove column" onClick={() => removeMappingRow(index)}><Trash2 size={17} strokeWidth={1.8}/></button>
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <OfLink Icon={Plus} onClick={addMappingRow}>Add a column</OfLink>
-      {partRow('formats', 'Use another format', selectedCsvFormat ? `Now ${selectedCsvFormat.name}` : selectedProfile ? `Now ${selectedProfile.name}` : `${csvFormats.length} saved, ${EXPORT_PROFILES.length} ready-made`, () => (
-        <>
-          <input className="of-field" type="search" value={profileSearch} onChange={event => setProfileSearch(event.target.value)} placeholder="Search formats" aria-label="Search formats"/>
-          {csvFormatsLoading && <SkeletonPill width="60%" height={16}/>}
-          {visibleCsvFormats.map(format => (
-            <OfRow key={format.id} compact Icon={FileSpreadsheet} title={format.name} detail={ofPlural(format.mapping.length, 'column')}>
-              <OfLink onClick={() => chooseCsvFormat(format)}>Use</OfLink><OfLink onClick={() => deleteCsvFormat(format)}>Delete</OfLink>
-            </OfRow>
-          ))}
-          {visibleProfiles.map(profile => (
-            <OfRow key={profile.id} compact Icon={FileSpreadsheet} title={profile.name} detail={`${profile.partner}, ${profile.region}`}><OfLink onClick={() => chooseExportProfile(profile.id)}>Use</OfLink></OfRow>
-          ))}
-          {!visibleCsvFormats.length && !visibleProfiles.length && <p className="of-muted">No format matches that search.</p>}
-        </>
-      ))}
-      {partRow('save-format', 'Save these columns for other warehouses', '', () => (
-        <>
-          <div className="of-inline">
-            <input className="of-field" value={csvFormatName} maxLength={80} placeholder="Format name" aria-label="Format name" onChange={event => { setCsvFormatName(event.target.value); setCsvFormatError(''); }}/>
-            <OfButton onClick={saveCsvFormat} disabled={csvFormatSaving || !form.mapping.length}>{csvFormatSaving ? 'Saving' : 'Save format'}</OfButton>
-          </div>
-          <p className="of-muted">An existing name is updated. Warehouses that already use it do not change.</p>
-        </>
-      ))}
-      {csvFormatError && <p className="of-bad">{csvFormatError}</p>}
-    </>
-  ));
 
   const field = (label, value, onChange, props = {}) => (
     <label className="of-label">{label}<input className="of-field" value={value} onChange={event => onChange(event.target.value)} {...props}/></label>
@@ -1341,19 +1166,20 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
     <>
       <p>{method === 'none'
         ? 'You download the file here and pass it on yourself. Ops Agent can also email it for you, on a schedule if you like.'
-        : method === 'partner' ? `Press Send and the batch appears in ${selectedRule.partnerName}’s Omnifill. You see here when they pick it up and ship.`
+        : method === 'partner' ? `${autoSend ? 'Ready orders go' : 'Press Send and the batch goes'} straight into ${selectedRule.partnerName}’s Omnifill. You see here when they pick it up and ship.`
         : autoSend ? 'New orders go out by themselves after every sync.' : 'Orders go out when you press Send.'}</p>
       {partners.map(partner => (selectedRule.partnerId === partner.id ? (
-        <OfRow key={partner.id} compact Icon={Warehouse} title={partner.name} detail="Sees only the batches you send from here. No prices, no payment accounts.">
+        <OfRow key={partner.id} compact Icon={Warehouse} logo={partner.logo} title={partner.name} detail={partnerReceives ? 'Sees the product, quantity and country of your ready orders. Names and addresses only once they are sent. Never prices.' : 'Has no Omnifill plan, so it cannot receive orders here. Send it the file.'}>
           <OfLink disabled={partnerBusy} onClick={() => linkPartner(null)}>Send another way</OfLink>
           <OfConfirm label="Disconnect" question={`${partner.name} loses sight of every order.`} yes="Disconnect" no="Keep" disabled={partnerBusy} onConfirm={() => endPartner(partner)}/>
         </OfRow>
       ) : (
-        <OfRow key={partner.id} compact Icon={Warehouse} title={partner.name} detail="Uses Omnifill too and is connected to your account">
+        <OfRow key={partner.id} compact Icon={Warehouse} logo={partner.logo} title={partner.name} detail="Uses Omnifill too and is connected to your account">
           <OfButton disabled={partnerBusy || dirty} onClick={() => linkPartner(partner)}>Send here</OfButton>
           <OfConfirm label="Disconnect" question={`End the connection with ${partner.name}?`} yes="Disconnect" no="Keep" disabled={partnerBusy} onConfirm={() => endPartner(partner)}/>
         </OfRow>
       )))}
+      {method === 'partner' && partnerAuto()}
       {method !== 'partner' && <>{partRow('sftp', 'SFTP upload', sftpConfigured ? sftpConfig.connection.host : 'Puts the file into your warehouse’s folder', () => (
         <>
           <div className="of-fields">
@@ -1401,8 +1227,236 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
     </>
   );
 
-  const freePartners = selectedRule?.shipping && method === 'none' && panel !== 'sending' ? partners.filter(partner => !rules.some(rule => rule.partnerId === partner.id)) : [];
+  const freePartners = selectedRule?.shipping && method === 'none' && panel !== 'sending' ? partners.filter(partner => !selectedRule.partnerId && !rules.some(rule => rule.partnerId === partner.id)) : [];
   const countriesOnlyEu = form.criteria.countries.length > 0 && form.criteria.countries.every(code => EU_COUNTRY_CODES.includes(code));
+
+  const saveBar = () => dirty && (
+    <div className="of-savebar">
+      <span className="of-row-text"><span className="of-strong">Changes not saved.</span>{isMain ? '' : ` ${ofPlural(matchingOrders.length, 'order')} fit${matchingOrders.length === 1 ? 's' : ''} this setup, sent ones included.`}</span>
+      <OfLink onClick={() => setForm(ruleToForm(selectedRule))}>Undo changes</OfLink>
+      <OfButton primary onClick={() => saveRule()} disabled={saving}>{saving ? 'Saving' : 'Save'}</OfButton>
+    </div>
+  );
+  // Shown on the warehouse and on its export rules page. Only the first one links to the other.
+  const ruleNotices = withLink => (
+    <>
+      {savedEmpty && !dirty && (
+        <p style={{ paddingTop:16 }}><b>{warehouseName(selectedRule)}</b> gets no orders yet.{mainRule ? ` ${warehouseName(mainRule)} is your default warehouse and gets all the others.` : ' Orders that fit no export rule stay in your account.'} {withLink && <OfLink onClick={openRules}>Set its export rules</OfLink>}</p>
+      )}
+      {(selectedRule.overlaps || []).map(other => (
+        <p key={other.id} className="of-warn" style={{ paddingTop:16 }}>{ofPlural(other.count, 'ready order')} fit{other.count === 1 ? 's' : ''} the export rules of {warehouseName(selectedRule)} and {other.name}. {other.gets === selectedId ? `${warehouseName(selectedRule)} gets ${other.count === 1 ? 'it' : 'them'}, because you added it first.` : other.gets ? `${other.name} gets ${other.count === 1 ? 'it' : 'them'}, because you added it first.` : `The file you make first gets ${other.count === 1 ? 'it' : 'them'}.`} {withLink && <OfLink onClick={openRules}>Change the rules</OfLink>}</p>
+      ))}
+    </>
+  );
+  const toWarehouse = () => { setOpenTarget('warehouses', { id:selectedId }); onNavigate?.('warehouses'); };
+  // from is the ready-made format somebody picked. It also names a warehouse that has no name yet.
+  const saveFormat = async ({ columns, separator, from }) => {
+    const unnamed = !selectedRule.name || /^(Destination #|Warehouse |Unnamed Rule #)\d+$/.test(selectedRule.name);
+    const { ok, data } = await api('PATCH', `/api/export-rules/${selectedId}`, {
+      ...buildRulePayload({ mapping:columns, separator }), ...(from?.partner && unnamed ? { destination:from.partner, name:from.partner } : {}),
+    });
+    if (!ok) return { ok, error:data?.error };
+    await loadRules(selectedId, { silent:true });
+    onOrdersChanged?.();
+    return { ok, format:{ columns:data.rule.mapping, separator:data.rule.separator || 'comma' } };
+  };
+
+  const leaveRules = () => { if (!dirty || confirm('Leave without saving your changes?')) { setOpenTarget('warehouses', { id:selectedId }); onNavigate?.('warehouses'); } };
+
+  if ((rulesPageId || formatPageId) && initialRulesLoading) {
+    return <OfPage><div role="status" aria-label={formatPageId ? 'Loading file format' : 'Loading export rules'} style={{ display:'grid', gap:18 }}><SkeletonPill width="46%" height={30}/><SkeletonPill width="100%" height={360} style={{ borderRadius:16 }}/></div></OfPage>;
+  }
+
+  if (formatPageId && selectedRule && !loadError) {
+    const name = warehouseName(selectedRule);
+    return (
+      <OfFormatPage
+        key={selectedId} title="File format" back={{ label:name, onClick:toWarehouse }} canEdit={!selectedRule.partnerFormat} fields={fields}
+        sub={selectedRule.partnerFormat ? `${name} gets its files like this. ${selectedRule.partnerName} set it for all its clients. Your own columns come back if you send another way.` : `Set it once. Every file for ${name} comes like this.`}
+        savedText={`The next file for ${name} comes like this.`}
+        saved={{ columns:selectedRule.mapping, separator:selectedRule.separator || 'comma' }} onSave={saveFormat}
+        library={{ formats:csvFormats, loading:csvFormatsLoading, busy:csvFormatBusy, note:csvFormatNote, onSave:saveCsvFormat, onDelete:deleteCsvFormat }}
+        agent={{
+          ...agentProps, params:{ page:'format', ruleId:selectedId }, products, rules, orders, onNavigate,
+          intro:<><b>Show me a file this warehouse wants</b>I copy its columns, their order, the separator and the date style.</>,
+          onDataChanged:() => { onOrdersChanged?.(); loadRules(selectedId, { silent:true }); },
+        }}
+      />
+    );
+  }
+
+  if (rulesPageId && selectedRule && !loadError) {
+    const name = warehouseName(selectedRule);
+    // The list of all orders only has dates to choose.
+    const isList = selectedRule.criteria?.allOrders === true;
+    const choosing = !isMain && !isList;
+    // The default warehouse still gets the other products from a country that another one chose for some products only.
+    const takesAll = rule => !RULES_FILTERS.some(filter => rulesFilterOn(filter, rule.criteria || {}));
+    const taken = new Map(otherWarehouses.filter(rule => !isMain || takesAll(rule)).flatMap(rule => (rule.criteria?.countries || []).filter(code => code !== NO_COUNTRIES_SELECTED).map(code => [code, warehouseName(rule)])));
+    const chosenCountries = isMain ? ALL_COUNTRY_CODES.filter(code => !taken.has(code)) : explicitCountries();
+    const rest = mainRule && mainRule.id !== selectedId ? warehouseName(mainRule) : '';
+    const orderCounts = {};
+    for (const order of orders) if (!isIgnoredDashboardOrder(order)) orderCounts[order.country] = (orderCounts[order.country] || 0) + 1;
+    // On a warehouse with nothing chosen yet, a filter means these orders from every country.
+    const setFilter = changes => setCriteria({ ...startChoosing, ...changes });
+    // A list with nothing ticked: "is" takes nothing, "is not" takes everything.
+    const pickList = (key, notKey, none, all) => {
+      const not = form.criteria[notKey].length > 0 || (openNots[key] && !form.criteria[key].some(value => value !== none));
+      const chosen = (not ? form.criteria[notKey] : form.criteria[key]).filter(value => value !== none);
+      const put = (values, asNot) => setFilter({ [key]:asNot ? [] : values.length ? values : [none], [notKey]:asNot ? values : [] });
+      return {
+        not, chosen,
+        toggle:value => put(chosen.includes(value) ? chosen.filter(item => item !== value) : [...chosen, value], not),
+        setNot:asNot => { setOpenNots(current => ({ ...current, [key]:asNot })); put(chosen, asNot); },
+        summary:chosen.length ? `${not ? 'Not ' : ''}${rulesNames(chosen.map(value => all(value)))}` : '',
+      };
+    };
+    const productPicks = pickList('productIds', 'notProductIds', NO_PRODUCTS_SELECTED, id => products.find(product => Number(product.id) === Number(id))?.name || `Product ${id}`);
+    const shopPicks = pickList('sources', 'notSources', NO_SOURCES_SELECTED, sourceLabel);
+    const postalNot = form.criteria.notPostalCodes.length > 0 || (!!openNots.postal && !form.criteria.postalCodes.length);
+    const postalCodes = postalNot ? form.criteria.notPostalCodes : form.criteria.postalCodes;
+    const setPostal = (codes, not) => setFilter({ postalCodes:not ? [] : codes, notPostalCodes:not ? codes : [] });
+    const currencies = [...new Set([form.criteria.valueCurrency, ...orders.map(order => String(order.currency || '').toUpperCase())].filter(code => /^[A-Z]{3}$/.test(code)))];
+    if (!currencies.length) currencies.push('USD', 'EUR', 'GBP');
+    const commonCurrency = currencies.slice().sort((a, b) => orders.filter(order => String(order.currency || '').toUpperCase() === b).length - orders.filter(order => String(order.currency || '').toUpperCase() === a).length)[0];
+    const valueCurrency = form.criteria.valueCurrency || commonCurrency;
+    const noWeight = fulfillableProducts.filter(product => rulesProductWeight(product) === null).length;
+    const countryNames = codes => rulesNames(codes.map(rulesCountryName));
+    const chosenCodes = explicitCountries();
+    const countrySummary = !chosenCodes.length ? '' : chosenCodes.length === ALL_COUNTRY_CODES.length ? 'Everywhere'
+      : chosenCodes.length > ALL_COUNTRY_CODES.length / 2 ? `Everywhere except ${countryNames(ALL_COUNTRY_CODES.filter(code => !chosenCodes.includes(code)))}`
+      : EXPORT_REGION_SHORTCUTS.find(({ codes }) => codes.length === chosenCodes.length && codes.every(code => chosenCodes.includes(code)))?.name || countryNames(chosenCodes);
+    const shownFilters = RULES_FILTERS.filter(filter => addedFilters.includes(filter.id) || rulesFilterOn(filter, form.criteria));
+    const removeFilter = filter => {
+      setAddedFilters(current => current.filter(id => id !== filter.id));
+      setOpenNots(current => ({ ...current, productIds:filter.id === 'products' ? false : current.productIds, sources:filter.id === 'sources' ? false : current.sources, postal:filter.id === 'postal' ? false : current.postal }));
+      setCriteria(filter.keys);
+    };
+    const filterParts = {
+      states:{
+        summary:form.criteria.states.length ? selectedUsStateSummary() : '',
+        body:() => (<><p className="of-muted">This only narrows US orders. Other countries stay as they are.</p>{allOrNone(() => setUsStates(ALL_US_STATE_CODES), () => setUsStates([]))}<div className="of-checks">{US_STATE_OPTIONS.map(([code, state]) => check(code, usStateSelected(code), () => toggleUsStateCodes([code]), state))}</div></>),
+      },
+      postal:{
+        summary:postalCodes.length ? `${postalNot ? 'Not ' : ''}${rulesNames(postalCodes)}` : '',
+        body:() => (<><RulesIsNot label="Postal code" not={postalNot} onChange={not => { setOpenNots(current => ({ ...current, postal:not })); setPostal(postalCodes, not); }}/><RulesPostalCodes value={postalCodes} onChange={codes => setPostal(codes, postalNot)}/><p className="of-muted">Separate them with commas. 100-149 means every code that starts with 100 to 149.</p></>),
+      },
+      products:{
+        summary:productPicks.summary,
+        body:() => (!fulfillableProducts.length
+          ? <p>No products yet. <OfLink onClick={() => onNavigate?.('products')}>Add products</OfLink></p>
+          : <><RulesIsNot label="Product" not={productPicks.not} onChange={productPicks.setNot}/><RulesPicks searchLabel="Find a product" chosen={productPicks.chosen.map(Number)} onToggle={productPicks.toggle} items={fulfillableProducts.map(product => ({ id:Number(product.id), title:product.name || 'Untitled product', detail:product.sku || 'No SKU', picture:<ProductThumb src={product.image_data} size={36}/> }))}/></>),
+      },
+      sources:{
+        summary:shopPicks.summary,
+        body:() => (<><RulesIsNot label="Shop" not={shopPicks.not} onChange={shopPicks.setNot}/><RulesPicks searchLabel="Find a shop" chosen={shopPicks.chosen} onToggle={shopPicks.toggle} items={sourceOptions.map(source => ({ id:source, title:sourceLabel(source), picture:<OfSourceLogo source={source}/> }))}/></>),
+      },
+      value:{
+        summary:rulesRange(form.criteria.minValue, form.criteria.maxValue, ` ${valueCurrency}`),
+        body:() => (<><RulesBetween name="order value" step="0.01" min={form.criteria.minValue} max={form.criteria.maxValue} onChange={({ min, max }) => setFilter({ minValue:min, maxValue:max, valueCurrency })}>
+          <OfField label="Currency"><select className="of-field" value={valueCurrency} onChange={event => setFilter({ valueCurrency:event.target.value })}>{currencies.map(code => <option key={code}>{code}</option>)}</select></OfField>
+        </RulesBetween><p className="of-muted">The total of the order. Orders in another currency do not fit.</p></>),
+      },
+      quantity:{
+        summary:rulesRange(form.criteria.minQuantity, form.criteria.maxQuantity, ' items'),
+        body:() => <RulesBetween name="number of items" min={form.criteria.minQuantity} max={form.criteria.maxQuantity} onChange={({ min, max }) => setFilter({ minQuantity:min, maxQuantity:max })}/>,
+      },
+      weight:{
+        summary:rulesRange(form.criteria.minWeight, form.criteria.maxWeight, ' kg'),
+        body:() => (<><RulesBetween name="weight" unit="kg" step="0.001" min={form.criteria.minWeight} max={form.criteria.maxWeight} onChange={({ min, max }) => setFilter({ minWeight:min, maxWeight:max })}/>
+          <p className="of-muted">Added up from your product weights.{noWeight ? <> {ofPlural(noWeight, 'product')} {noWeight === 1 ? 'has' : 'have'} no weight yet, and orders with {noWeight === 1 ? 'it' : 'them'} do not fit. <OfLink onClick={() => onNavigate?.('products')}>Add weights</OfLink></> : ''}</p></>),
+      },
+    };
+    return (
+      <div className={isList ? '' : 'of-rules'}>
+        <div className="of-rules-form">
+          <OfPage>
+            <header className="of-rules-head">
+              <OfLink Icon={ChevronLeft} onClick={leaveRules}>{name}</OfLink>
+              <h1>{isList ? `Dates for ${name}` : 'Export rules'}</h1>
+              {!isList && <span className="of-rules-ask"><OfButton Icon={MessageSquare} onClick={() => setChatOpen(true)}>Ask Ops Agent</OfButton></span>}
+            </header>
+            {error && <p className="of-bad" role="alert">{error}</p>}
+            {ruleNotices(false)}
+            {sharesOrders && (
+              <RulesToggle
+                title="Default warehouse"
+                detail={isMain ? `${name} gets every order that no other warehouse takes. Filters do not apply.` : `Gets every order that no other warehouse takes. ${rest ? `Now ${rest}.` : 'You have none now.'}`}
+                checked={isMain} onChange={setMain}
+              />
+            )}
+            {isMain && rest && <p className="of-warn of-rules-note">Once you save, {rest} gets no orders until you set its filters.</p>}
+            {isMain && <section className="of-rules-part"><RulesMap name={name} chosen={new Set(chosenCountries)} taken={taken} restName="" counts={orderCounts} onToggle={null}/></section>}
+            {choosing && (
+              <section className="of-rules-part">
+                <div className="of-rules-title">
+                  <h2>Filters</h2>
+                  <span className="of-muted">{shownFilters.length ? 'An order has to fit all of them.' : `Which orders ${name} gets.`}</span>
+                  <RulesAddFilter filters={RULES_FILTERS.filter(filter => !shownFilters.includes(filter))} onAdd={id => {
+                    setAddedFilters(current => [...current, id]);
+                    setOpenFilter(id);
+                    // Nothing ticked takes nothing, so a half-made filter never lets orders through.
+                    if (id === 'products') setFilter({ productIds:[NO_PRODUCTS_SELECTED] });
+                    if (id === 'sources') setFilter({ sources:[NO_SOURCES_SELECTED] });
+                  }}/>
+                </div>
+                <div className="of-filter-list">
+                  <RulesFilter Icon={Flag} label="Country" summary={countrySummary} open={openFilter === 'countries'} onOpen={() => setOpenFilter(current => (current === 'countries' ? '' : 'countries'))}>
+                    <div className="of-quick">
+                      <RulesCountrySearch isChosen={countrySelected} onToggle={toggleCountry}/>
+                      <button type="button" aria-pressed={chosenCodes.length === ALL_COUNTRY_CODES.length} onClick={() => setCountries(ALL_COUNTRY_CODES)}>All</button>
+                      {EXPORT_REGION_SHORTCUTS.map(shortcut => (
+                        <button key={shortcut.name} type="button" title={shortcut.name} aria-pressed={form.criteria.countries.length > 0 && countryShortcutState(shortcut) === 'all'} onClick={() => toggleCountryShortcut(shortcut)}>{rulesFlag(shortcut.flag)}{shortcut.short || shortcut.name}</button>
+                      ))}
+                      {!!chosenCodes.length && <OfLink onClick={() => setCountries([])}>Clear</OfLink>}
+                    </div>
+                    <RulesMap name={name} chosen={new Set(chosenCountries)} taken={taken} restName={rest} counts={orderCounts} onToggle={toggleCountry}/>
+                    <RulesChosenCountries codes={chosenCodes} onToggle={toggleCountry}/>
+                  </RulesFilter>
+                  {shownFilters.map(filter => (
+                    <RulesFilter
+                      key={filter.id} Icon={filter.Icon} label={filter.label} summary={filterParts[filter.id].summary}
+                      open={openFilter === filter.id} onOpen={() => setOpenFilter(current => (current === filter.id ? '' : filter.id))}
+                      onRemove={() => removeFilter(filter)}
+                    >{filterParts[filter.id].body()}</RulesFilter>
+                  ))}
+                </div>
+              </section>
+            )}
+            {isList ? <section className="of-section of-stack">{datesPanel()}</section> : (
+              <section className="of-rules-part">
+                <div className="of-rules-title"><h2>Before sending</h2></div>
+                <div>
+                  <OfOpen title="Order dates" detail={timelineSummary === 'All time' ? 'Any date' : timelineSummary}>{datesPanel()}</OfOpen>
+                  {choosing && <OfOpen title="Hold incomplete orders" detail={checksActive ? `${ofPlural(checksActive, 'check')} on` : 'Off'}>{checksPanel()}</OfOpen>}
+                </div>
+              </section>
+            )}
+          </OfPage>
+          <div className={`of-rules-save${dirty ? ' is-dirty' : ''}`} role="status">
+            <span>{dirty
+              ? <><b>Not saved yet.</b> {isMain ? 'Gets every order that no other warehouse takes.' : `${ofPlural(matchingOrders.length, 'order')} so far fit${matchingOrders.length === 1 ? 's' : ''} these rules.`}</>
+              : <>{message && <CheckCircle2 size={17} strokeWidth={2} className="of-ok"/>}{message ? `${message} ` : ''}{csvReadyCount ? `${ofPlural(csvReadyCount, 'order')} ready for ${name}.` : `No orders ready for ${name} yet.`}</>}</span>
+            {dirty && <OfLink onClick={() => { setAddedFilters([]); setOpenNots({}); setForm(ruleToForm(selectedRule)); }}>Undo</OfLink>}
+            <OfButton primary onClick={() => saveRule()} disabled={!dirty || saving}>{saving ? 'Saving' : 'Save rules'}</OfButton>
+          </div>
+        </div>
+        {!isList && <aside className={`of-rules-chat${chatOpen ? ' is-open' : ''}`} aria-label="Ops Agent">
+          <OpsAgentScreen
+            key={selectedId}
+            {...agentProps}
+            rule={{ id:selectedId, name, main:isMain }}
+            products={products}
+            rules={rules}
+            orders={orders}
+            onNavigate={onNavigate}
+            onClose={() => setChatOpen(false)}
+            onDataChanged={() => { setMessage(''); onOrdersChanged?.(); loadRules(selectedId, { silent:true, before:ruleToForm(selectedRule) }); }}
+          />
+        </aside>}
+      </div>
+    );
+  }
 
   return (
     <OfPage>
@@ -1416,28 +1470,29 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
         <div className="of-section"><p className="of-bad" style={{ marginBottom:12 }}>{loadError}</p><OfButton Icon={RefreshCw} onClick={() => loadRules(selectedId)}>Try again</OfButton></div>
       ) : (
         <>
-          <OfTabs label="Warehouses" active={selectedId} tabs={orderedRules.map(rule => ({ id:rule.id, label:rule.name || rule.destination, count:rule.matchCount || null }))} onChange={id => selectRule(rules.find(rule => rule.id === id))}/>
+          <OfTabs label="Warehouses" active={selectedId} tabs={orderedRules.map(rule => ({ id:rule.id, label:<OfWarehouse name={rule.name || rule.destination} logo={rule.partnerLogo}/>, count:rule.matchCount || null }))} onChange={id => selectRule(rules.find(rule => rule.id === id))}/>
           {selectedRule && (
             <>
               {(error || message) && <p className={error ? 'of-bad' : 'of-ok'} role="status" style={{ paddingTop:16 }}>{error || message}</p>}
-              {dirty && (
-                <div className="of-savebar">
-                  <span className="of-row-text"><span className="of-strong">Changes not saved.</span> {ofPlural(matchingOrders.length, 'order')} fit{matchingOrders.length === 1 ? 's' : ''} this setup, sent ones included.</span>
-                  <OfLink onClick={() => setForm(ruleToForm(selectedRule))}>Undo changes</OfLink>
-                  <OfButton primary onClick={() => saveRule()} disabled={saving}>{saving ? 'Saving' : 'Save'}</OfButton>
-                </div>
-              )}
+              {saveBar()}
+              {ruleNotices(true)}
               {freePartners.map(partner => (
                 <p key={partner.id} style={{ paddingTop:16 }}><b>{partner.name}</b> is connected to your account. If this is where these orders go, <OfLink onClick={() => { setPanel('sending'); setPart(''); }}>choose it under Sending</OfLink>.</p>
               ))}
+              {selectedRule.partnerId && !partnerReceives && (
+                <p style={{ paddingTop:16 }}><b>{selectedRule.partnerName}</b> has no Omnifill plan, so it cannot receive orders here. Until it has one, send it the file yourself. These orders count on your plan.</p>
+              )}
               <section className="of-section">
                 <div className="of-section-head">
                   <div>
                     <h2>{selectedRule.shipping ? 'Next batch' : 'Next file'}</h2>
                     <div className="of-inline" style={{ gap:'2px 14px' }}>
-                      <span className={csvReadyCount ? 'of-ok' : 'of-muted'}>{csvReadyCount ? `${ofPlural(csvReadyCount, 'order')} ${selectedRule.shipping ? 'ready' : 'not downloaded yet'}` : 'Nothing waiting'}</span>
+                      <span className={csvReadyCount ? 'of-ok' : 'of-muted'}>{csvReadyCount ? `${ofPlural(csvReadyCount, 'order')} ${selectedRule.shipping ? 'ready' : 'not downloaded yet'}` : ofOutsideDates(orders, selectedRule) > 0 ? 'Nothing in these dates' : 'Nothing waiting'}</span>
+                      {ofOutsideDates(orders, selectedRule) > 0 && <span className="of-warn">{ofPlural(ofOutsideDates(orders, selectedRule), 'order')} outside its dates</span>}
                       {csvHeldCount > 0 && <button type="button" className="of-link of-warn" aria-expanded={heldOpen} onClick={() => setHeldOpen(open => !open)}>{csvHeldCount} held until fixed</button>}
+                      {selectedRule.overLimitCount > 0 && <button type="button" className="of-link of-warn" onClick={() => onNavigate?.('settings', 'tab=plan')}>{ofPlural(selectedRule.overLimitCount, 'more order')} over your free plan</button>}
                       {csvSentCount > 0 && check('sent', csvIncludeSent, event => setCsvIncludeSent(event.target.checked), <span className="of-muted">Include {csvSentCount} already sent</span>)}
+                      {method === 'partner' && partnerAuto()}
                     </div>
                   </div>
                   <div className="of-actions">
@@ -1466,16 +1521,21 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
               <section className="of-section">
                 <h2>Setup</h2>
                 {setupRow('name', Warehouse, 'Name', form.destination || 'No name', () => field('Name', form.destination, value => setForm(f => ({ ...f, destination:value, name:value })), { placeholder:'For example EU warehouse' }))}
-                {setupRow('which', SlidersHorizontal, 'Which orders', [selectedDestinationSummary(), selectedProductSummary(), timelineSummary === 'All time' ? '' : timelineSummary].filter(Boolean).join('. '), () => (
-                  <>
-                    {partRow('countries', 'Countries', selectedDestinationSummary(), countriesPanel)}
-                    {partRow('products', 'Products', selectedProductSummary(), productsPanel)}
-                    {partRow('dates', 'Order dates', timelineSummary === 'All time' ? 'Any date' : timelineSummary, datesPanel)}
-                    {partRow('limits', 'Sources and limits', advancedActiveCount ? `${advancedActiveCount} set` : 'None', limitsPanel)}
-                  </>
-                ))}
-                {setupRow('format', FileSpreadsheet, 'File format', method === 'partner' && selectedRule.partnerFormat ? `Set by ${selectedRule.partnerName}` : ofPlural(form.mapping.length, 'column'), formatPanel)}
-                {selectedRule.criteria?.allOrders !== true && setupRow('sending', Zap, 'Sending', `${methodName}${method === 'none' || method === 'partner' ? '' : autoSend ? ', by itself' : ', when you press Send'}`, sendingPanel)}
+                <div className="of-setup">
+                  <button type="button" className="of-row is-compact" onClick={openRules}>
+                    <SlidersHorizontal size={18} strokeWidth={1.8}/>
+                    <span className="of-row-text"><span className="of-strong">Export rules</span> <span className="of-muted">{ordersSummary}</span></span>
+                    <ArrowRight size={18} strokeWidth={1.8} className="of-turn"/>
+                  </button>
+                </div>
+                <div className="of-setup">
+                  <button type="button" className="of-row is-compact" onClick={openFormat}>
+                    <FileSpreadsheet size={18} strokeWidth={1.8}/>
+                    <span className="of-row-text"><span className="of-strong">File format</span> <span className="of-muted">{selectedRule.partnerFormat ? `Set by ${selectedRule.partnerName}` : ofPlural(selectedRule.mapping.length, 'column')}</span></span>
+                    <ArrowRight size={18} strokeWidth={1.8} className="of-turn"/>
+                  </button>
+                </div>
+                {selectedRule.criteria?.allOrders !== true && setupRow('sending', Zap, 'Sending', `${methodName}${method === 'none' ? '' : autoSend ? ', by itself' : ', when you press Send'}`, sendingPanel)}
                 {setupRow('paperwork', FileText, 'Customs invoices', countriesOnlyEu ? 'Not needed inside the EU' : exportInvoiceMatchedCount ? `${exportInvoiceReadyCount} ready${exportInvoiceSkippedCount ? `, ${exportInvoiceSkippedCount} missing data` : ''}` : 'No orders to invoice', () => (
                   <ExportInvoiceBatch
                     key={selectedId}
@@ -1490,7 +1550,7 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
               {selectedRule.criteria?.allOrders !== true && (
                 <div style={{ paddingTop:24 }}>
                   {confirmDelete
-                    ? <div className="of-inline"><span>Delete {selectedRule.name || 'this warehouse'}? Its orders stay in Omnifill.</span><OfButton danger onClick={deleteRule}>Delete</OfButton><OfLink onClick={() => setConfirmDelete(false)}>Keep it</OfLink></div>
+                    ? <div className="of-inline"><span>Delete {selectedRule.name || 'this warehouse'}? {isMain ? 'Its waiting orders stay in Omnifill until another warehouse takes them.' : mainRule && mainRule.id !== selectedId ? `Its waiting orders go to ${warehouseName(mainRule)}.` : 'Its orders stay in Omnifill.'}</span><OfButton danger onClick={deleteRule}>Delete</OfButton><OfLink onClick={() => setConfirmDelete(false)}>Keep it</OfLink></div>
                     : <OfLink Icon={Trash2} onClick={() => setConfirmDelete(true)}>Delete this warehouse</OfLink>}
                 </div>
               )}

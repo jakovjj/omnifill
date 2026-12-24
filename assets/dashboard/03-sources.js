@@ -8,6 +8,7 @@ const SMART_CSV_SOURCE_OPTIONS = [
   ['kickstarter', 'Kickstarter'],
   ['indiegogo', 'Indiegogo'],
   ['gamefound', 'Gamefound'],
+  ['etsy', 'Etsy'],
   ['adobe_commerce', 'Adobe Commerce'],
 ];
 
@@ -201,6 +202,7 @@ const guessSmartCsvMapping = (headers, rows, fields = SMART_CSV_FIELDS) => {
 const guessSmartCsvSource = headers => {
   const normalized = headers.map(smartCompactText).join(' ');
   const has = value => normalized.includes(smartCompactText(value));
+  if (has('sale date') && has('ship zipcode')) return 'etsy';
   if (has('lineitem quantity') || has('financial status')) return 'shopify';
   if (has('billing first name') || has('shipping postcode') || has('order total')) return 'woocommerce';
   if (has('transaction id') && (has('gross') || has('balance impact'))) return 'paypal';
@@ -445,6 +447,57 @@ const CAMPAIGN_ORDER_FROM_ROW = {
   },
 };
 
+// Etsy has one row for every item. Its other file, Orders, has no item names.
+const isEtsyItemsFile = headers => ['Order ID', 'Item Name', 'Ship Name'].every(header => headers.includes(header));
+const plainText = value => {
+  const box = document.createElement('textarea');
+  box.innerHTML = value;
+  return box.value.trim();
+};
+const etsyOrdersFromRows = rows => {
+  const orders = new Map();
+  for (const row of rows) {
+    if (!row['Order ID']) continue;
+    const id = `etsy-${row['Order ID']}`;
+    if (!orders.has(id)) {
+      const { firstName, lastName } = splitSmartName(plainText(row['Ship Name']));
+      orders.set(id, {
+        source_id:id,
+        source:'etsy',
+        date:smartNormalizeDate(row['Sale Date']),
+        firstName,
+        lastName,
+        addressLine1:plainText(row['Ship Address1']),
+        addressLine2:plainText(row['Ship Address2']) || null,
+        city:cleanCity(plainText(row['Ship City'])),
+        state:row['Ship State'] || null,
+        postalCode:row['Ship Zipcode'],
+        country:row['Ship Country'],
+        currency:String(row.Currency || 'usd').toLowerCase(),
+        // An order with a shipping date has left already, so no warehouse gets it again.
+        status:row['Date Shipped'] ? 'fulfilled' : row['Date Paid'] || !('Date Paid' in row) ? 'paid' : 'unpaid',
+        items:[],
+      });
+    }
+    const order = orders.get(id);
+    const options = plainText(row.Variations || '');
+    order.items.push({
+      sourceItemId:row['Transaction ID'] || `${id}-${order.items.length + 1}`,
+      raw_name:[plainText(row['Item Name']), options && `(${options})`].filter(Boolean).join(' '),
+      sku:row.SKU || null,
+      quantity:Math.max(1, Number.parseInt(row.Quantity, 10) || 1),
+      amount:smartMoneyAmount(row.Price),
+      currency:order.currency,
+    });
+  }
+  return [...orders.values()].map(order => ({
+    ...order,
+    product:order.items[0].raw_name,
+    qty:order.items[0].quantity,
+    amount:order.items.reduce((sum, item) => sum + Number(item.amount || 0) * item.quantity, 0).toFixed(2),
+  }));
+};
+
 // One way in for every file. Known exports are recognised, anything else is matched column by column.
 const OrderFileImport = ({ onImported }) => {
   const [headers, setHeaders] = useState([]);
@@ -483,6 +536,10 @@ const OrderFileImport = ({ onImported }) => {
       const guessed = guessSmartCsvMapping(parsed.headers, parsed.rows, columnFields).mapping;
       const sourceGuess = guessSmartCsvSource(parsed.headers);
       if (sourceGuess === 'shopify' && parsed.headers.includes('Name') && !guessed.source_id) guessed.source_id = 'Name';
+      if (sourceGuess === 'etsy' && !isEtsyItemsFile(parsed.headers)) {
+        setError('This Etsy file does not say what was bought. In Etsy, choose Order Items as the CSV type and download it again.');
+        return;
+      }
       setHeaders(parsed.headers);
       setRows(parsed.rows);
       setMapping(guessed);
@@ -493,10 +550,11 @@ const OrderFileImport = ({ onImported }) => {
   };
 
   const fromCampaign = CAMPAIGN_ORDER_FROM_ROW[source];
-  const orders = !rows ? [] : fromCampaign
+  const fromEtsy = source === 'etsy' && isEtsyItemsFile(headers);
+  const orders = !rows ? [] : fromEtsy ? etsyOrdersFromRows(rows) : fromCampaign
     ? rows.map(fromCampaign).filter(order => order.source_id || order.email)
     : smartOrdersFromRows(rows, mapping, source);
-  const canImport = orders.length > 0 && (fromCampaign || mapping.email || mapping.source_id || mapping.product);
+  const canImport = orders.length > 0 && (fromEtsy || fromCampaign || mapping.email || mapping.source_id || mapping.product);
 
   const runImport = async () => {
     setLoading(true);
@@ -521,9 +579,9 @@ const OrderFileImport = ({ onImported }) => {
           <div className="of-strong">{rows ? fileName : 'Match the columns yourself'}</div>
           <p>{rows
             ? `${ofPlural(rows.length, 'row')}, ${ofPlural(headers.length, 'column')}`
-            : 'Kickstarter, Gamefound and Indiegogo exports are recognised. Other files are matched column by column.'}</p>
+            : 'Etsy, Kickstarter, Gamefound and Indiegogo exports are recognised. Other files are matched column by column.'}</p>
         </div>
-        {!rows && <span className="of-inline of-desk"><OfSourceLogo source="kickstarter"/><OfSourceLogo source="gamefound"/><OfSourceLogo source="indiegogo"/></span>}
+        {!rows && <span className="of-inline of-desk"><OfSourceLogo source="etsy"/><OfSourceLogo source="kickstarter"/><OfSourceLogo source="gamefound"/><OfSourceLogo source="indiegogo"/></span>}
         <OfButton onClick={() => fileInputRef.current?.click()}>{rows ? 'Choose another' : 'Choose file'}</OfButton>
         <input ref={fileInputRef} type="file" hidden accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" onChange={event => { handleFile(event.target.files[0]); event.target.value = ''; }}/>
       </div>
@@ -535,7 +593,7 @@ const OrderFileImport = ({ onImported }) => {
               {SMART_CSV_SOURCE_OPTIONS.map(([value, label]) => <option key={value} value={value}>{value === 'manual' ? 'Somewhere else' : label}</option>)}
             </select>
           </OfField>
-          {!fromCampaign && (
+          {!fromCampaign && !fromEtsy && (
             <div className="of-stack">
               <h3>Which column is which</h3>
               <div className="of-fields">
@@ -597,19 +655,12 @@ const relativeTime = iso => {
 
 const StoreConnectForm = ({ source, onClose }) => {
   const isShopify = source === 'shopify';
-  const normalizeShopifyInput = raw => {
-    let shop = String(raw || '').trim().toLowerCase();
-    shop = shop.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').replace(/^www\./, '');
-    if (!shop.endsWith('.myshopify.com') && shop.includes('.')) shop = shop.split('.')[0];
-    if (!shop.endsWith('.myshopify.com')) shop = `${shop}.myshopify.com`;
-    return /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i.test(shop) ? shop : '';
-  };
   const cfg = isShopify
     ? {
         name:'Shopify',
         label:'Store domain',
         placeholder:'e.g. coolbrand.myshopify.com',
-        helper:'Just coolbrand works too.',
+        helper:'Your own web address, like coolbrand.com, works too.',
         path:'/api/shopify/connect',
         param:'shop',
       }
@@ -631,12 +682,7 @@ const StoreConnectForm = ({ source, onClose }) => {
       setError(isShopify ? 'Enter a Shopify store domain.' : 'Enter a WooCommerce store URL.');
       return;
     }
-    const connectValue = isShopify ? normalizeShopifyInput(trimmed) : trimmed;
-    if (isShopify && !connectValue) {
-      setError('Use a valid Shopify domain, like coolbrand.myshopify.com or coolbrand.com.');
-      return;
-    }
-    window.location.href = `${cfg.path}?${cfg.param}=${encodeURIComponent(connectValue)}`;
+    window.location.href = `${cfg.path}?${cfg.param}=${encodeURIComponent(trimmed)}`;
   };
 
   return (
@@ -647,7 +693,7 @@ const StoreConnectForm = ({ source, onClose }) => {
       <p className="of-muted">{cfg.helper} You approve access at {cfg.name} and come right back.</p>
       {error && <p className="of-bad" role="alert">{error}</p>}
       <div className="of-inline is-wide">
-        <button type="submit" className="of-btn is-primary">Continue to {cfg.name}</button>
+        <OfButton primary type="submit">Continue to {cfg.name}</OfButton>
         <OfLink onClick={onClose}>Cancel</OfLink>
       </div>
     </form>
@@ -664,7 +710,7 @@ const LIVE_SOURCES = {
   woocommerce: { api:'/api/woocommerce', account:data => data.storeUrl, syncBody:{} },
   adobe_commerce: { api:'/api/connectors/adobe-commerce', account:data => data.storeUrl, syncBody:{} },
 };
-const FILE_ONLY_SOURCES = 'Amazon, Etsy, Square and BigCommerce work with a file today.';
+const FILE_ONLY_SOURCES = 'Amazon, Square and BigCommerce work with a file today.';
 const sourceLabel = id => PLATFORM_CFG[id]?.label || id;
 
 const AutoSyncForm = ({ settings, onSaved, onClose }) => {
@@ -687,7 +733,7 @@ const AutoSyncForm = ({ settings, onSaved, onClose }) => {
     const { ok, data } = await api('PATCH', '/api/source-sync/settings', { enabled, intervalMinutes });
     setSaving(false);
     if (ok) onSaved(data);
-    else setError(data?.error || 'This could not be saved. Try again.');
+    else setError(data?.error || 'That did not save. Try again.');
   };
 
   return (
@@ -696,7 +742,7 @@ const AutoSyncForm = ({ settings, onSaved, onClose }) => {
         <label className="of-check"><input type="checkbox" checked={enabled} onChange={event => setEnabled(event.target.checked)}/>Bring in new orders automatically, every</label>
         <input className="of-field is-number" type="number" min={shortest} max={longest} value={minutes} disabled={!enabled} aria-label="Minutes between syncs" onChange={event => setMinutes(event.target.value)}/>
         <span>minutes</span>
-        <button type="submit" className="of-btn is-primary" disabled={saving}>Save</button>
+        <OfButton primary type="submit" disabled={saving}>Save</OfButton>
         <OfLink onClick={onClose}>Cancel</OfLink>
       </div>
       {error && <p className="of-bad" role="alert">{error}</p>}
@@ -800,7 +846,7 @@ const SourcesScreen = ({ onOrdersChanged, onNavigate, orders = [], ordersLoading
   };
 
   const connectDetail = id => {
-    if (connections[id]?.unknown) return 'The connection could not be checked. Reload the page to try again.';
+    if (connections[id]?.unknown) return 'The connection could not be checked. Reload the page.';
     if (id !== 'adobe_commerce' || !adobe.id) return '';
     if (adobe.state === 'FAILED') return adobe.lastError === 'Disconnected' ? '' : adobe.lastError || 'The setup did not finish.';
     return 'Setup started. Activate it in Adobe Commerce to finish.';
@@ -901,6 +947,14 @@ const SourcesScreen = ({ onOrdersChanged, onNavigate, orders = [], ordersLoading
               {open === id && <div className="of-setup-body"><StoreConnectForm source={id} onClose={() => setOpen('')}/></div>}
             </div>
           ))}
+          <div className="of-row">
+            <OfSourceLogo source="etsy"/>
+            <div className="of-row-text">
+              <div className="of-strong">Etsy</div>
+              <p>Works with a file for now. In Etsy, open Settings, Options, Download Data, choose Order Items and download it.</p>
+            </div>
+            <OfButton onClick={() => { setMatchByHand(true); window.scrollTo({ top:0, behavior:'smooth' }); }}>Add the file</OfButton>
+          </div>
           <OfRow Icon={MessageSquare} title="Selling somewhere else?" detail={FILE_ONLY_SOURCES}>
             <OfLink onClick={() => onNavigate?.('help')}>Tell us what you use</OfLink>
           </OfRow>
@@ -1008,7 +1062,7 @@ const AdobeCommerceSetupScreen = ({ onNavigate }) => {
             <h2>1. Your shop</h2>
             <form className="of-inline is-wide" onSubmit={saveStoreUrl}>
               <input className="of-field is-medium" aria-label="Shop address" value={storeUrl} placeholder="https://store.example.com" onChange={event => setStoreUrl(event.target.value)}/>
-              <button type="submit" className="of-btn is-primary" disabled={storeUrlSaving}>{storeUrlSaving ? 'Saving' : 'Save'}</button>
+              <OfButton primary type="submit" disabled={storeUrlSaving}>{storeUrlSaving ? 'Saving' : 'Save'}</OfButton>
             </form>
           </section>
           <section className="of-section">

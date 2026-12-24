@@ -2,6 +2,8 @@
 // ShipBob, email) uses this, so "ready" means the same everywhere. An order is either
 // ready or needs a fix, and each export remembers what it already took.
 
+import { hasFilters } from './rule-filters.js';
+
 const ADDRESS_FIELDS = ['address_line1', 'street_name'];
 
 const hasConnection = rule => Boolean(
@@ -50,7 +52,7 @@ export const groupRowsByOrder = rows => {
 
 const blank = value => !String(value ?? '').trim();
 const needsProduct = rule => rule.criteria?.requireProduct === true
-  || (Array.isArray(rule.criteria?.productIds) && rule.criteria.productIds.length > 0);
+  || ['productIds', 'notProductIds'].some(key => rule.criteria?.[key]?.length > 0);
 
 // Only a one-line order can fall back to the product stored on the order itself.
 const lineHasProduct = (row, orderRows) => Boolean(row.item_product_id || (orderRows.length === 1 && row.product_id));
@@ -59,8 +61,32 @@ const lineHasProduct = (row, orderRows) => Boolean(row.item_product_id || (order
 // them, so it shows up as held with the reason instead.
 const withCriteria = (rule, criteria) => ({ ...rule, criteria:{ ...(rule.criteria || {}), ...criteria } });
 const lenient = rule => withCriteria(rule, { requireProduct:false, requireShippingAddress:false });
-const lineBelongs = (row, orderRows, rule, matches) => matches(row, lenient(rule))
+export const lineFits = (row, orderRows, rule, matches) => matches(row, lenient(rule))
   || (needsProduct(rule) && !lineHasProduct(row, orderRows) && matches(row, withCriteria(lenient(rule), { productIds:[] })));
+
+// The rules an order goes to before this one, so an order never belongs to two warehouses.
+// A Symbol, so they never end up in saved or sent JSON.
+export const OTHERS = Symbol('others');
+
+// A warehouse that chose some orders. Dates only say which batch, not whose order it is.
+export const choosesOrders = rule => hasFilters(rule.criteria);
+
+// Which of two export rules an order goes to when both fit. A rule that chose its orders
+// comes before one that takes everything. Two that chose the same: the older one.
+// Two files the seller hands over by hand stay as they were: the first one made gets it.
+export const comesBefore = (other, rule) => {
+  const [otherChose, chose] = [other, rule].map(choosesOrders);
+  const main = value => value.criteria?.takesRest === true;
+  if (!main(rule) && !rule.partnerId && !other.partnerId) return false;
+  if (otherChose !== chose) return otherChose;
+  if (!chose && main(other) !== main(rule)) return main(other);
+  return other.id < rule.id;
+};
+
+// Whether a line goes to this warehouse. An item whose product is not known yet stays
+// with the warehouse that chose by product, held, until somebody matches it.
+export const lineBelongs = (row, orderRows, rule, matches) => lineFits(row, orderRows, rule, matches)
+  && !(rule[OTHERS] || []).some(other => lineFits(row, orderRows, noDates(other), matches));
 
 const holdReasons = (order, matchedRows, orderRows, rule) => {
   const reasons = [];
@@ -128,6 +154,14 @@ export const hasUnsentItems = ({ orderRows, sentKeys, shippingRules, matches }) 
 ));
 
 const noDates = rule => withCriteria(rule, { datePreset:'', dateFrom:'', dateTo:'' });
+
+// The warehouses a line belongs to. Dates only choose what goes into a batch, so a line
+// outside them still has its warehouse. They only decide between warehouses that both take it.
+export const warehousesForLine = (row, shippingRules, matches, orderRows = [row]) => {
+  const takes = shippingRules.filter(rule => lineBelongs(row, orderRows, noDates(rule), matches));
+  const inDates = takes.filter(rule => lineFits(row, orderRows, rule, matches));
+  return inDates.length ? inDates : takes;
+};
 
 // Everything that keeps an order out of the warehouse files, so the order list and
 // the exports always agree. An order no warehouse takes only gets the basic checks.

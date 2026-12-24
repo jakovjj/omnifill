@@ -45,6 +45,7 @@ test('owner-only areas are blocked with a reason', () => {
     ['POST', '/api/keys'],
     ['PATCH', '/api/agent-interface/settings'],
     ['POST', '/api/agent-interface/requests/1/review'],
+    ['PATCH', '/api/assistant/settings'],
     ['POST', '/api/billing/checkout'],
     ['GET', '/api/admin/users'],
     ['GET', '/api/partner/orders'],
@@ -272,7 +273,7 @@ test('the Ops Agent docs name every tool, and only tools that exist', () => {
   const page = readFileSync(new URL('../../documentation.html', import.meta.url), 'utf8');
   const section = page.split('<section id="ops-agent">')[1]?.split('</section>')[0] || '';
   const documented = new Set(section.match(/omnifill_[a-z_]+/g));
-  const tools = [...AGENT_TOOLS, ORDER_FILE_TOOL, READ_ROWS_TOOL].map(tool => tool.name);
+  const tools = [...[...AGENT_TOOLS, ORDER_FILE_TOOL, READ_ROWS_TOOL].map(tool => tool.name), 'omnifill_set_file_format'];
   assert.deepEqual(tools.filter(name => !documented.has(name)), []);
   assert.deepEqual([...documented].filter(name => !tools.includes(name)), []);
 });

@@ -2,127 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Omnifill API</title>
-  <meta name="description" content="A simple overview of Omnifill's API for orders, products, stock, and permission-based email validation.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/dashboard/styles.css">
-  <style>
-    :root { color-scheme: light; --bg:#f7f8fc; --panel:#fff; --text:#0f172a; --muted:#64748b; --border:#e2e8f0; --accent:#006fdd; --accent-soft:#eaf4ff; }
-    * { box-sizing: border-box; }
-    body { margin:0; font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif; background:var(--bg); color:var(--text); line-height:1.6; }
-    .page { max-width: 1100px; margin: 0 auto; padding: 24px 20px 72px; }
-    .hero { background:var(--panel); border:1px solid var(--border); border-radius:18px; padding:24px; box-shadow:0 18px 45px rgba(15,23,42,.04); }
-    .hero h1 { font-size: clamp(28px, 4vw, 40px); margin: 0 0 8px; line-height:1.1; }
-    .hero p { margin:0; color:var(--muted); max-width:760px; }
-    .pill-row { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
-    .pill { display:inline-flex; align-items:center; gap:7px; padding:8px 11px; border-radius:999px; background:var(--accent-soft); color:#0f3d6f; font-size:12px; font-weight:800; }
-    .grid { display:grid; gap:14px; margin-top:18px; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); }
-    .card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:16px; }
-    .card h3 { margin:0 0 6px; font-size:16px; }
-    .card p { margin:0; color:var(--muted); font-size:14px; }
-    .section { margin-top:24px; background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:20px; }
-    .section h2 { margin:0 0 8px; font-size:22px; }
-    .section p { color:var(--muted); margin:0 0 12px; }
-    table { width:100%; border-collapse:collapse; font-size:14px; }
-    th, td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--border); vertical-align:top; }
-    th { color:#475569; font-weight:800; }
-    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background:#f8fafc; border:1px solid var(--border); border-radius:6px; padding:2px 6px; font-size:12px; }
-    pre { background:#0f172a; color:#e2e8f0; padding:14px; border-radius:12px; overflow:auto; font-size:13px; }
-    .note { border-left:4px solid var(--accent); background:#f8fbff; padding:12px 14px; border-radius:10px; color:#334155; font-size:14px; }
-    .list { padding-left:18px; color:var(--muted); }
-    .list li { margin-bottom:6px; }
-    .muted { color:var(--muted); }
-    .back-link { display:inline-flex; align-items:center; gap:7px; margin-bottom:14px; color:var(--accent); font-weight:800; text-decoration:none; }
-    @media (max-width: 680px){ .page{padding:16px 14px 56px;} .hero{padding:18px;} }
-  </style>
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://omnifill.net/docs">
+  <meta http-equiv="refresh" content="0; url=/docs#api">
+  <script>location.replace('/docs#api');</script>
 </head>
 <body>
-  <div class="page">
-    <a class="back-link" href="/docs">← Back to docs</a>
-    <section class="hero">
-      <h1>Omnifill API</h1>
-      <p>Use the Omnifill API to automate fulfillment workflows, keep another site in sync, or power permission-based access checks without building your own order pipeline.</p>
-      <div class="pill-row">
-        <span class="pill">Orders</span>
-        <span class="pill">Products</span>
-        <span class="pill">Stock</span>
-        <span class="pill">Email validation</span>
-      </div>
-    </section>
-
-    <section class="section">
-      <h2>How the API works</h2>
-      <p>Omnifill has two common ways to authenticate:</p>
-      <ul class="list">
-        <li><strong>Dashboard session</strong> for full account access when you are building an internal tool or script.</li>
-        <li><strong>Scoped API keys</strong> for lighter integrations such as product stock feeds or email validation checks.</li>
-      </ul>
-      <div class="note">API keys are intentionally limited. You can give each key only the capabilities you want, such as products, stock, or email validation.</div>
-    </section>
-
-    <section class="section">
-      <h2>Common endpoints</h2>
-      <table>
-        <thead>
-          <tr><th>Endpoint</th><th>Use it for</th></tr>
-        </thead>
-        <tbody>
-          <tr><td><code>POST /api/auth/login</code></td><td>Start a dashboard session for full account access.</td></tr>
-          <tr><td><code>POST /api/auth/2fa/verify</code></td><td>Complete a 2FA challenge when authenticator app 2FA is enabled.</td></tr>
-          <tr><td><code>GET /api/orders</code></td><td>Read normalized orders for the account.</td></tr>
-          <tr><td><code>POST /api/orders/import</code></td><td>Import orders from another script or workflow.</td></tr>
-          <tr><td><code>GET /api/products</code></td><td>Read the product catalog and related fields.</td></tr>
-          <tr><td><code>GET /api/products/stock</code></td><td>Read a lightweight stock feed for products with stock tracking enabled.</td></tr>
-          <tr><td><code>GET /api/validate-email</code></td><td>Check whether a given email has purchased products and return the matching SKUs.</td></tr>
-          <tr><td><code>GET /api/analytics</code></td><td>Read summary metrics and simple breakdown views.</td></tr>
-        </tbody>
-      </table>
-    </section>
-
-    <section class="section">
-      <h2>Using API keys</h2>
-      <p>From the dashboard settings, you can create an API key and choose which capabilities it should have.</p>
-      <div class="grid">
-        <div class="card">
-          <h3>Products</h3>
-          <p>Allow a key to access the product catalog.</p>
-        </div>
-        <div class="card">
-          <h3>Stock</h3>
-          <p>Allow a key to read real stock values and remaining stock.</p>
-        </div>
-        <div class="card">
-          <h3>Email validation</h3>
-          <p>Allow a key to check whether a specific email address has purchased products and return the related SKUs.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="section">
-      <h2>Example: email validation</h2>
-      <pre>curl "https://dashboard.omnifill.net/api/validate-email?email=someone@example.com" \
-  -H "Authorization: Bearer your-api-key"</pre>
-      <p>Example response:</p>
-      <pre>{
-  "email": "someone@example.com",
-  "hasPurchased": true,
-  "skus": ["SKU-1", "SKU-2"]
-}</pre>
-    </section>
-
-    <section class="section">
-      <h2>Example: stock feed</h2>
-      <pre>curl "https://dashboard.omnifill.net/api/products/stock" \
-  -H "Authorization: Bearer your-api-key"</pre>
-      <p>This returns a simple list of products with stock values that can be shown on another website or internal system.</p>
-    </section>
-
-    <section class="section">
-      <h2>Notes</h2>
-      <p class="muted">The API is meant to be practical and limited. It is best used for automation, read-only integrations, or simple permission checks rather than exposing your full account data.</p>
-    </section>
-  </div>
+  <p>The API docs are now part of the <a href="/docs#api">Omnifill docs</a>.</p>
 </body>
 </html>

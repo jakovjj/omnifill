@@ -8,9 +8,9 @@ const AGENT_SCOPE_CATALOG = [
   { id: 'dashboard.read', access: 'read', riskLevel: 'low', label: 'See the workspace', detail: 'Reports, settings and status.' },
   { id: 'orders.read', access: 'read', riskLevel: 'low', label: 'See orders', detail: 'Orders, items and addresses.' },
   { id: 'orders.write', access: 'write', riskLevel: 'medium', label: 'Edit orders', detail: 'Change or import orders, match items to products, check addresses.' },
-  { id: 'orders.delete', access: 'write', riskLevel: 'high', label: 'Ignore or delete orders', detail: 'Ignore single orders or delete all of them. Deleting all always needs your yes.' },
-  { id: 'products.read', access: 'read', riskLevel: 'low', label: 'See products', detail: 'Products, SKUs, remembered names and stock.' },
-  { id: 'products.write', access: 'write', riskLevel: 'medium', label: 'Edit products', detail: 'Add, change and delete products, remembered names and stock.' },
+  { id: 'orders.delete', access: 'write', riskLevel: 'high', label: 'Ignore or delete orders', detail: 'Ignore single orders or delete all of them. Deleting all always needs your approval.' },
+  { id: 'products.read', access: 'read', riskLevel: 'low', label: 'See products', detail: 'Products, SKUs, name matching and stock.' },
+  { id: 'products.write', access: 'write', riskLevel: 'medium', label: 'Edit products', detail: 'Add, change and delete products, name matching and stock.' },
   { id: 'routing.read', access: 'read', riskLevel: 'low', label: 'See warehouses', detail: 'Export rules, file formats, connections and what was sent.' },
   { id: 'routing.write', access: 'write', riskLevel: 'medium', label: 'Edit warehouses', detail: 'Add, change and delete export rules, file formats and invoice details.' },
   { id: 'sources.read', access: 'read', riskLevel: 'low', label: 'See sources', detail: 'Which shops, payment accounts and mailboxes are connected.' },
@@ -65,7 +65,7 @@ const AGENT_ROUTE_POLICIES = [
   route('POST', '/api/orders/validate-addresses', 'orders.write', 'Validate addresses for many orders'),
   route('POST', '/api/orders/import', 'orders.write', 'Import orders (body: { orders: [...] })'),
   route('POST', '/api/orders/unroute', 'fulfillment.send', 'Set every routed order back to paid'),
-  route('POST', '/api/orders/bulk-action', 'orders.write', 'Bulk order action (body: orderIds, action: mark_exported|mark_sent|resend_confirmation_email, note)', {
+  route('POST', '/api/orders/bulk-action', 'orders.write', 'Change several orders (body: orderIds, action: mark_exported|mark_sent|resend_confirmation_email, note)', {
     scopeForBody: body => String(body?.action || '').trim().toLowerCase() === 'resend_confirmation_email' ? 'emails.send' : 'orders.write',
   }),
   route('POST', '/api/orders/:id/resend-confirmation-email', 'emails.send', 'Send the order confirmation email to the customer now'),
@@ -109,6 +109,7 @@ const AGENT_ROUTE_POLICIES = [
   route('POST', '/api/export-rules/:id/partner/send', 'fulfillment.send', 'Send the ready orders to the connected warehouse in Omnifill'),
   route('POST', '/api/export-rules/:id/sftp/auto-push', 'fulfillment.send', 'Toggle SFTP auto-send'),
   route('POST', '/api/export-rules/:id/shipbob/auto-push', 'fulfillment.send', 'Toggle ShipBob auto-send'),
+  route('POST', '/api/export-rules/:id/partner/auto-push', 'fulfillment.send', 'Toggle automatic sending to the connected warehouse in Omnifill. Turning it on sends the ready orders right away'),
   route('PUT', '/api/gmail/export-schedule', 'fulfillment.send', 'Configure the Gmail export schedule', { alwaysApprove: true }),
   route('POST', '/api/gmail/export-schedule/send-now', 'fulfillment.send', 'Send the Gmail export now'),
 
@@ -170,12 +171,12 @@ const AGENT_ROUTE_POLICIES = [
 
 // Explicit denials give agents a useful reason instead of a generic "not available".
 const AGENT_BLOCKED_PREFIXES = [
-  ['/api/auth/', 'Sign-in, password, 2FA, and account deletion stay with the human owner.'],
-  ['/api/keys', 'API keys are managed by the human owner.'],
+  ['/api/auth/', 'Only the owner can change sign-in, password and two-step sign-in, or delete the account.'],
+  ['/api/keys', 'Only the owner can manage API keys.'],
   ['/api/agent-interface', 'Agents cannot change their own permissions.'],
   ['/api/mcp', 'Agents cannot call the MCP endpoint recursively.'],
   ['/api/oauth', 'Agents cannot manage OAuth grants.'],
-  ['/api/billing', 'Billing stays with the human owner.'],
+  ['/api/billing', 'Only the owner can manage billing.'],
   ['/api/admin', 'Admin tools are not available to agents.'],
   ['/api/partner', 'The partner portal is not available to merchant agents.'],
   ['/api/assistant', 'The built-in assistant is not available to agents.'],
@@ -222,7 +223,7 @@ const resolveAgentRoute = (rawMethod, rawPath, body) => {
   if (!policy) {
     const blocked = AGENT_BLOCKED_PREFIXES.find(([prefix]) => path === prefix.replace(/\/$/, '') || path.startsWith(prefix));
     if (blocked) return { allowed: false, path, method, reason: blocked[1] };
-    if (OAUTH_CONNECT_PATTERN.test(path)) return { allowed: false, path, method, reason: 'Connecting a new source needs the human owner to sign in through the dashboard.' };
+    if (OAUTH_CONNECT_PATTERN.test(path)) return { allowed: false, path, method, reason: 'Connecting a new source needs the owner to sign in through the dashboard.' };
     return { allowed: false, path, method, reason: `${method} ${path} is not available to agents` };
   }
 

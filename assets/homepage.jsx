@@ -4,25 +4,25 @@ const IconBase = ({ size = 16, strokeWidth = 2, color = 'currentColor', style, c
   </svg>
 );
 
-const ArrowRight = props => <IconBase {...props}><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></IconBase>;
-const Check = props => <IconBase {...props}><path d="M20 6 9 17l-5-5"/></IconBase>;
-const Close = props => <IconBase {...props}><path d="M18 6 6 18"/><path d="m6 6 12 12"/></IconBase>;
-const MapPin = props => <IconBase {...props}><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></IconBase>;
-const Bot = props => <IconBase {...props}><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></IconBase>;
-const ShieldCheck = props => <IconBase {...props}><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></IconBase>;
-const BookOpen = props => <IconBase {...props}><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></IconBase>;
-const ShoppingBag = props => <IconBase {...props}><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></IconBase>;
-const Warehouse = props => <IconBase {...props}><path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35Z"/><path d="M6 18h12"/><path d="M6 14h12"/><rect width="12" height="12" x="6" y="10"/></IconBase>;
-const Copy = props => <IconBase {...props}><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></IconBase>;
-const Tag = props => <IconBase {...props}><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></IconBase>;
-const CircleCheck = props => <IconBase {...props}><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></IconBase>;
-const Package = props => <IconBase {...props}><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/><path d="m7.5 4.27 9 5.15"/></IconBase>;
-const Refresh = props => <IconBase {...props}><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></IconBase>;
-const Folder = props => <IconBase {...props}><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></IconBase>;
-const Code = props => <IconBase {...props}><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></IconBase>;
-const Mail = props => <IconBase {...props}><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></IconBase>;
-const FileSheet = props => <IconBase {...props}><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/></IconBase>;
-const BarChart = props => <IconBase {...props}><path d="M3 3v18h18"/><path d="M7 16v-4"/><path d="M12 16V8"/><path d="M17 16v-6"/></IconBase>;
+const ArrowRight = props => <IconBase {...props}><path d="M13 5.2 21 12 13 18.8Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M3 10.4H11V13.6H3Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".6"/></IconBase>;
+const Check = props => <IconBase {...props}><path d="M9.8 14.2 19 4.4 21.4 6.8 9.8 19.2Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M5 10.6 8 13.6V18.8L2.6 13.2Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".6"/></IconBase>;
+const Close = props => <IconBase {...props}><path d="M5.8 3.8 20.2 18.2 18.2 20.2 3.8 5.8Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M18.2 3.8 20.2 5.8 15 11 13 9ZM9 13 11 15 5.8 20.2 3.8 18.2Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".6"/></IconBase>;
+const MapPin = props => <IconBase {...props}><path d="M12 2.5A6.7 6.7 0 0 1 18.7 9.2C18.7 13 15 16.6 12 19.6 9 16.6 5.3 13 5.3 9.2A6.7 6.7 0 0 1 12 2.5ZM12 6.7A2.5 2.5 0 1 0 12 11.7 2.5 2.5 0 1 0 12 6.7Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M3 17.5 6.6 16.3 8.5 18.9 5.6 21.2H18.4L15.5 18.9 17.4 16.3 21 17.5 22 22H2Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".45"/></IconBase>;
+const Bot = props => <IconBase {...props}><path d="M4.6 8.9H19.4A2 2 0 0 1 21.4 10.9V13.5A2 2 0 0 1 19.4 15.5H4.6A2 2 0 0 1 2.6 13.5V10.9A2 2 0 0 1 4.6 8.9ZM7.2 10.3V14.1H10V10.3ZM14 10.3V14.1H16.8V10.3Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M5.4 6.7A4.3 4.3 0 0 1 9.7 3H14.3A4.3 4.3 0 0 1 18.6 6.7ZM5.4 17.7A4.3 4.3 0 0 0 9.7 21.2H14.3A4.3 4.3 0 0 0 18.6 17.7Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".45"/></IconBase>;
+const ShieldCheck = props => <IconBase {...props}><path d="M11 2.9 4 5.6V11.4C4 16.2 6.8 19.6 11 21.4Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M13 2.9 20 5.6V11.4C20 16.2 17.2 19.6 13 21.4Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".45"/></IconBase>;
+const BookOpen = props => <IconBase {...props}><path d="M10.8 5.8 2.6 4V18.2L10.8 20.4Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M13.2 5.8 21.4 4V18.2L13.2 20.4Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".45"/></IconBase>;
+const ShoppingBag = props => <IconBase {...props}><path d="M4.4 8.4H19.6L20.8 21.2H3.2ZM8.2 11.2A3.8 3.8 0 0 0 15.8 11.2H14A2 2 0 0 1 10 11.2Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M7.2 6.2A4.8 4.8 0 0 1 16.8 6.2H14.3A2.3 2.3 0 0 0 9.7 6.2Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" opacity=".45"/></IconBase>;
+const Warehouse = props => <IconBase {...props}><path d="M2.8 10.4H21.2V21H18.2V13.8H5.8V21H2.8ZM8.4 16.4H15.6V21H8.4Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M12 3 21.6 8.2H2.4Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" opacity=".45"/></IconBase>;
+const Copy = props => <IconBase {...props}><path d="M9 8.6H20.8V21.2H9Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M3.2 2.8H15V6H6.4V15.2H3.2Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".45"/></IconBase>;
+const Tag = props => <IconBase {...props}><path d="M7.2 8.2H16.8L19 11V21H5V11ZM8 12.4V17.6H16V12.4Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M8.2 3H15.8V6H8.2Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".45"/></IconBase>;
+const CircleCheck = props => <IconBase {...props}><path d="M10.7 12.7 14.7 8.6 16.3 10.2 10.7 15.9 7.6 12.8 9.2 11.2Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M12 2.6A9.4 9.4 0 1 1 12 21.4 9.4 9.4 0 1 1 12 2.6ZM12 5.4A6.6 6.6 0 1 0 12 18.6 6.6 6.6 0 1 0 12 5.4Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".6"/></IconBase>;
+const Package = props => <IconBase {...props}><path d="M3.2 9 11 13.1V21.4L3.2 17.3ZM20.8 9 13 13.1V21.4L20.8 17.3Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M12 2.6 20.2 6.9 12 11.2 3.8 6.9Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" opacity=".45"/></IconBase>;
+const Refresh = props => <IconBase {...props}><path d="M3.1 10.4A9 9 0 0 1 18.2 5.5L16.2 7.7A6 6 0 0 0 6.2 10.4ZM21 3V9.8H14.2Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M20.9 13.6A9 9 0 0 1 5.8 18.5L7.8 16.3A6 6 0 0 0 17.8 13.6ZM3 21V14.2H9.8Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".6"/></IconBase>;
+const Folder = props => <IconBase {...props}><path d="M2.8 8.6H21.2V20.2H2.8Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M2.8 3.8H10L12.2 6.4H2.8Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".45"/></IconBase>;
+const Code = props => <IconBase {...props}><path d="M7 6.4V9.6L4.8 12 7 14.4V17.6L2 12ZM17 6.4V9.6L19.2 12 17 14.4V17.6L22 12Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M13.2 4H15.4L10.8 20H8.6Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".45"/></IconBase>;
+const Mail = props => <IconBase {...props}><path d="M2.6 8.3 12 15.5 21.4 8.3V19.2H2.6Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M2.6 5H21.4L12 12.4Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".45"/></IconBase>;
+const FileSheet = props => <IconBase {...props}><path d="M4.2 2.6H13V9.4H19.8V21.4H4.2ZM7 11.8V14.1H11.2V11.8ZM12.8 11.8V14.1H17V11.8ZM7 16.1V18.4H11.2V16.1ZM12.8 16.1V18.4H17V16.1Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M15.2 2.6 19.8 7.2H15.2Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".45"/></IconBase>;
+const BarChart = props => <IconBase {...props}><path d="M3.2 15.8H7.2V21H3.2ZM10 11.2H14V21H10ZM16.8 6.8H20.8V21H16.8Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M3.2 12H7.2V13.4H3.2ZM10 7.4H14V8.8H10ZM16.8 3H20.8V4.4H16.8Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".45"/></IconBase>;
 
 const DASHBOARD_URL = 'https://dashboard.omnifill.net';
 const CONTACT_EMAIL = 'contact@omnifill.net';
@@ -753,7 +753,7 @@ const GdprBadge = () => (
 
 const CheckBadge = () => (
   <span className="nx-badge is-check" role="img" aria-label="Checked">
-    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2.2 4.5 5.1v6.2c0 4.9 3.2 8.6 7.5 10.5 4.3-1.9 7.5-5.6 7.5-10.5V5.1Z" fill="#2FA84F"/><path d="m8.4 12.1 2.5 2.5 4.9-5" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>
+    <svg style={{ color: '#2FA84F' }} width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2.9 4 5.6V11.4C4 16.2 6.8 19.6 11 21.4Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M13 2.9 20 5.6V11.4C20 16.2 17.2 19.6 13 21.4Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".45"/></svg>
   </span>
 );
 const SolidBadge = ({ tone, label, children }) => (
@@ -761,22 +761,22 @@ const SolidBadge = ({ tone, label, children }) => (
     <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">{children}</svg>
   </span>
 );
-const ShieldSolid = () => <SolidBadge tone="green" label="Shield with check"><path d="M12 2.2 4.5 5.1v6.2c0 4.9 3.2 8.6 7.5 10.5 4.3-1.9 7.5-5.6 7.5-10.5V5.1Z" fill="currentColor"/><path d="m8.4 12.1 2.5 2.5 4.9-5" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></SolidBadge>;
-const LockSolid = () => <SolidBadge tone="blue" label="Lock"><path d="M7.5 10V7.5a4.5 4.5 0 0 1 9 0V10" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/><rect x="4.5" y="10" width="15" height="11.5" rx="2.6" fill="currentColor"/><circle cx="12" cy="15.2" r="1.7" fill="#FFFFFF"/><path d="M12 15.6v2.6" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round"/></SolidBadge>;
-const BookSolid = () => <SolidBadge tone="blue" label="Book"><path d="M3 4.5A1.5 1.5 0 0 1 4.5 3H9a3 3 0 0 1 3 3v15a2.5 2.5 0 0 0-2.5-2.5H4.5A1.5 1.5 0 0 1 3 17Z" fill="currentColor"/><path d="M21 4.5A1.5 1.5 0 0 0 19.5 3H15a3 3 0 0 0-3 3v15a2.5 2.5 0 0 1 2.5-2.5h5a1.5 1.5 0 0 0 1.5-1.5Z" fill="currentColor" opacity="0.72"/></SolidBadge>;
-const AuditSolid = () => <SolidBadge tone="green" label="Audit log"><path d="M6 2.5h8.5L19 7v13a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20V4A1.5 1.5 0 0 1 6 2.5Z" fill="currentColor"/><path d="M8.5 11.5h7M8.5 15h5M8.5 8h3.5" fill="none" stroke="#FFFFFF" strokeWidth="1.9" strokeLinecap="round"/></SolidBadge>;
+const ShieldSolid = () => <SolidBadge tone="green" label="Shield with check"><path d="M11 2.9 4 5.6V11.4C4 16.2 6.8 19.6 11 21.4Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M13 2.9 20 5.6V11.4C20 16.2 17.2 19.6 13 21.4Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".45"/></SolidBadge>;
+const LockSolid = () => <SolidBadge tone="blue" label="Lock"><path d="M4 11.4H20V21.2H4ZM10.6 14V18.6H13.4V14Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M6.6 9.2V7.8A5.4 5.4 0 0 1 17.4 7.8V9.2H14.8V7.9A2.8 2.8 0 0 0 9.2 7.9V9.2Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".45"/></SolidBadge>;
+const BookSolid = () => <SolidBadge tone="blue" label="Book"><path d="M10.8 5.8 2.6 4V18.2L10.8 20.4Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M13.2 5.8 21.4 4V18.2L13.2 20.4Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".45"/></SolidBadge>;
+const AuditSolid = () => <SolidBadge tone="green" label="Audit log"><path d="M4.2 2.6H13V9.4H19.8V21.4H4.2ZM7.2 11.8V14H16.8V11.8ZM7.2 16V18.2H14V16Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M15.2 2.6 19.8 7.2H15.2Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".45"/></SolidBadge>;
 
 const FileTrio = () => (
   <span className="nx-trio" role="img" aria-label="CSV, spreadsheet and API file formats">
-    <span className="nx-trio-badge is-csv"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z" fill="#2FA84F"/><path d="M15 2v5h5" fill="#9FE0B2"/><text x="12" y="17.6" textAnchor="middle" fontSize="6.4" fontWeight="800" fontFamily="Inter, Arial, sans-serif" fill="#FFFFFF">CSV</text></svg></span>
-    <span className="nx-trio-badge is-xlsx"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z" fill="#107C41"/><path d="M15 2v5h5" fill="#7FC9A0"/><rect x="7" y="10.5" width="10" height="8" rx="0.8" fill="#FFFFFF"/><path d="M7 13.2h10M7 15.9h10M11 10.5v8" stroke="#107C41" strokeWidth="1.1"/></svg></span>
-    <span className="nx-trio-badge is-api"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="#006FDD" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M8 4.5c-2 0-3 1-3 3v2c0 1.2-.8 2-2 2.5 1.2.5 2 1.3 2 2.5v2c0 2 1 3 3 3"/><path d="M16 4.5c2 0 3 1 3 3v2c0 1.2.8 2 2 2.5-1.2.5-2 1.3-2 2.5v2c0 2-1 3-3 3"/><path d="M10 12h.01M14 12h.01" strokeWidth="3"/></svg></span>
+    <span className="nx-trio-badge is-csv"><svg style={{ color: '#2FA84F' }} width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 2.6H13V9.4H19.8V21.4H4.2ZM7.2 11.8V14H16.8V11.8ZM7.2 16V18.2H14V16Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M15.2 2.6 19.8 7.2H15.2Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".45"/></svg></span>
+    <span className="nx-trio-badge is-xlsx"><svg style={{ color: '#107C41' }} width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 2.6H13V9.4H19.8V21.4H4.2ZM7 11.8V14.1H11.2V11.8ZM12.8 11.8V14.1H17V11.8ZM7 16.1V18.4H11.2V16.1ZM12.8 16.1V18.4H17V16.1Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M15.2 2.6 19.8 7.2H15.2Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".45"/></svg></span>
+    <span className="nx-trio-badge is-api"><svg style={{ color: '#006FDD' }} width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6.4V9.6L4.8 12 7 14.4V17.6L2 12ZM17 6.4V9.6L19.2 12 17 14.4V17.6L22 12Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M13.2 4H15.4L10.8 20H8.6Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".45"/></svg></span>
   </span>
 );
 
 const SheetBadge = () => (
   <span className="nx-badge is-sheet" role="img" aria-label="Spreadsheet file">
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z" fill="#1E9E4A"/><path d="M15 2v5h5" fill="#7FD49B"/><rect x="7" y="10.5" width="10" height="8" rx="0.8" fill="#FFFFFF"/><path d="M7 13.2h10M7 15.9h10M11 10.5v8" stroke="#1E9E4A" strokeWidth="1.1"/></svg>
+    <svg style={{ color: '#1E9E4A' }} width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 2.6H13V9.4H19.8V21.4H4.2ZM7 11.8V14.1H11.2V11.8ZM12.8 11.8V14.1H17V11.8ZM7 16.1V18.4H11.2V16.1ZM12.8 16.1V18.4H17V16.1Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M15.2 2.6 19.8 7.2H15.2Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".45"/></svg>
   </span>
 );
 
@@ -786,7 +786,7 @@ const ChoiceButtons = ({ className = '', style, hero = false }) => (
       {hero ? <><Package size={19} strokeWidth={2}/>Get started free <ArrowRight size={16} strokeWidth={2.3}/></> : <><ShoppingBag size={20} strokeWidth={1.9}/>I sell products</>}
     </a>
     <a className="nx-choice is-warehouse" href="/warehouses">
-      {hero ? <><Warehouse size={19} strokeWidth={1.9}/>For warehouses &amp; 3PLs <ArrowRight size={16} strokeWidth={2.3}/></> : <><Warehouse size={20} strokeWidth={1.9}/>I work at a warehouse</>}
+      {hero ? <><Warehouse size={19} strokeWidth={1.9}/>Partner as a warehouse <ArrowRight size={16} strokeWidth={2.3}/></> : <><Warehouse size={20} strokeWidth={1.9}/>I work at a warehouse</>}
     </a>
   </div>
 );
@@ -906,8 +906,50 @@ const ALSO_DOES = [
   },
 ];
 
-// The Ops Agent's face. The chat shows it at 32 to 40px, so it uses the detailed drawing too.
-const OPS_AGENT_MARK = 'assets/ops-agent/ops-agent-bot.svg';
+// The Ops Agent logo, drawn in the page so it can blink and look aside. The moves are in index.html under
+// .nx-bot. The dashboard has a version with more moods (OpsBot in 15-assistant.js). The eyes are their own
+// layer because browsers move whole elements smoothly but redraw shapes inside one SVG frame by frame.
+const OpsAgentBot = ({ className = '' }) => {
+  const id = `nx-botbot${React.useId().replace(/[^a-z0-9]/gi, '')}`;
+  const fill = name => `url(#${id}${name})`;
+  const view = '2 0.5 124 124';
+  const gradient = (name, stops) => (
+    <linearGradient id={id + name} x1="0" y1="0" x2="0" y2="1">
+      {stops.map(([offset, color]) => <stop key={offset} offset={offset} stopColor={color}/>)}
+    </linearGradient>
+  );
+  return (
+    <span className={('nx-bot ' + className).trim()} aria-hidden="true">
+      <span className="nx-bot-all">
+        <svg viewBox={view}>
+          <defs>
+            {gradient('head', [[0, '#2F93FF'], [0.55, '#0A72E3'], [1, '#0057BD']])}
+            {gradient('visor', [[0, '#16345C'], [1, '#050F20']])}
+            {gradient('green', [[0, '#8BE35C'], [1, '#46A822']])}
+            {gradient('eye', [[0, '#C4FF9E'], [1, '#6FDC3E']])}
+          </defs>
+          {[5, 106].map(x => <rect key={x} x={x} y="44" width="17" height="40" rx="7.5" fill={fill('green')}/>)}
+          {[10, 114].map(x => <rect key={x} x={x} y="53" width="4" height="22" rx="2" fill="#2F7F12" opacity=".55"/>)}
+          <path d="M48 12H80C101 12 113 26 113 47V76C113 99 99 113 79 113H49C29 113 15 99 15 76V47C15 26 27 12 48 12Z" fill={fill('head')}/>
+          <path d="M86 18.5C94 20 99.5 23.5 103 28.5" fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth="3.5" strokeLinecap="round"/>
+          <path d="M50 12V31M78 12V31" stroke="#004FAE" strokeWidth="3"/>
+          <path d="M35 40H93C107 40 113 49 112 60L111 74C110 86 102 93 91 93H83C74 93 72 84 64 84C56 84 54 93 45 93H37C26 93 18 86 17 74L16 60C15 49 21 40 35 40Z" fill={fill('visor')} stroke={fill('green')} strokeWidth="6" strokeLinejoin="round"/>
+          <path d="M31 49H58" stroke="#fff" strokeOpacity=".28" strokeWidth="4.5" strokeLinecap="round"/>
+        </svg>
+        <span className="nx-bot-look">
+          <svg className="nx-bot-eyes" viewBox={view}>
+            {[35, 76].map(x => (
+              <g key={x}>
+                <rect x={x} y="54" width="17" height="25" rx="8.5" fill={fill('eye')}/>
+                <circle cx={x + 11} cy="61.5" r="3.6" fill="#fff"/>
+              </g>
+            ))}
+          </svg>
+        </span>
+      </span>
+    </span>
+  );
+};
 
 // Example chats for the Ops Agent introduction. Everything here is something it can do today; people and orders are made up.
 const AGENT_CHATS = [
@@ -944,7 +986,7 @@ const OpsAgentIntro = () => {
     <div className="nx-agent reveal" data-reveal="soft">
       <div className="nx-agent-intro">
         <div className="nx-agent-head">
-          <img src={OPS_AGENT_MARK} alt="" width="256" height="256" loading="lazy" decoding="async"/>
+          <OpsAgentBot className="is-idle"/>
           <h2>Meet the Omnifill <span>Ops Agent.</span></h2>
         </div>
         <p>Ask about your orders or tell it what to do, in your own words. It works with your orders, products and warehouses, and nothing is emailed out until you approve it.</p>
@@ -960,7 +1002,7 @@ const OpsAgentIntro = () => {
           <div key={chat.ask} className={'nx-agent-chat' + (i === active ? ' is-active' : '')} aria-hidden={i !== active}>
             <div className="nx-agent-ask">{chat.ask}{chat.file && <small>{chat.file}</small>}</div>
             <div className="nx-agent-reply">
-              <img src={OPS_AGENT_MARK} alt="Ops Agent" width="64" height="64" loading="lazy" decoding="async"/>
+              <OpsAgentBot/>
               <div>
                 <p>{chat.answer}</p>
                 <dl>{chat.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
@@ -1028,10 +1070,7 @@ const AddressExamples = () => {
           <div className="nx-real-map" role="img" aria-label={`Pinned delivery address: ${fullAddress}`}>
             <img className="nx-real-map-img" src={exampleMapSrc(example)} alt="" width="640" height="420" loading="lazy" decoding="async" draggable={false}/>
             <span className="nx-real-map-pin" aria-hidden="true">
-              <svg width="28" height="36" viewBox="0 0 28 36" fill="none">
-                <path d="M14 1C6.82 1 1 6.82 1 14c0 9.75 13 21 13 21s13-11.25 13-21C27 6.82 21.18 1 14 1Z" fill="#006FDD" stroke="#FFFFFF" strokeWidth="2"/>
-                <circle cx="14" cy="14" r="4.8" fill="#FFFFFF"/>
-              </svg>
+              <svg width="28" height="36" viewBox="4 1.6 16 19" fill="none"><path d="M12 2.5A6.7 6.7 0 0 1 18.7 9.2C18.7 13 15 16.6 12 19.6 9 16.6 5.3 13 5.3 9.2A6.7 6.7 0 0 1 12 2.5ZM12 6.7A2.5 2.5 0 1 0 12 11.7 2.5 2.5 0 1 0 12 6.7Z" fill="#006FDD" stroke="#FFFFFF" strokeWidth="1.1" strokeLinejoin="round" fillRule="evenodd"/><path d="M12 6.7A2.5 2.5 0 1 0 12 11.7 2.5 2.5 0 1 0 12 6.7Z" fill="#FFFFFF"/></svg>
               <span className="nx-real-map-pill">{fullAddress}</span>
             </span>
             <span className="nx-real-map-attr" aria-hidden="true">&copy; OpenStreetMap contributors</span>
@@ -1075,27 +1114,28 @@ const TwoDoors = () => (
     <article className="nx-door is-seller reveal-child motion-card" data-reveal="left" style={{ '--reveal-delay': '40ms' }}>
       <div className="nx-door-head">
         <span className="nx-feature-icon" aria-hidden="true"><ShoppingBag size={26} strokeWidth={1.9}/></span>
-        <h2>Sell anywhere. <span>Ship from one place.</span></h2>
+        <h2>Make your fulfillment <span>autonomous.</span></h2>
       </div>
       <ul className="nx-checks">
         <li><Check size={15} strokeWidth={2.6}/>Connect Stripe, PayPal and your shop.</li>
         <li><Check size={15} strokeWidth={2.6}/>Addresses checked and shown on a map.</li>
         <li><Check size={15} strokeWidth={2.6}/>Send ready-to-ship orders to any warehouse via API, SFTP or export, even if they do not use Omnifill.</li>
       </ul>
+      <a className="nx-door-link" href="/pricing">See pricing <ArrowRight size={13} strokeWidth={2.4}/></a>
       <a className="nx-choice is-seller nx-door-btn" href={DASHBOARD_URL}><ShoppingBag size={20} strokeWidth={1.9}/>I sell products</a>
     </article>
     <article className="nx-door is-warehouse reveal-child motion-card" data-reveal="right" style={{ '--reveal-delay': '120ms' }}>
       <div className="nx-door-head">
         <span className="nx-feature-icon" aria-hidden="true"><Warehouse size={26} strokeWidth={1.9}/></span>
-        <h2>Every client's orders. <span>One place.</span></h2>
+        <h2>Streamline every client <span>you ship for.</span></h2>
       </div>
       <ul className="nx-checks">
-        <li><Check size={15} strokeWidth={2.6}/>Invite your clients into your warehouse workspace.</li>
-        <li><Check size={15} strokeWidth={2.6}/>See every client's orders and update their status.</li>
-        <li><Check size={15} strokeWidth={2.6}/>Get each batch in your import format.</li>
+        <li><Check size={15} strokeWidth={2.6}/>Orders come straight from your clients' stores.</li>
+        <li><Check size={15} strokeWidth={2.6}/>Mistakes are fixed before they reach you.</li>
+        <li><Check size={15} strokeWidth={2.6}/>Every batch comes in your own import format.</li>
       </ul>
-      <a className="nx-door-link" href="/warehouses">See how it works for warehouses <ArrowRight size={13} strokeWidth={2.4}/></a>
-      <a className="nx-choice is-warehouse nx-door-btn" href="/warehouses"><Warehouse size={20} strokeWidth={1.9}/>For warehouses &amp; 3PLs</a>
+      <a className="nx-door-link" href="/pricing?for=warehouse">See warehouse pricing <ArrowRight size={13} strokeWidth={2.4}/></a>
+      <a className="nx-choice is-warehouse nx-door-btn" href="/warehouses"><Warehouse size={20} strokeWidth={1.9}/>Partner as a warehouse</a>
     </article>
   </section>
 );
@@ -1452,9 +1492,7 @@ const LandingPage = () => {
                 <a className="nx-hero-foot-link" href="https://github.com/jakovjj/omnifill" target="_blank" rel="noopener noreferrer"><em>open-source</em></a>.{' '}
                 Made in the <em>EU</em> with{' '}
                 <span className="nx-hero-heart" role="img" aria-label="love">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(255,255,255,0.14)" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
-                  </svg>
+                  <svg style={{ color: '#FFFFFF' }} width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.1 7.2C10 4.8 8.5 3.8 6.8 3.8 4.1 3.8 2.2 6 2.2 8.8 2.2 13.4 7 17.2 11.1 20.6Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M12.9 7.2C14 4.8 15.5 3.8 17.2 3.8 19.9 3.8 21.8 6 21.8 8.8 21.8 13.4 17 17.2 12.9 20.6Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".45"/></svg>
                 </span>
               </p>
               <GdprBadge/>

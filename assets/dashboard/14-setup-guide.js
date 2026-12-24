@@ -25,7 +25,7 @@ const buildSetupGuideSteps = ({
     },
     {
       key: 'products',
-      title: 'Add the products you ship',
+      title: 'Add your products',
       detail: 'With the SKU your warehouse uses, so every item on an order has a match.',
       Icon: Tag,
       status: setupGuideStatus(productsLoading, products.length > 0),

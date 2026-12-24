@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   exportItemKey, hasUnsentItems, isShippingRule, orderHoldReasons, selectListRows, selectShippingRows, shippingRulesFrom,
+  warehousesForLine, OTHERS,
 } from '../export-selection.js';
 
 const rule = (id, criteria = {}, extra = {}) => ({ id, active:true, criteria, mapping:[{ field:'address_line1' }], ...extra });
@@ -90,4 +91,38 @@ test('the order list holds an order for the same reasons as the exports', () => 
   assert.deepEqual(orderHoldReasons([line('A', 1, { address_check_status:'invalid', phone:'' })], [warehouse], matches), ['address needs a fix']);
   assert.deepEqual(orderHoldReasons([line('A', 2, { city:'' })], [warehouse], matches), ['address incomplete']);
   assert.deepEqual(orderHoldReasons([line('A', null)], [], matches), []);
+});
+
+test('an order outside the dates still has its warehouse, but stays out of the batch', () => {
+  const row = { ...line('A', 1), date:'2026-12-21' };
+  const dated = (id, dateFrom) => rule(id, { productIds:[1], datePreset:'custom', dateFrom });
+  const later = dated(1, '2026-12-25');
+  assert.deepEqual(warehousesForLine(row, [later, rule(2, { productIds:[9] })], matches).map(r => r.id), [1]);
+  assert.deepEqual(selectShippingRows({ rows:[row], rule:later, sends:new Map(), matches }).rows, []);
+  // When two take it, the one whose dates fit wins.
+  assert.deepEqual(warehousesForLine(row, [later, dated(3, '2026-12-01')], matches).map(r => r.id), [3]);
+});
+
+test('an order belongs to the warehouse that chose it, not also to the main one, whatever the dates', () => {
+  const row = { ...line('A', 1), date:'2026-12-21' };
+  const chose = rule(2, { productIds:[1], datePreset:'custom', dateFrom:'2026-12-25' });
+  const main = { ...rule(1, { takesRest:true }), [OTHERS]:[chose] };
+  assert.deepEqual(warehousesForLine(row, [main, chose], matches).map(r => r.id), [2]);
+  assert.deepEqual(warehousesForLine(line('B', 9), [main, chose], matches).map(r => r.id), [1]);
+});
+
+test('export rule filters', async () => {
+  const { fitsFilters, postalCodeFits, readFilters } = await import('../rule-filters.js');
+  assert.deepEqual(['90210', '9021', '10001', 'SW1A 1AA', ''].map(code => postalCodeFits(code, ['90', 'sw1'])), [true, true, false, true, false]);
+  assert.deepEqual(['10001', '14999', '15000', '1'].map(code => postalCodeFits(code, ['100-149'])), [true, true, false, false]);
+  assert.deepEqual([postalCodeFits('00950', ['00-950']), postalCodeFits('00951', ['00-950'])], [true, false]);
+  const order = { product_id:null, item_product_id:1, source:'stripe', postal_code:'10001', item_quantity:1, order_item_count:5, amount:'80.00', currency:'eur', order_weight_kg:2.5 };
+  const fits = filters => fitsFilters(order, filters);
+  assert.deepEqual([fits({ minQuantity:5 }), fits({ maxQuantity:4 })], [true, false], 'items of the whole order');
+  assert.deepEqual([fits({ minValue:50, maxValue:80, valueCurrency:'EUR' }), fits({ minValue:50, valueCurrency:'USD' }), fits({ minValue:81, valueCurrency:'EUR' })], [true, false, false]);
+  assert.deepEqual([fits({ maxWeight:3 }), fits({ maxWeight:2 }), fitsFilters({ ...order, order_weight_kg:null }, { maxWeight:3 })], [true, false, false]);
+  assert.deepEqual([fits({ notProductIds:[1] }), fits({ notProductIds:[2] }), fits({ notSources:['stripe'] }), fits({ notPostalCodes:['100-149'] })], [false, true, false, false]);
+  assert.deepEqual(readFilters({ notProductIds:[], minValue:'' }), {}, 'older rules stay as they are');
+  assert.throws(() => readFilters({ minValue:10 }), /currency/);
+  assert.throws(() => readFilters({ minWeight:5, maxWeight:2 }), /weight/);
 });

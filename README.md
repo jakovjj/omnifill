@@ -57,7 +57,7 @@ They pick up batches from all their clients in one format and mark orders shippe
 
 ## Price
 
-**Free up to 50 orders a month.** After that it is $29 a month, with no limit. Or run it yourself.
+**Free up to 50 orders a month.** After that, [plans](https://omnifill.net/pricing) start at $29 a month. Or run it yourself.
 
 <details>
 <summary><b>Run it yourself</b></summary>

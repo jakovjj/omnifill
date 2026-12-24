@@ -16,3 +16,4 @@ HANDOFF.md
 test-results/
 __pycache__/
 *.pyc
+DESIGN.md

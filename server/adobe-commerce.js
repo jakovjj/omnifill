@@ -262,10 +262,17 @@ export const testAdobeCommerceConnection = async ({ storeUrl, credentials, reque
   };
 };
 
+// Magento compares this text with its own UTC dates, which have no T or Z.
+const magentoDate = value => {
+  const date = new Date(/[TZ]/.test(String(value)) ? value : `${String(value).replace(' ', 'T')}Z`);
+  return date.toISOString().slice(0, 19).replace('T', ' ');
+};
+const isoFromMagento = value => new Date(/[TZ]/.test(String(value)) ? value : `${String(value).replace(' ', 'T')}Z`).toISOString();
+
 export const adobeCommerceOrdersPath = ({ cursorIso, page = 1, pageSize = ADOBE_COMMERCE_PAGE_SIZE }) => {
   const params = new URLSearchParams();
   params.set('searchCriteria[filter_groups][0][filters][0][field]', 'updated_at');
-  params.set('searchCriteria[filter_groups][0][filters][0][value]', cursorIso);
+  params.set('searchCriteria[filter_groups][0][filters][0][value]', magentoDate(cursorIso));
   params.set('searchCriteria[filter_groups][0][filters][0][condition_type]', 'gt');
   params.set('searchCriteria[sortOrders][0][field]', 'updated_at');
   params.set('searchCriteria[sortOrders][0][direction]', 'ASC');
@@ -334,12 +341,13 @@ export const pollAdobeCommerceOrders = async ({
     }
     const items = Array.isArray(response.data?.items) ? response.data.items : [];
     for (const order of items) {
-      const updatedAt = order?.updated_at ? new Date(order.updated_at).toISOString() : null;
+      const updatedAt = order?.updated_at ? isoFromMagento(order.updated_at) : null;
       if (updatedAt && (!maxUpdatedAt || updatedAt > maxUpdatedAt)) maxUpdatedAt = updatedAt;
       if (!includeTerminalOrders && isAdobeCommerceTerminalOrder(order)) continue;
       orders.push(order);
     }
-    if (items.length < pageSize) break;
+    // Asked for a page that does not exist, Magento sends the last one again, forever.
+    if (items.length < pageSize || page * pageSize >= Number(response.data?.total_count ?? Infinity)) break;
     page += 1;
   }
   return {
@@ -363,6 +371,14 @@ const adobeAddressLine = address => [address?.street?.[0], address?.street?.[1]]
   .filter(Boolean)
   .join(', ');
 
+// A status can be renamed by the shop, the state behind it cannot.
+const adobeOrderStatus = order => {
+  const state = String(order?.state || order?.status || '').toLowerCase();
+  if (['canceled', 'cancelled', 'closed'].includes(state)) return 'ignored';
+  if (state === 'complete') return 'fulfilled';
+  return state === 'processing' ? 'paid' : 'unpaid';
+};
+
 export const normalizeAdobeCommerceOrder = order => {
   const shippingAddress = order?.extension_attributes?.shipping_assignments?.[0]?.shipping?.address || null;
   const billingAddress = order?.billing_address || {};
@@ -383,7 +399,7 @@ export const normalizeAdobeCommerceOrder = order => {
     sourceId: String(order?.entity_id || order?.increment_id || ''),
     stripeId: null,
     source: ADOBE_COMMERCE_PROVIDER,
-    date: order?.created_at ? new Date(order.created_at).toISOString().slice(0, 10) : null,
+    date: order?.created_at ? isoFromMagento(order.created_at).slice(0, 10) : null,
     firstName: address.firstname || order?.customer_firstname || billingAddress.firstname || '',
     lastName: address.lastname || order?.customer_lastname || billingAddress.lastname || '',
     email: order?.customer_email || billingAddress.email || '',
@@ -397,7 +413,7 @@ export const normalizeAdobeCommerceOrder = order => {
     qty: firstItem.quantity || 1,
     amount: normalizeAmount(order?.grand_total) || '0.00',
     currency: String(order?.order_currency_code || order?.base_currency_code || 'usd').toLowerCase(),
-    status: order?.status || '',
+    status: adobeOrderStatus(order),
     items,
     rawPayload: order,
     externalOrderNumber: order?.increment_id || '',

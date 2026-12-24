@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pricing | Omnifill</title>
+<meta name="description" content="Sellers send 50 orders a month for free and pay from $29 after that. Warehouses pay from $99 a month for all their clients.">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://omnifill.net/pricing">
+<script defer fetchpriority="low" src="/assets/cookie-consent.js?v=20261223-icons2"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png">
+<link rel="stylesheet" href="/assets/vendor/fonts/inter.css?v=20261221-local-inter">
+<script defer src="/assets/public-site-home.js?v=20261223-icons2"></script>
+<style>
+:root{color-scheme:light}*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:#F8F9FA;color:#111827;font-family:Inter,sans-serif;-webkit-font-smoothing:antialiased;--a:#73D04B;--a-ink:#2F7D1B;--orb:rgba(115,208,75,.13);--orb2:rgba(115,208,75,.07);--low:rgba(115,208,75,.13);--grad:linear-gradient(90deg,#94EE83,#D6F9CC)}
+body.wh{--a:#4DA3FF;--a-ink:#006FDD;--orb:rgba(0,111,221,.26);--orb2:rgba(0,111,221,.15);--low:rgba(0,111,221,.09);--grad:linear-gradient(90deg,#6DB6FF,#CFE8FF)}
+button,a,input{-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid #9CC8F7;outline-offset:3px}
+
+.hero{position:relative;overflow:hidden;background:#06111F;color:#fff;text-align:center;padding:132px 20px 250px}
+.hero>*{position:relative}
+.hero .orb{position:absolute;border-radius:50%;background:var(--orb);transition:background .4s}
+.hero .o1{width:420px;height:420px;left:-150px;top:120px}
+.hero .o2{width:300px;height:300px;right:-70px;top:60px;background:var(--orb2)}
+.hero .o3{width:120px;height:120px;right:12%;top:470px}
+.hero h1{font-size:clamp(40px,5.6vw,68px);line-height:1.04;font-weight:900;letter-spacing:-.035em;margin:30px 0 0;text-wrap:balance}
+.hero h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;display:inline-block;padding-bottom:.08em}
+
+.sw{display:inline-flex;padding:5px;border-radius:999px;background:rgba(255,255,255,.1)}
+.sw button{font:800 15px Inter,sans-serif;min-height:46px;padding:0 24px;border:0;border-radius:999px;background:none;color:rgba(239,246,255,.86);cursor:pointer;transition:background .25s,color .25s}
+.sw button[aria-pressed=true]{background:#73D04B;color:#0D2A06}
+.wh .sw button[aria-pressed=true]{background:#006FDD;color:#fff}
+
+.vol{width:min(820px,100%);margin:34px auto 0}
+.vol label{display:block;font-size:18px;font-weight:600;color:rgba(239,246,255,.9);margin-bottom:22px}
+.vol output{color:var(--a);font-weight:900;font-size:26px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin:0 3px}
+.vol input{--p:0%;-webkit-appearance:none;appearance:none;display:block;width:100%;height:36px;margin:0;background:none;cursor:pointer}
+.vol input::-webkit-slider-runnable-track{height:12px;border-radius:99px;background:linear-gradient(var(--a),var(--a)) 0/var(--p) 100% no-repeat rgba(255,255,255,.16)}
+.vol input::-moz-range-track{height:12px;border-radius:99px;background:rgba(255,255,255,.16)}
+.vol input::-moz-range-progress{height:12px;border-radius:99px;background:var(--a)}
+.vol input::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;margin-top:-11px;border-radius:50%;background:#fff;border:9px solid var(--a);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.vol input::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:9px solid var(--a)}
+.tk{display:flex;justify-content:space-between;margin:8px 0 0;padding:0 2px;font-size:13px;font-weight:600;color:rgba(239,246,255,.62);font-variant-numeric:tabular-nums}
+.tk span{width:30px;text-align:center}.tk .on{color:#fff}
+
+.plans{position:relative;z-index:2;width:min(1120px,calc(100vw - 40px));margin:-190px auto 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:stretch}
+.wh .plans{width:min(860px,calc(100vw - 40px));grid-template-columns:repeat(2,minmax(0,1fr))}
+.card{--fg:#fff;--soft:rgba(255,255,255,.86);--rule:rgba(255,255,255,.26);position:relative;display:flex;flex-direction:column;border-radius:26px;padding:32px;background:var(--bg);color:var(--fg);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.card[hidden]{display:none}
+.card.on{transform:translateY(-16px)}
+.g1{--bg:#DDF4D1}.g2{--bg:#73D04B}.g3{--bg:#2F7D1B}.b1{--bg:#C4E0FF}.b2{--bg:#006FDD}
+.g1,.g2{--fg:#0D2A06;--soft:#234A18;--rule:rgba(13,42,6,.17)}.b1{--fg:#052448;--soft:#1D456F;--rule:rgba(5,36,72,.16)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:30px}
+.card h2{font-size:21px;font-weight:900;letter-spacing:-.02em;margin:0}
+.fit{font-size:13px;font-weight:800;background:#fff;color:#111827;border-radius:99px;padding:6px 12px;white-space:nowrap;opacity:0;transition:opacity .2s}
+.on .fit{opacity:1}
+.price{font-size:60px;font-weight:900;letter-spacing:-.045em;line-height:1;margin:30px 0 0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.price small{font-size:16px;font-weight:700;letter-spacing:0;color:var(--soft)}
+.price .mo{margin-left:.14em;font-size:24px;font-weight:800;letter-spacing:-.02em;color:inherit}
+.for{font-size:15px;font-weight:600;margin:6px 0 0;color:var(--soft)}
+.sub{font-size:19px;line-height:1.5;color:rgba(239,246,255,.88);margin:12px auto 0;max-width:640px;text-wrap:balance}
+.how{font-size:15px;line-height:1.45;color:var(--soft);margin:12px 0 0;min-height:22px}
+.card ul{list-style:none;margin:20px 0 30px;padding:22px 0 0;border-top:1px solid var(--rule);display:grid;gap:13px;font-size:15px;font-weight:600;line-height:1.4}
+.card li{display:flex;gap:10px}.card li svg{flex:none;margin-top:2px}
+.btn{margin-top:auto;display:block;text-align:center;padding:16px;border-radius:14px;background:#fff;color:#111827;font-weight:800;font-size:16px;text-decoration:none;transition:transform .15s}
+.btn:hover{transform:translateY(-2px)}
+.pick{display:none}
+
+
+.more{position:relative;overflow:hidden;padding:100px 20px 110px}
+.more .orb{position:absolute;border-radius:50%;background:var(--low);transition:background .4s}
+.faq{position:relative;width:min(1120px,100%);margin:auto;display:grid;grid-template-columns:300px 1fr;gap:60px}
+.faq h2{font-size:40px;line-height:1.05;font-weight:900;letter-spacing:-.03em;margin:12px 0 0}
+.faq details{border-bottom:1px solid #DFE4EA}
+.faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:21px 0;font-size:18px;font-weight:800}
+.faq summary::-webkit-details-marker{display:none}.faq summary svg{color:var(--a-ink);flex:none;transition:transform .2s}.faq details[open] svg{transform:rotate(45deg)}
+.faq details p{color:#4B5563;font-size:16px;line-height:1.65;margin:0;padding:0 0 22px;max-width:640px}
+@media(max-width:900px){.hero{padding:104px 20px 200px}.plans{margin-top:-160px}.plans,.wh .plans{grid-template-columns:minmax(0,1fr);width:min(520px,calc(100vw - 32px))}.card{padding:26px}.card.on{transform:none}.price{margin-top:20px;font-size:54px}.how{min-height:0}.faq{grid-template-columns:1fr;gap:16px}.more{padding:70px 20px 80px}.vol{margin-top:30px}.hero .o1{width:260px;height:260px}.hero .o2{width:190px;height:190px}.hero .o3{display:none}}
+@media(max-width:480px){.tk{font-size:11.5px}.tk span{width:26px}.sw button{padding:0 18px}.vol label{font-size:16px}}
+@media(min-width:901px) and (max-width:1180px){.card{padding:26px}.price{font-size:44px}.price .mo{font-size:18px}}
+/* phones: one stack, only the chosen plan is open, the others are a line with their price */
+@media(max-width:600px){
+.hero{padding:88px 20px 172px}.hero h1{font-size:clamp(34px,10.4vw,42px);margin-top:24px}.sub{font-size:17px;margin-top:10px}.vol{margin-top:24px}.vol label{margin-bottom:12px}
+.plans,.wh .plans{margin-top:-148px;width:calc(100vw - 24px);gap:8px}
+.card{border-radius:22px;padding:22px 20px 20px;scroll-margin:80px}
+.card h2{font-size:20px}.for{font-size:15px;margin-top:4px}.price{font-size:52px;margin-top:18px}.price .mo{font-size:20px}.how{margin-top:8px}
+.card ul{margin:18px 0 22px;padding-top:18px;gap:11px}
+.card:not(.open){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;padding:15px 18px}
+.card[hidden]{display:none!important}
+.card:not(.open) .top{min-height:0}.card:not(.open) h2{font-size:18px;line-height:24px}.card:not(.open) .for{font-size:14px;line-height:20px;margin-top:2px;grid-column:1}
+.card:not(.open) .price{grid-column:2;grid-row:1/3;margin:0;font-size:22px;line-height:24px;letter-spacing:-.03em;text-align:right;align-self:center}
+.card:not(.open) .price .mo{display:block;margin-left:0;font-size:14px;line-height:20px;margin-top:2px;font-weight:600;letter-spacing:0;color:var(--soft)}
+.card:not(.open) .price small{font-size:14px;font-weight:600}
+.card:not(.open) :is(.how,ul,.btn,.fit){display:none}
+.card:not(.open) .pick{display:block;position:absolute;inset:0;width:100%;border:0;border-radius:inherit;background:none;cursor:pointer}
+.card:focus{outline:none}
+.more{padding:56px 20px 60px}.faq h2{font-size:32px;margin:0}.faq summary{font-size:17px;padding:18px 0}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.sub a{color:inherit;font-weight:700;text-underline-offset:4px}
+</style>
+</head>
+<body>
+<div data-public-header></div>
+<section class="hero wh-photo-hero">
+<i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i>
+<div class="sw" role="group" aria-label="Who the plans are for"><button type="button" data-v="seller" aria-pressed="true">For sellers</button><button type="button" data-v="warehouse" aria-pressed="false">For warehouses</button></div>
+<h1>Plans for <span>sellers</span></h1>
+<p class="sub"></p>
+<div class="vol"><label for="pr-n"><span id="l1">I ship</span> <output id="pr-o" for="pr-n">500</output> <span id="l2">orders a month</span></label>
+<input id="pr-n" type="range" min="0" max="8" step="1" value="3"><div class="tk" aria-hidden="true"></div></div>
+</section>
+<main>
+<section class="plans" aria-label="Plans"></section>
+<section class="more"><i class="orb" style="width:280px;height:280px;left:-120px;bottom:-40px"></i><i class="orb" style="width:180px;height:180px;right:-50px;top:70px"></i>
+<div class="faq"><h2>Good to know</h2><div>
+<details><summary>What counts as an order?<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 3.6H13.4V20.4H10.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3.6 10.6H8.8V13.4H3.6ZM15.2 10.6H20.4V13.4H15.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg></summary><p>An order you send to a warehouse. It counts once, in the month you send it, however often you edit it or send it again. Orders you never send cost nothing, such as refunded, ignored or old ones.</p></details>
+<details><summary>What happens after 50 orders on the free plan?<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 3.6H13.4V20.4H10.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3.6 10.6H8.8V13.4H3.6ZM15.2 10.6H20.4V13.4H15.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg></summary><p>Orders keep coming in, but the ones over 50 wait to be sent until the next month starts or you move to Business. Orders to a warehouse on a Partner plan always go out.</p></details>
+<details><summary>How do extra orders work?<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 3.6H13.4V20.4H10.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3.6 10.6H8.8V13.4H3.6ZM15.2 10.6H20.4V13.4H15.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg></summary><p>Your plan includes a number of orders each month. If you send more, we count the extra ones and charge them on the 3rd of the next month, to the same card. For example, 600 orders in May on Business are 100 extra: $29 for the plan, then $5 on 3 June. If you stay within your plan, there is no extra charge.</p></details>
+<details><summary>Can I switch plans?<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 3.6H13.4V20.4H10.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3.6 10.6H8.8V13.4H3.6ZM15.2 10.6H20.4V13.4H15.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg></summary><p>Yes, any time, under Settings, Plan. A larger plan starts right away and you pay the difference for the rest of the month. A smaller one, or Free, starts when the month you paid for ends.</p></details>
+<details><summary>Who pays, the seller or the warehouse?<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 3.6H13.4V20.4H10.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3.6 10.6H8.8V13.4H3.6ZM15.2 10.6H20.4V13.4H15.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg></summary><p>Whoever the order is sent to. If the warehouse has a Partner plan, it pays, and the order is free for the seller. If the order goes anywhere else, it counts on the seller’s own plan. When an order is split, each part counts where it goes.</p></details>
+<details><summary>What if my warehouse stops its plan?<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 3.6H13.4V20.4H10.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3.6 10.6H8.8V13.4H3.6ZM15.2 10.6H20.4V13.4H15.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg></summary><p>We email you, and nothing changes for 14 days. After that, you can still download the file and send it to the warehouse yourself. Those orders count on your own plan.</p></details>
+
+</div></div></section>
+</main>
+<div data-public-footer></div>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],num=n=>n.toLocaleString('en-US');
+const STEPS=[50,100,250,500,1000,2000,5000,10000,20000],SHORT=['50','100','250','500','1k','2k','5k','10k','20k'];
+// base price, included orders and price per extra order in cents
+const PLANS=[
+{id:'free',who:'seller',tone:'g1',name:'Free',range:'Up to 50 orders a month',cta:'Get started free',href:'https://dashboard.omnifill.net',list:['50 orders included every month','100 Ops Agent messages a month']},
+{id:'business',who:'seller',tone:'g2',name:'Business',range:'Best up to 8,000 orders a month',base:29,inc:500,per:5,cta:'Choose Business',href:'https://dashboard.omnifill.net/settings?tab=plan&buy=business',list:['500 orders included every month','5¢ for each extra order','1,000 Ops Agent messages a month'],note:'Cancel any time'},
+{id:'scale',who:'seller',tone:'g3',name:'Scale',range:'More than 8,000 orders a month',base:399,inc:10000,per:4,cta:'Choose Scale',href:'https://dashboard.omnifill.net/settings?tab=plan&buy=scale',list:['10,000 orders included every month','4¢ for each extra order','Custom Ops Agent allowance'],note:'Cancel any time'},
+{id:'warehouse',who:'warehouse',tone:'b1',name:'Partner',range:'For the orders of all your clients',base:99,inc:2000,per:4,cta:'Get started',href:'/enterprise?for=warehouse&plan=warehouse',list:['2,000 orders included every month','4¢ for each extra order','As many clients as you want'],note:'One price for all your clients together'},
+{id:'went',who:'warehouse',tone:'b2',name:'Partner Enterprise',range:'More than 10,000 orders a month',custom:1,cta:'Talk to us',href:'/enterprise?for=warehouse',list:['Price based on your volume','As many clients as you want','Help with your import format and first clients'],note:'Agreed with you'}];
+const tick='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.8 14.2 19 4.4 21.4 6.8 9.8 19.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M5 10.6 8 13.6V18.8L2.6 13.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>';
+$('.plans').innerHTML=PLANS.map(p=>`<article class="card ${p.tone}" data-id="${p.id}" tabindex="-1"><button type="button" class="pick" aria-label="Show ${p.name}"></button><div class="top"><h2>${p.name}</h2><span class="fit">Best fit</span></div><p class="for">${p.range}</p><div class="price"></div><p class="how"></p><ul>${p.list.map(x=>`<li>${tick}<span>${x}</span></li>`).join('')}</ul><a class="btn" href="${p.href}">${p.cta}</a></article>`).join('');
+$('.tk').innerHTML=SHORT.map(x=>`<span>${x}</span>`).join('');
+const range=$('#pr-n');let who='seller';
+const cost=(p,n)=>!p.base?0:p.base+Math.max(0,n-p.inc)*p.per/100;
+const best=n=>who==='seller'?(n<=50?'free':n<=8000?'business':'scale'):(n<=10000?'warehouse':'went');
+const open=id=>$$('.card').forEach(c=>c.classList.toggle('open',c.dataset.id===id));
+const draw=()=>{const n=STEPS[range.value],fit=best(n);
+ $('#pr-o').textContent=num(n);range.style.setProperty('--p',range.value/8*100+'%');range.setAttribute('aria-valuetext',num(n)+' orders');
+ $$('.tk span').forEach((s,i)=>s.classList.toggle('on',i==range.value));
+ open(fit);
+ for(const p of PLANS){const c=$(`[data-id=${p.id}]`),v=cost(p,n),extra=p.base?Math.max(0,n-p.inc):0;
+  c.hidden=p.who!==who;c.classList.toggle('on',p.id===fit);
+  c.querySelector('.price').innerHTML=p.custom?'Custom':v?`$${num(v)}<span class="mo">/month</span>`:'$0<span class="mo">/month</span>';
+  c.querySelector('.how').textContent=p.id==='free'?'Every month, no card needed':extra&&v?`$${p.base} plus ${num(extra)} extra orders at ${p.per}¢`:p.note;}
+};
+const show=w=>{who=w;document.body.classList.toggle('wh',w==='warehouse');$$('.sw button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===w));$('h1 span').textContent=w==='seller'?'sellers':'warehouses';$('.sub').innerHTML=w==='seller'?'You pay monthly, based on how many orders you ship.':'You pay monthly for all your clients together. They pay nothing for the orders they send you. <a href="/warehouses">How it works</a>';$('#l1').textContent=w==='seller'?'I ship':'My clients send';draw()};
+range.addEventListener('input',draw);$$('.pick').forEach(b=>b.addEventListener('click',()=>{const c=b.parentNode;open(c.dataset.id);c.focus({preventScroll:true});c.scrollIntoView({block:'nearest',behavior:'smooth'})}));$$('.sw button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.v)));show(new URLSearchParams(location.search).get('for')==='warehouse'?'warehouse':'seller');
+}
+</script>
+</body></html>

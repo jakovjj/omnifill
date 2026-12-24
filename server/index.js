@@ -23,6 +23,7 @@ import {
   testAdobeCommerceConnection,
 } from './adobe-commerce.js';
 import { resolveSafeAddress, safeRequestOptions, safeRequestText } from './safe-network.js';
+import { ShopAddressError, createShopifyAccess, findShopifyShop, findWooCommerceStore } from './shop-connectors.js';
 import {
   hashVerificationCodeHmac,
   resolveEncryptionKey,
@@ -51,8 +52,14 @@ import {
   listAgentRoutes,
 } from './agent-permissions.js';
 import { IMPORT_GUARD_ITEM_SCHEMA, checkImportEvidence, isStatedIn } from './agent-import-guard.js';
+import { normalizeOpsAgentSettings, opsAgentPreferenceNotes, opsAgentResponseSchema, opsAgentScopePolicies, opsAgentToolsFor } from './ops-agent-settings.js';
+import { readAuditLog } from './agent-audit-log.js';
 import { ORDER_FILE_TOOL, READ_ROWS_TOOL, readFileRows, describeFileForModel, describeOrderImport, isTableFile, ordersFromFile } from './order-file-import.js';
+import { createWarehouseAgent } from './warehouse-agent.js';
+import { FIXED, HIDDEN_FIELDS as WAREHOUSE_HIDDEN_FIELDS, SEPARATORS, formatDate, normalizeFileFormat } from './file-format.js';
+import { formatInstructions, formatTool, formatView, runFormatTool } from './format-agent.js';
 import { AGENT_TOOL_BY_NAME, toolsForScopes, describeToolForMcp } from './agent-tools.js';
+import { ALL_COUNTRY_CODES, NO_COUNTRIES } from './countries.js';
 import { createMcpServer, McpToolError } from './mcp-server.js';
 import {
   OAUTH_ACCESS_TOKEN_TTL_SECONDS,
@@ -77,9 +84,10 @@ import {
   splitPersonName,
 } from './person-names.js';
 import { withUtf8Bom } from './csv-encoding.js';
+import { fitsFilters, readFilters } from './rule-filters.js';
 import {
-  exportItemKey, groupRowsByOrder, hasUnsentItems, isShippingRule, orderHoldReasons, ruleLines, selectListRows,
-  selectShippingRows, shippingRulesFrom,
+  OTHERS, choosesOrders, comesBefore, exportItemKey, groupRowsByOrder, hasUnsentItems, isShippingRule, lineBelongs, lineFits, orderHoldReasons, ruleLines, selectListRows,
+  selectShippingRows, shippingRulesFrom, warehousesForLine,
 } from './export-selection.js';
 import {
   createRefunds, readAdobeCommerceRefunds, readPayPalRefunds, readShopifyRefunds, readStripeRefunds, readWooCommerceRefunds,
@@ -99,6 +107,7 @@ import { selectHighestValueEmailConfig, selectAllQualifyingEmailConfigs } from '
 import { resolveConfirmationLineItems, buildConfirmationPayload } from './order-confirmation-email.js';
 import { createBrevoClient, BrevoApiError, verifyBrevoApiKey } from './brevo-client.js';
 import { createOrderConfirmationOutbox } from './order-confirmation-outbox.js';
+import { createBilling, readStripeSubscription, PLANS } from './billing.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PORT = Number.parseInt(process.env.OMNIFILL_PORT || '', 10) || 3004;
@@ -119,11 +128,20 @@ const STRIPE_SECRET_KEY   = process.env.STRIPE_SECRET_KEY   || '';
 const STRIPE_REDIRECT_URI = process.env.STRIPE_REDIRECT_URI || 'https://dashboard.omnifill.net/api/stripe/callback';
 const STRIPE_OAUTH_STATE_TTL_MINUTES = Math.max(10, Number.parseInt(process.env.STRIPE_OAUTH_STATE_TTL_MINUTES || '120', 10) || 120);
 const STRIPE_PRO_MONTHLY_PRICE_ID = process.env.STRIPE_PRO_MONTHLY_PRICE_ID || '';
-const STRIPE_PRO_YEARLY_PRICE_ID  = process.env.STRIPE_PRO_YEARLY_PRICE_ID || '';
+const STRIPE_SCALE_PRICE_ID = process.env.STRIPE_SCALE_PRICE_ID || '';
+const STRIPE_WAREHOUSE_PRICE_ID = process.env.STRIPE_WAREHOUSE_PRICE_ID || '';
+// Portal settings that let sellers move between Business and Scale. Kept apart from the general ones, which warehouses use too.
+const STRIPE_SWITCH_CONFIGURATION_ID = process.env.STRIPE_SWITCH_CONFIGURATION_ID || '';
+const SELLER_PRICES = { business:STRIPE_PRO_MONTHLY_PRICE_ID, scale:STRIPE_SCALE_PRICE_ID };
+const STRIPE_PLAN_PRICES = Object.fromEntries([...Object.entries(SELLER_PRICES), ['warehouse', STRIPE_WAREHOUSE_PRICE_ID]].filter(([, id]) => id).map(([tier, id]) => [id, tier]));
+const STRIPE_PORTAL_CONFIGURATION_ID = process.env.STRIPE_PORTAL_CONFIGURATION_ID || '';
+// Tests point this at a fake Stripe on this machine.
+const STRIPE_API_URL = new URL(process.env.STRIPE_API_URL || 'https://api.stripe.com');
 const STRIPE_API_VERSION = process.env.STRIPE_API_VERSION || '2026-02-25.clover';
-const BILLING_SUCCESS_URL = process.env.BILLING_SUCCESS_URL || 'https://dashboard.omnifill.net/?checkout=success';
-const BILLING_CANCEL_URL  = process.env.BILLING_CANCEL_URL  || 'https://dashboard.omnifill.net/?checkout=cancelled';
+const BILLING_SUCCESS_URL = process.env.BILLING_SUCCESS_URL || 'https://dashboard.omnifill.net/settings?billing=success';
+const BILLING_CANCEL_URL  = process.env.BILLING_CANCEL_URL  || 'https://dashboard.omnifill.net/settings?billing=cancelled';
 const BILLING_PORTAL_RETURN_URL = process.env.BILLING_PORTAL_RETURN_URL || 'https://dashboard.omnifill.net/settings?billing=portal';
+const PARTNER_BILLING_RETURN_URL = process.env.PARTNER_BILLING_RETURN_URL || 'https://partner.omnifill.net/settings';
 const FREE_ORDER_LIMIT = Math.max(0, Number.parseInt(process.env.FREE_ORDER_LIMIT || '50', 10) || 50);
 
 const PAYPAL_CLIENT_ID     = process.env.PAYPAL_CLIENT_ID     || '';
@@ -135,13 +153,13 @@ const PAYPAL_AUTH_HOST     = process.env.PAYPAL_SANDBOX === '1' ? 'www.sandbox.p
 const SHOPIFY_CLIENT_ID     = process.env.SHOPIFY_CLIENT_ID     || '';
 const SHOPIFY_CLIENT_SECRET = process.env.SHOPIFY_CLIENT_SECRET || '';
 const SHOPIFY_REDIRECT_URI  = process.env.SHOPIFY_REDIRECT_URI  || 'https://dashboard.omnifill.net/api/shopify/callback';
-const SHOPIFY_API_VERSION   = process.env.SHOPIFY_API_VERSION   || '2025-10';
+const SHOPIFY_API_VERSION   = process.env.SHOPIFY_API_VERSION   || '2026-10';
 const SHOPIFY_SCOPES        = process.env.SHOPIFY_SCOPES        || 'read_orders';
 
 const WOOCOMMERCE_REDIRECT_URI = process.env.WOOCOMMERCE_REDIRECT_URI || 'https://dashboard.omnifill.net/api/woocommerce/return';
 const WOOCOMMERCE_CALLBACK_URI = process.env.WOOCOMMERCE_CALLBACK_URI || 'https://dashboard.omnifill.net/api/woocommerce/callback';
-const CONNECTOR_API_BASE_URL = (process.env.CONNECTOR_API_BASE_URL || 'https://api.omnifill.net/v1').replace(/\/+$/, '');
-const CONNECTOR_APP_BASE_URL = (process.env.CONNECTOR_APP_BASE_URL || process.env.ADOBE_COMMERCE_APP_BASE_URL || 'https://app.omnifill.net').replace(/\/+$/, '');
+const CONNECTOR_API_BASE_URL = (process.env.CONNECTOR_API_BASE_URL || 'https://dashboard.omnifill.net/api').replace(/\/+$/, '');
+const CONNECTOR_APP_BASE_URL = (process.env.CONNECTOR_APP_BASE_URL || process.env.ADOBE_COMMERCE_APP_BASE_URL || 'https://dashboard.omnifill.net').replace(/\/+$/, '');
 const ADOBE_COMMERCE_SETUP_TTL_HOURS = 24;
 const ADOBE_COMMERCE_SYNC_INTERVAL_MINUTES = Math.max(5, Number.parseInt(process.env.ADOBE_COMMERCE_SYNC_INTERVAL_MINUTES || '15', 10) || 15);
 const ORDER_SOURCE_SYNC_MIN_INTERVAL_MINUTES = Math.max(1, Number.parseInt(process.env.ORDER_SOURCE_SYNC_MIN_INTERVAL_MINUTES || '5', 10) || 5);
@@ -212,7 +230,7 @@ const GOOGLE_PLACES_REFERER = (process.env.GOOGLE_PLACES_REFERER || `${DASHBOARD
 const ADMIN_BASE_URL = (process.env.ADMIN_BASE_URL || 'https://admin.omnifill.net').replace(/\/+$/, '');
 const PARTNER_BASE_URL = (process.env.PARTNER_BASE_URL || 'https://partner.omnifill.net').replace(/\/+$/, '');
 const PARTNER_DEFAULT_CLIENT_LIMIT = 20;
-const PARTNER_INVITE_TTL_DAYS = Math.max(1, Math.min(30, Number.parseInt(process.env.PARTNER_INVITE_TTL_DAYS || '14', 10) || 14));
+const PARTNER_INVITE_TTL_DAYS = Math.max(1, Math.min(30, Number.parseInt(process.env.PARTNER_INVITE_TTL_DAYS || '7', 10) || 7));
 const PARTNER_INVITE_COOLDOWN_HOURS = Math.max(1, Math.min(168, Number.parseInt(process.env.PARTNER_INVITE_COOLDOWN_HOURS || '24', 10) || 24));
 const PARTNER_INVITE_DECLINE_BLOCK_DAYS = Math.max(1, Math.min(90, Number.parseInt(process.env.PARTNER_INVITE_DECLINE_BLOCK_DAYS || '30', 10) || 30));
 const PARTNER_INVITE_DAILY_LIMIT = Math.max(5, Math.min(200, Number.parseInt(process.env.PARTNER_INVITE_DAILY_LIMIT || '50', 10) || 50));
@@ -584,7 +602,8 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS idx_partner_clients_partner ON partner_clients(partner_id, status);
   CREATE INDEX IF NOT EXISTS idx_partner_clients_user ON partner_clients(user_id);
-  CREATE UNIQUE INDEX IF NOT EXISTS idx_partner_clients_email_current ON partner_clients(email) WHERE status != 'revoked';
+  -- A seller can be connected to several warehouses.
+  DROP INDEX IF EXISTS idx_partner_clients_email_current;
 
   CREATE TABLE IF NOT EXISTS partner_client_invites (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -871,6 +890,7 @@ const OCF_SOURCE_RULES = [
   { canonical:'kickstarter', label:'Kickstarter', aliases:['kickstarter', 'Kickstarter', 'ks'] },
   { canonical:'indiegogo', label:'Indiegogo', aliases:['indiegogo', 'Indiegogo', 'ig'] },
   { canonical:'gamefound', label:'Gamefound', aliases:['gamefound', 'Gamefound', 'gf'] },
+  { canonical:'etsy', label:'Etsy', aliases:['etsy', 'Etsy'] },
   { canonical:'manual', label:'Manual', aliases:['manual', 'Manual'] },
   { canonical:'import', label:'Generic Import', aliases:['import', 'Import'] },
 ];
@@ -1108,6 +1128,9 @@ try { db.exec(`ALTER TABLE users ADD COLUMN paypal_last_synced_at TEXT`); } catc
 
 try { db.exec(`ALTER TABLE users ADD COLUMN shopify_access_token   TEXT`); } catch {}
 try { db.exec(`ALTER TABLE users ADD COLUMN shopify_shop           TEXT`); } catch {}
+try { db.exec(`ALTER TABLE users ADD COLUMN shopify_refresh_token  TEXT`); } catch {}
+try { db.exec(`ALTER TABLE users ADD COLUMN shopify_token_expires_at TEXT`); } catch {}
+try { db.exec(`ALTER TABLE woocommerce_oauth_states ADD COLUMN keys_received_at TEXT`); } catch {}
 try { db.exec(`ALTER TABLE users ADD COLUMN shopify_last_synced_at TEXT`); } catch {}
 
 try { db.exec(`ALTER TABLE users ADD COLUMN woocommerce_consumer_key    TEXT`); } catch {}
@@ -1186,6 +1209,11 @@ try { db.exec(`ALTER TABLE assistant_usage ADD COLUMN input_tokens INTEGER NOT N
 try { db.exec(`ALTER TABLE assistant_usage ADD COLUMN cached_input_tokens INTEGER NOT NULL DEFAULT 0`); } catch {}
 try { db.exec(`ALTER TABLE assistant_usage ADD COLUMN output_tokens INTEGER NOT NULL DEFAULT 0`); } catch {}
 try { db.exec(`ALTER TABLE assistant_usage ADD COLUMN estimated_cost_micros INTEGER NOT NULL DEFAULT 0`); } catch {}
+// The warehouse whose export rules a chat was opened for.
+try { db.exec(`ALTER TABLE ops_agent_threads ADD COLUMN rule_id INTEGER`); } catch {}
+// Chats from the warehouse side: which warehouse, and 'format' for the small one on Import format.
+try { db.exec(`ALTER TABLE ops_agent_threads ADD COLUMN partner_id INTEGER`); } catch {}
+try { db.exec(`ALTER TABLE ops_agent_threads ADD COLUMN page TEXT`); } catch {}
 try { db.exec(`ALTER TABLE agent_interface_settings ADD COLUMN enabled INTEGER NOT NULL DEFAULT 0`); } catch {}
 try { db.exec(`ALTER TABLE agent_interface_settings ADD COLUMN require_approval INTEGER NOT NULL DEFAULT 1`); } catch {}
 try { db.exec(`ALTER TABLE agent_interface_settings ADD COLUMN max_actions_per_day INTEGER NOT NULL DEFAULT 10`); } catch {}
@@ -1204,6 +1232,7 @@ try { db.exec(`ALTER TABLE agent_action_requests ADD COLUMN reviewed_at TEXT`); 
 try { db.exec(`ALTER TABLE agent_action_requests ADD COLUMN reviewed_by INTEGER`); } catch {}
 try { db.exec(`ALTER TABLE agent_action_requests ADD COLUMN review_note TEXT`); } catch {}
 try { db.exec(`ALTER TABLE agent_interface_settings ADD COLUMN scope_policies_json TEXT NOT NULL DEFAULT '{}'`); } catch {}
+try { db.exec(`ALTER TABLE agent_interface_settings ADD COLUMN ops_agent_json TEXT NOT NULL DEFAULT '{}'`); } catch {}
 try { db.exec(`ALTER TABLE agent_action_requests ADD COLUMN tool_name TEXT`); } catch {}
 try { db.exec(`ALTER TABLE agent_action_requests ADD COLUMN request_json TEXT`); } catch {}
 try { db.exec(`ALTER TABLE agent_action_requests ADD COLUMN execution_status TEXT`); } catch {}
@@ -1526,7 +1555,22 @@ try { db.exec(`UPDATE export_rules SET delivery_mode = 'manual' WHERE delivery_m
 try { db.exec(`ALTER TABLE export_runs ADD COLUMN resent_ids_json TEXT`); } catch {}
 try { db.exec(`ALTER TABLE export_rules ADD COLUMN partner_id INTEGER`); } catch {}
 try { db.exec(`ALTER TABLE export_rules ADD COLUMN partner_linked_at TEXT`); } catch {}
+try { db.exec(`ALTER TABLE export_rules ADD COLUMN partner_auto_send INTEGER NOT NULL DEFAULT 0`); } catch {}
+try { db.exec(`ALTER TABLE export_runs ADD COLUMN auto INTEGER NOT NULL DEFAULT 0`); } catch {}
 try { db.exec(`ALTER TABLE partners ADD COLUMN format_json TEXT`); } catch {}
+try { db.exec(`ALTER TABLE partners ADD COLUMN format_separator TEXT`); } catch {}
+try { db.exec(`ALTER TABLE export_rules ADD COLUMN format_separator TEXT`); } catch {}
+try { db.exec(`ALTER TABLE csv_export_formats ADD COLUMN separator TEXT`); } catch {}
+// Empty until the warehouse itself has chosen the name its clients see.
+try { db.exec(`ALTER TABLE partners ADD COLUMN name_chosen_at TEXT`); } catch {}
+// The picture next to a warehouse's name. The version is part of its address, so a new picture is a new address.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS partner_logos (
+    partner_id INTEGER PRIMARY KEY REFERENCES partners(id) ON DELETE CASCADE,
+    version    TEXT    UNIQUE NOT NULL,
+    png        BLOB    NOT NULL
+  )
+`);
 db.exec(`
   CREATE TABLE IF NOT EXISTS partner_batches (
     run_id        INTEGER PRIMARY KEY,
@@ -2170,7 +2214,44 @@ const expectSmtp = (response, codes) => {
 const parseEmailList = (value) =>
   String(value || '').split(',').map(email => email.trim()).filter(Boolean);
 
-const smtpSend = async ({ to, subject, text, replyTo }) => {
+// Names with letters such as č or ü have to be encoded in a mail header.
+const mailHeaderText = value => {
+  const clean = escapeHeader(value);
+  if (/^[\x20-\x7e]*$/.test(clean)) return clean;
+  const words = [];
+  let word = '';
+  for (const letter of clean) {
+    if (Buffer.byteLength(word + letter) > 42) { words.push(word); word = ''; }
+    word += letter;
+  }
+  words.push(word);
+  return words.map(part => `=?UTF-8?B?${Buffer.from(part).toString('base64')}?=`).join('\r\n ');
+};
+const mailFromName = value => {
+  const name = escapeHeader(value).replace(/["\\<>]/g, '');
+  return /^[\x20-\x7e]*$/.test(name) ? `"${name}"` : mailHeaderText(name);
+};
+const mailPart = (type, content) => [
+  `Content-Type: ${type}; charset=utf-8`,
+  'Content-Transfer-Encoding: base64',
+  '',
+  Buffer.from(content).toString('base64').replace(/.{76}(?=.)/g, '$&\r\n'),
+];
+const mailBody = (text, html) => {
+  if (!html) return ['Content-Type: text/plain; charset=utf-8', '', dotStuff(text)];
+  const boundary = `omnifill-${randomBytes(12).toString('hex')}`;
+  return [
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    '',
+    `--${boundary}`,
+    ...mailPart('text/plain', text),
+    `--${boundary}`,
+    ...mailPart('text/html', html),
+    `--${boundary}--`,
+  ];
+};
+
+const smtpSend = async ({ to, subject, text, html, replyTo, fromName }) => {
   if (!smtpConfigured()) {
     console.warn('SMTP is not configured; email was not sent');
     return false;
@@ -2226,16 +2307,14 @@ const smtpSend = async ({ to, subject, text, replyTo }) => {
     await command('DATA', [354]);
 
     const message = [
-      `From: Omnifill <${escapeHeader(SMTP_FROM)}>`,
+      `From: ${fromName ? mailFromName(fromName) : 'Omnifill'} <${escapeHeader(SMTP_FROM)}>`,
       `To: ${recipients.map(escapeHeader).join(', ')}`,
       `Reply-To: ${escapeHeader(replyTo || SMTP_FROM)}`,
-      `Subject: ${escapeHeader(subject)}`,
+      `Subject: ${mailHeaderText(subject)}`,
       `Date: ${new Date().toUTCString()}`,
       `Message-ID: <${randomBytes(12).toString('hex')}@${messageIdDomain()}>`,
       'MIME-Version: 1.0',
-      'Content-Type: text/plain; charset=utf-8',
-      '',
-      dotStuff(text),
+      ...mailBody(text, html),
       '.',
       '',
     ].join('\r\n');
@@ -2273,6 +2352,7 @@ const sendKickstarterApplicationEmail = async (application) => {
 const sendEnterpriseInquiryEmail = async (inquiry) => {
   const isHomepageContact = inquiry.kind === 'homepage_contact';
   const isWarehouseOnboarding = inquiry.kind === 'warehouse_onboarding';
+  const plan = ['Scale', 'Partner'].includes(inquiry.topic) ? inquiry.topic : 'Partner Enterprise';
   const text = isWarehouseOnboarding
     ? [
       'New Omnifill warehouse workspace request',
@@ -2300,7 +2380,7 @@ const sendEnterpriseInquiryEmail = async (inquiry) => {
         inquiry.details,
       ].join('\n')
       : [
-        'New Omnifill Enterprise quote request',
+        `New Omnifill ${plan} request`,
         '',
         `Email: ${inquiry.email}`,
         `Company: ${inquiry.company}`,
@@ -2320,7 +2400,7 @@ const sendEnterpriseInquiryEmail = async (inquiry) => {
       ? `New warehouse workspace request: ${inquiry.company} (${inquiry.email})`
       : isHomepageContact
         ? `New homepage contact from ${inquiry.email}`
-        : `New Enterprise quote request from ${inquiry.email}`,
+        : `New ${plan} request from ${inquiry.email}`,
     text,
     replyTo: inquiry.email,
   });
@@ -3007,7 +3087,7 @@ const requireActiveSubscription = async (req, res, next) => {
 
 const getSubscription = (email) =>
   db.prepare(`
-    SELECT user_id, partner_id, status, plan, billing_source, current_period_end, stripe_customer_id, stripe_subscription_id, created_at, updated_at
+    SELECT user_id, partner_id, status, plan, tier, price_cents, ends, next_tier, given, billing_source, current_period_end, stripe_customer_id, stripe_subscription_id, created_at, updated_at
     FROM subscriptions
     WHERE email = ? COLLATE NOCASE
   `).get(email) || null;
@@ -3023,6 +3103,10 @@ const isValidEmailAddress = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalize
 const linkPartnerClientToUser = (userId, email) => {
   const normalized = normalizeEmailAddress(email);
   if (!normalized) return;
+  const waiting = db.prepare(`
+    SELECT partner_id FROM partner_clients
+    WHERE email = ? COLLATE NOCASE AND status = 'pending' AND accepted_at IS NOT NULL AND (user_id IS NULL OR user_id = ?)
+  `).all(normalized, userId);
   db.prepare(`
     UPDATE partner_clients
     SET user_id = ?,
@@ -3032,6 +3116,7 @@ const linkPartnerClientToUser = (userId, email) => {
       AND status != 'revoked'
       AND (user_id IS NULL OR user_id = ?)
   `).run(userId, normalized, userId);
+  waiting.forEach(row => connectInvitedWarehouse(userId, row.partner_id));
   const activeRows = db.prepare(`
     SELECT partner_id
     FROM partner_clients
@@ -3079,6 +3164,8 @@ const grantReferredSubscription = ({ email, userId = null, partnerId }) => {
 const revokePartnerReferralSubscription = ({ email, partnerId }) => {
   const normalized = normalizeEmailAddress(email);
   if (!normalized || !partnerId) return 0;
+  // Someone who pays for a plan now does not get this access back later.
+  db.prepare(`UPDATE subscriptions SET given = NULL WHERE email = ? COLLATE NOCASE AND json_extract(given, '$.partner_id') = ?`).run(normalized, partnerId);
   const result = db.prepare(`
     DELETE FROM subscriptions
     WHERE email = ? COLLATE NOCASE
@@ -3102,8 +3189,38 @@ const subscriptionStatus = (sub) => {
     : sub?.status;
 };
 
+// While Stripe retries a failed card the plan keeps working. It stops when Stripe gives up.
 const isPaidSubscription = (sub) =>
-  ['active', 'trialing'].includes(subscriptionStatus(sub)) && isPeriodActive(sub?.current_period_end);
+  (sub?.status === 'past_due' && !!sub.stripe_subscription_id)
+  || (['active', 'trialing'].includes(subscriptionStatus(sub)) && isPeriodActive(sub?.current_period_end));
+
+// A warehouse's plan is ending: its clients hear it before anything counts on their own plan.
+const tellClientsCoverageEnds = (partnerId, until) => {
+  if (!EMAIL_ENABLED) return;
+  const partner = db.prepare(`SELECT name FROM partners WHERE id = ?`).get(partnerId);
+  const clients = db.prepare(`
+    SELECT u.email FROM partner_clients pc JOIN users u ON u.id = pc.user_id WHERE pc.partner_id = ? AND pc.status = 'active'
+  `).all(partnerId);
+  const date = new Date(`${until}T00:00:00Z`).toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric', timeZone:'UTC' });
+  for (const { email } of clients) {
+    smtpSend({
+      to: email,
+      subject: `${partner.name} receives orders in Omnifill until ${date}`,
+      replyTo: SMTP_FROM,
+      text: [
+        `The Omnifill plan of ${partner.name} is ending. Until ${date} nothing changes, and it pays for the orders you send it. After that it cannot receive orders in Omnifill.`,
+        '',
+        `You can still ship with ${partner.name}: download the file under Warehouses and send it yourself. Those orders count on your own plan. Up to ${FREE_ORDER_LIMIT} orders a month are free, and Business covers 500 for $29 a month.`,
+        '',
+        `If ${partner.name} starts a plan again, everything works as before.`,
+        '',
+        `${DASHBOARD_BASE_URL}/settings?tab=plan`,
+      ].join('\n'),
+    }).catch(err => console.error('Coverage email error:', err.message || err));
+  }
+};
+
+const billing = createBilling({ db, freeOrderLimit:FREE_ORDER_LIMIT, isPaid:isPaidSubscription, onCoverageEnds:tellClientsCoverageEnds });
 
 const dayOffset = (days) => new Date(Date.now() + days * 24 * 3600 * 1000).toISOString().slice(0, 10);
 
@@ -3134,20 +3251,8 @@ const normalizeAdminSubscriptionInput = (body = {}) => {
   return { plan, status, currentPeriodEnd, type: status === 'trialing' ? 'trial' : plan === 'custom' ? 'custom' : plan === 'referred' ? 'referred' : plan === 'yearly' ? 'pro_yearly' : 'pro_monthly' };
 };
 
-const getOrderUsage = (userId) => {
-  const row = db.prepare(`
-    SELECT COUNT(*) AS used
-    FROM orders
-    WHERE user_id = ?
-      AND deleted = 0
-      AND created_at >= datetime('now', 'start of month')
-  `).get(userId);
-  return { used: row?.used || 0, limit: FREE_ORDER_LIMIT };
-};
-
 const getPlanState = (user, sub) => {
-  const paid = !!user?.is_admin || isPaidSubscription(sub);
-  const usage = getOrderUsage(user.user_id);
+  const { paid, terms, warehouses, used } = billing.sellerPlan(user, sub);
   const paidPlan = sub?.plan === 'yearly'
     ? 'pro_yearly'
     : sub?.plan === 'custom'
@@ -3157,54 +3262,92 @@ const getPlanState = (user, sub) => {
         : 'pro_monthly';
   return {
     plan: paid ? paidPlan : 'free',
+    name: terms.name,
     paid,
-    orderLimit: paid ? null : usage.limit,
-    ordersUsed: usage.used,
-    ordersRemaining: paid ? null : Math.max(0, usage.limit - usage.used),
+    warehousePays: warehouses.some(warehouse => warehouse.pays),
+    orderLimit: paid ? null : FREE_ORDER_LIMIT,
+    ordersUsed: used,
+    ordersRemaining: paid ? null : Math.max(0, FREE_ORDER_LIMIT - used),
   };
 };
 
-const makeOrderLimitTracker = (user) => {
-  const sub = getSubscription(user.email);
-  const plan = getPlanState(user, sub);
-  let remaining = plan.ordersRemaining;
-  return {
-    plan,
-    beforeInsertNew: () => {
-      if (plan.paid) return true;
-      if (remaining <= 0) return false;
-      remaining -= 1;
-      return true;
-    },
-    limitResponse: (inserted, total) => ({
-      error: `This workspace needs Pro to import more orders. Upgrade to Pro for unlimited imports.`,
-      inserted,
-      total,
-      plan: { ...plan, ordersRemaining: Math.max(0, remaining) },
-    }),
-  };
+const planUser = userId => db.prepare(`
+  SELECT id AS user_id, email, EXISTS(SELECT 1 FROM admin_users a WHERE a.email = users.email COLLATE NOCASE) AS is_admin
+  FROM users WHERE id = ?
+`).get(userId);
+const planForUser = userId => {
+  const user = planUser(userId);
+  return user ? billing.sellerPlan(user, getSubscription(user.email)) : null;
+};
+
+const updateStripeSubscriptionRow = sub => {
+  const row = db.prepare(`SELECT email, tier, next_tier, given FROM subscriptions WHERE stripe_subscription_id = ?`).get(sub.id);
+  if (!row) return 0;
+  if (sub.status === 'cancelled' && row.given) {
+    // Access given by hand comes back when the paid plan is over.
+    const { plan, status, billing_source, partner_id, current_period_end } = JSON.parse(row.given);
+    return db.prepare(`
+      UPDATE subscriptions SET plan = ?, status = ?, billing_source = ?, partner_id = ?, current_period_end = ?, tier = NULL, price_cents = NULL,
+        ends = 0, next_tier = NULL, given = NULL, stripe_customer_id = NULL, stripe_subscription_id = NULL, updated_at = datetime('now')
+      WHERE email = ?
+    `).run(plan, status, billing_source, partner_id, current_period_end, row.email).changes;
+  }
+  const tier = sub.tier || row.tier;
+  // The webhook does not say which plan is next. It is over once the plan has changed.
+  const next = sub.nextTier === undefined ? row.next_tier : sub.nextTier;
+  return db.prepare(`
+    UPDATE subscriptions SET status = ?, plan = ?, tier = ?, next_tier = ?, price_cents = ?, ends = ?,
+      current_period_end = COALESCE(?, current_period_end), stripe_customer_id = COALESCE(?, stripe_customer_id), updated_at = datetime('now')
+    WHERE email = ?
+  `).run(sub.status, sub.plan, tier, next === tier ? null : next, sub.priceCents, sub.ends ? 1 : 0, sub.periodEnd, sub.customerId, row.email).changes;
+};
+
+// Stores what Stripe says about a subscription, whoever it belongs to. email is only
+// needed for checkouts that carry no Omnifill account.
+const saveStripeSubscription = (sub, email = '') => {
+  if (sub.partnerId) return billing.saveWarehouseSubscription(sub.partnerId, sub);
+  if (updateStripeSubscriptionRow(sub)) return billing.openMonths();
+  const user = sub.userId
+    ? db.prepare(`SELECT id, email FROM users WHERE id = ?`).get(sub.userId)
+    : db.prepare(`SELECT id, email FROM users WHERE email = ? COLLATE NOCASE`).get(email);
+  const owner = normalizeEmailAddress(user?.email || email);
+  if (!owner || sub.status === 'cancelled') return;
+  const had = db.prepare(`SELECT plan, status, billing_source, partner_id, current_period_end, stripe_subscription_id FROM subscriptions WHERE email = ? COLLATE NOCASE`).get(owner);
+  const { stripe_subscription_id:hadStripe, ...access } = had || {};
+  const given = had && !hadStripe && isPaidSubscription(had) ? JSON.stringify(access) : null;
+  db.prepare(`
+    INSERT INTO subscriptions (email, user_id, stripe_customer_id, stripe_subscription_id, plan, tier, price_cents, ends, status, billing_source, current_period_end, next_tier, given)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'stripe', ?, ?, ?)
+    ON CONFLICT(email) DO UPDATE SET
+      user_id                = COALESCE(excluded.user_id, subscriptions.user_id),
+      stripe_customer_id     = excluded.stripe_customer_id,
+      stripe_subscription_id = excluded.stripe_subscription_id,
+      plan                   = excluded.plan,
+      tier                   = excluded.tier,
+      price_cents            = excluded.price_cents,
+      ends                   = excluded.ends,
+      status                 = excluded.status,
+      billing_source         = 'stripe',
+      current_period_end     = excluded.current_period_end,
+      next_tier              = excluded.next_tier,
+      given                  = COALESCE(excluded.given, subscriptions.given),
+      updated_at             = datetime('now')
+  `).run(owner, user?.id || null, sub.customerId, sub.id, sub.plan, sub.tier, sub.priceCents, sub.ends ? 1 : 0, sub.status, sub.periodEnd, sub.nextTier || null, given);
+  billing.openMonths();
+};
+
+const fetchStripeSubscription = async subId => {
+  const { status, data } = await stripeGet(STRIPE_SECRET_KEY, `/v1/subscriptions/${encodeURIComponent(subId)}?expand[]=items.data.price&expand[]=schedule`);
+  if (status !== 200) throw new Error(data?.error?.message || `Stripe error ${status}`);
+  return readStripeSubscription(data, { prices:STRIPE_PLAN_PRICES });
 };
 
 const refreshLocalSubscriptionFromStripe = async (subscription) => {
-  const subId = subscription?.stripe_subscription_id;
-  if (!STRIPE_SECRET_KEY || !subId) return subscription;
+  if (!STRIPE_SECRET_KEY || !subscription?.stripe_subscription_id) return subscription;
   try {
-    const { status: fetchStatus, data } = await stripeGet(
-      STRIPE_SECRET_KEY,
-      `/v1/subscriptions/${encodeURIComponent(subId)}?expand[]=items.data.price`
-    );
-    if (fetchStatus !== 200) return subscription;
-    const status = normalizeStripeSubscriptionStatus(data.status);
-    const plan = inferSubscriptionPlan(data) || subscription.plan;
-    const periodEnd = getSubscriptionPeriodEnd(data) || subscription.current_period_end;
-    const customerId = typeof data.customer === 'string'
-      ? data.customer
-      : data.customer?.id || subscription.stripe_customer_id || null;
-    db.prepare(`
-      UPDATE subscriptions SET status = ?, plan = ?, current_period_end = ?, stripe_customer_id = COALESCE(?, stripe_customer_id), updated_at = datetime('now')
-      WHERE stripe_subscription_id = ?
-    `).run(status, plan, periodEnd, customerId, subId);
-    return { ...subscription, status, plan, current_period_end: periodEnd, stripe_customer_id: customerId || subscription.stripe_customer_id };
+    const row = db.prepare(`SELECT email FROM subscriptions WHERE stripe_subscription_id = ?`).get(subscription.stripe_subscription_id);
+    if (updateStripeSubscriptionRow(await fetchStripeSubscription(subscription.stripe_subscription_id))) billing.openMonths();
+    return db.prepare(`SELECT * FROM subscriptions WHERE email = ?`).get(row?.email || '') || subscription;
   } catch {
     return subscription;
   }
@@ -3234,9 +3377,12 @@ const normalizeDate = (raw) => {
 
 // ── Stripe helpers ────────────────────────────────────────────────────────────
 
+const stripeRequest = STRIPE_API_URL.protocol === 'http:' ? httpRequest : httpsRequest;
+
 const stripeGet = (apiKey, path) => new Promise((resolve, reject) => {
   const opts = {
-    hostname: 'api.stripe.com',
+    hostname: STRIPE_API_URL.hostname,
+    port: STRIPE_API_URL.port || undefined,
     path,
     method: 'GET',
     headers: {
@@ -3244,7 +3390,7 @@ const stripeGet = (apiKey, path) => new Promise((resolve, reject) => {
       'Stripe-Version': STRIPE_API_VERSION,
     },
   };
-  const req = httpsRequest(opts, (r) => {
+  const req = stripeRequest(opts, (r) => {
     let body = '';
     r.on('data', c => body += c);
     r.on('end', () => {
@@ -3256,10 +3402,11 @@ const stripeGet = (apiKey, path) => new Promise((resolve, reject) => {
   req.end();
 });
 
-const stripePost = (apiKey, path, params) => new Promise((resolve, reject) => {
+const stripePost = (apiKey, path, params, idempotencyKey = '') => new Promise((resolve, reject) => {
   const body = new URLSearchParams(params).toString();
   const opts = {
-    hostname: 'api.stripe.com',
+    hostname: STRIPE_API_URL.hostname,
+    port: STRIPE_API_URL.port || undefined,
     path,
     method: 'POST',
     headers: {
@@ -3267,9 +3414,10 @@ const stripePost = (apiKey, path, params) => new Promise((resolve, reject) => {
       'Stripe-Version': STRIPE_API_VERSION,
       'Content-Type': 'application/x-www-form-urlencoded',
       'Content-Length': Buffer.byteLength(body),
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
     },
   };
-  const req = httpsRequest(opts, (r) => {
+  const req = stripeRequest(opts, (r) => {
     let data = '';
     r.on('data', c => data += c);
     r.on('end', () => {
@@ -3281,69 +3429,6 @@ const stripePost = (apiKey, path, params) => new Promise((resolve, reject) => {
   req.write(body);
   req.end();
 });
-
-const inferCheckoutPlan = async (session) => {
-  const metadataPlan = String(session.metadata?.plan || session.subscription_data?.metadata?.plan || '').toLowerCase();
-  if (metadataPlan === 'yearly' || metadataPlan === 'annual') return 'yearly';
-  if (metadataPlan === 'monthly') return 'monthly';
-
-  const amount = Number(session.amount_total || session.amount_subtotal || 0);
-  if (amount > 0) return amount <= 3500 ? 'monthly' : 'yearly';
-
-  if (STRIPE_SECRET_KEY && session.id) {
-    try {
-      const { status, data } = await stripeGet(
-        STRIPE_SECRET_KEY,
-        `/v1/checkout/sessions/${session.id}/line_items?limit=10&expand[]=data.price`
-      );
-      if (status === 200) {
-        for (const item of data.data || []) {
-          const price = item.price || {};
-          if (price.id && price.id === STRIPE_PRO_YEARLY_PRICE_ID) return 'yearly';
-          if (price.id && price.id === STRIPE_PRO_MONTHLY_PRICE_ID) return 'monthly';
-          const interval = price.recurring?.interval;
-          if (interval === 'year') return 'yearly';
-          if (interval === 'month') return 'monthly';
-          if (Number(price.unit_amount || 0) > 3500) return 'yearly';
-        }
-      }
-    } catch {}
-  }
-
-  return 'monthly';
-};
-
-const normalizeStripeSubscriptionStatus = (status) => {
-  if (status === 'active') return 'active';
-  if (status === 'trialing') return 'trialing';
-  if (status === 'past_due') return 'past_due';
-  if (status === 'unpaid') return 'past_due';
-  return 'cancelled';
-};
-
-const inferSubscriptionPlan = (subscription) => {
-  const metadataPlan = String(subscription?.metadata?.plan || '').toLowerCase();
-  if (metadataPlan === 'yearly' || metadataPlan === 'annual') return 'yearly';
-  if (metadataPlan === 'monthly') return 'monthly';
-
-  for (const item of subscription?.items?.data || []) {
-    const price = item.price || {};
-    if (price.id && price.id === STRIPE_PRO_YEARLY_PRICE_ID) return 'yearly';
-    if (price.id && price.id === STRIPE_PRO_MONTHLY_PRICE_ID) return 'monthly';
-    const interval = price.recurring?.interval;
-    if (interval === 'year') return 'yearly';
-    if (interval === 'month') return 'monthly';
-    if (Number(price.unit_amount || 0) > 3500) return 'yearly';
-  }
-
-  return null;
-};
-
-const stripeTimestampToDay = (value) =>
-  value ? new Date(value * 1000).toISOString().slice(0, 10) : null;
-
-const getSubscriptionPeriodEnd = (subscription) =>
-  stripeTimestampToDay(subscription?.current_period_end || subscription?.trial_end || null);
 
 const stripeConnectPost = (path, params) => new Promise((resolve, reject) => {
   const body = new URLSearchParams(params).toString();
@@ -3796,11 +3881,7 @@ const cleanupOutgoingPayPalImports = (userId) => db.prepare(`
 // ── Shopify helpers ──────────────────────────────────────────────────────────
 
 const normalizeShopifyShop = (value) => {
-  let shop = String(value || '').trim().toLowerCase();
-  shop = shop.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
-  shop = shop.replace(/^www\./, '');
-  if (!shop.endsWith('.myshopify.com') && shop.includes('.')) shop = shop.split('.')[0];
-  if (!shop.endsWith('.myshopify.com')) shop = `${shop}.myshopify.com`;
+  const shop = String(value || '').trim().toLowerCase();
   return /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shop) ? shop : null;
 };
 
@@ -3817,14 +3898,18 @@ const verifyShopifyHmac = (query) => {
   return received.length === expected.length && timingSafeEqual(expected, received);
 };
 
-const shopifyPost = (shop, path, body) => new Promise((resolve, reject) => {
-  const payload = JSON.stringify(body);
+const SHOP_REQUEST_TIMEOUT_MS = 30000;
+
+const shopifyTokenPost = (shop, params) => new Promise((resolve, reject) => {
+  const payload = new URLSearchParams(params).toString();
   const req = httpsRequest({
     hostname: shop,
-    path,
+    path: '/admin/oauth/access_token',
     method: 'POST',
+    timeout: SHOP_REQUEST_TIMEOUT_MS,
     headers: {
-      'Content-Type': 'application/json',
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Accept: 'application/json',
       'Content-Length': Buffer.byteLength(payload),
     },
   }, (r) => {
@@ -3832,9 +3917,30 @@ const shopifyPost = (shop, path, body) => new Promise((resolve, reject) => {
     r.on('data', c => data += c);
     r.on('end', () => { try { resolve({ status: r.statusCode, data: JSON.parse(data || '{}') }); } catch (e) { reject(e); } });
   });
+  req.on('timeout', () => req.destroy(new Error('Shopify did not answer in time')));
   req.on('error', reject);
   req.write(payload);
   req.end();
+});
+
+const shopifyAccess = createShopifyAccess({
+  clientId:SHOPIFY_CLIENT_ID,
+  clientSecret:SHOPIFY_CLIENT_SECRET,
+  post:shopifyTokenPost,
+  load:userId => {
+    const row = db.prepare(`SELECT shopify_shop, shopify_access_token, shopify_refresh_token, shopify_token_expires_at FROM users WHERE id = ?`).get(userId);
+    return row && {
+      shop:row.shopify_shop,
+      accessToken:decryptSecret(row.shopify_access_token),
+      refreshToken:decryptSecret(row.shopify_refresh_token),
+      expiresAt:row.shopify_token_expires_at,
+    };
+  },
+  // Only replaces access that is still there, so a disconnect in the meantime stays disconnected.
+  save:(userId, { accessToken, refreshToken, expiresAt }) => db.prepare(`
+    UPDATE users SET shopify_access_token = ?, shopify_refresh_token = ?, shopify_token_expires_at = ?
+    WHERE id = ? AND shopify_access_token IS NOT NULL
+  `).run(encryptSecret(accessToken), encryptSecret(refreshToken), expiresAt, userId),
 });
 
 const shopifyGet = (shop, accessToken, path) => new Promise((resolve, reject) => {
@@ -3842,6 +3948,7 @@ const shopifyGet = (shop, accessToken, path) => new Promise((resolve, reject) =>
     hostname: shop,
     path,
     method: 'GET',
+    timeout: SHOP_REQUEST_TIMEOUT_MS,
     headers: {
       'X-Shopify-Access-Token': accessToken,
       'Content-Type': 'application/json',
@@ -3851,9 +3958,30 @@ const shopifyGet = (shop, accessToken, path) => new Promise((resolve, reject) =>
     r.on('data', c => data += c);
     r.on('end', () => { try { resolve({ status: r.statusCode, data: JSON.parse(data || '{}') }); } catch (e) { reject(e); } });
   });
+  req.on('timeout', () => req.destroy(new Error('Shopify did not answer in time')));
   req.on('error', reject);
   req.end();
 });
+
+// Reads every order changed since a moment, page by page.
+const SHOP_PAGE_LIMIT = 400;
+const shopifyOrdersSince = async (userId, shop, since, fields = '') => {
+  const orders = [];
+  let lastId = 0;
+  for (let page = 0; page < SHOP_PAGE_LIMIT; page += 1) {
+    const params = new URLSearchParams({ status:'any', limit:'250', since_id:String(lastId), ...(since && { updated_at_min:since.toISOString() }), ...(fields && { fields }) });
+    const { status, data } = await shopifyAccess.call(userId, token => shopifyGet(shop, token, `/admin/api/${SHOPIFY_API_VERSION}/orders.json?${params}`));
+    if (status !== 200) {
+      const reason = data?.errors || data?.error || `Shopify error ${status}`;
+      throw new Error(cleanConnectorMessage(typeof reason === 'string' ? reason : JSON.stringify(reason)));
+    }
+    const batch = data.orders || [];
+    orders.push(...batch);
+    if (batch.length < 250) break;
+    lastId = batch.at(-1).id;
+  }
+  return orders;
+};
 
 const normalizeShopifyOrder = (order) => {
   const recipient = shopifyFulfillmentDetails(order);
@@ -3886,26 +4014,14 @@ const normalizeShopifyOrder = (order) => {
     qty:          line.quantity || 1,
     amount:       order.total_price || '0.00',
     currency:     String(order.currency || 'usd').toLowerCase(),
-    status:       ['refunded', 'voided', 'cancelled', 'canceled'].includes(financialStatus) ? 'ignored' : ['paid', 'partially_paid'].includes(financialStatus) ? 'paid' : 'unpaid',
+    status:       order.cancelled_at || ['refunded', 'voided', 'cancelled', 'canceled'].includes(financialStatus) ? 'ignored'
+      : order.fulfillment_status === 'fulfilled' ? 'fulfilled'
+      : ['paid', 'partially_paid', 'partially_refunded'].includes(financialStatus) ? 'paid' : 'unpaid',
     items,
   };
 };
 
 // ── WooCommerce helpers ──────────────────────────────────────────────────────
-
-const normalizeStoreUrl = (value) => {
-  try {
-    const raw = String(value || '').trim();
-    const url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
-    url.pathname = '';
-    url.search = '';
-    url.hash = '';
-    if (!['https:', 'http:'].includes(url.protocol)) return null;
-    return url.toString().replace(/\/$/, '');
-  } catch {
-    return null;
-  }
-};
 
 const woocommerceGet = (storeUrl, key, secret, path) => new Promise((resolve, reject) => {
   const url = new URL(path, storeUrl);
@@ -3921,15 +4037,34 @@ const woocommerceGet = (storeUrl, key, secret, path) => new Promise((resolve, re
     ...safeRequestOptions(url.hostname),
     path: requestPath,
     method: 'GET',
-    headers: { 'Content-Type': 'application/json' },
+    timeout: SHOP_REQUEST_TIMEOUT_MS,
+    headers: { Accept: 'application/json', 'User-Agent': 'Omnifill' },
   }, (r) => {
     let data = '';
     r.on('data', c => data += c);
-    r.on('end', () => { try { resolve({ status: r.statusCode, data: JSON.parse(data || '[]') }); } catch (e) { reject(e); } });
+    r.on('end', () => {
+      try { resolve({ status: r.statusCode, data: JSON.parse(data || '[]') }); }
+      catch { resolve({ status: r.statusCode, data: { message: `The shop did not answer with orders (error ${r.statusCode}). A security plugin or firewall may be blocking Omnifill.` } }); }
+    });
   });
-  req.on('error', reject);
+  req.on('timeout', () => req.destroy(new Error('no answer in time')));
+  req.on('error', error => reject(new Error(`The shop at ${url.hostname} could not be reached: ${error.message}`)));
   req.end();
 });
+
+const woocommerceOrders = async ({ storeUrl, key, secret }, filter) => {
+  const orders = [];
+  for (let page = 1; page <= SHOP_PAGE_LIMIT; page += 1) {
+    const params = new URLSearchParams({ per_page:'100', page:String(page), dates_are_gmt:'true', ...filter });
+    const { status, data } = await woocommerceGet(storeUrl, key, secret, `${new URL(storeUrl).pathname.replace(/\/+$/, '')}/wp-json/wc/v3/orders?${params}`);
+    if (status === 401) throw new Error('WooCommerce no longer accepts this connection. Disconnect WooCommerce and connect it again.');
+    if (status !== 200 || !Array.isArray(data)) throw new Error(cleanConnectorMessage(data?.message || `WooCommerce error ${status}`));
+    // A cart that was never ordered is not an order.
+    orders.push(...data.filter(order => !['checkout-draft', 'auto-draft', 'trash'].includes(order.status)));
+    if (data.length < 100) break;
+  }
+  return orders;
+};
 
 const normalizeWooCommerceOrder = (order) => {
   const address = order.shipping || order.billing || {};
@@ -3965,7 +4100,7 @@ const normalizeWooCommerceOrder = (order) => {
     qty:          line.quantity || 1,
     amount:       order.total || '0.00',
     currency:     String(order.currency || 'usd').toLowerCase(),
-    status:       ['refunded', 'cancelled', 'canceled'].includes(orderStatus) ? 'ignored' : ['processing', 'completed'].includes(orderStatus) ? 'paid' : 'unpaid',
+    status:       ['refunded', 'cancelled', 'canceled'].includes(orderStatus) ? 'ignored' : orderStatus === 'completed' ? 'fulfilled' : orderStatus === 'processing' ? 'paid' : 'unpaid',
     items,
   };
 };
@@ -4359,7 +4494,7 @@ const assistantRateLimit = (req, res, next) => {
   );
   if (!result.ok) {
     res.setHeader('Retry-After', result.retryAfter);
-    return res.status(429).json({ error: 'The assistant is receiving too many requests. Please wait a minute and try again.' });
+    return res.status(429).json({ error: 'Ops Agent is getting too many requests. Wait a minute and try again.' });
   }
   next();
 };
@@ -4377,7 +4512,15 @@ const assistantNextWeekStartIso = (weekStart) => {
   return d.toISOString();
 };
 
+// Paid plans include more messages, so their weekly cost ceiling is higher too.
+const assistantBudgetMicros = userId => {
+  const warehouse = getPartnerMembership(userId);
+  const warehousePlan = warehouse && billing.warehouseIsPaid(warehouse.id) ? PLANS[billing.warehouseSubscription(warehouse.id).tier] : null;
+  return OPENAI_ASSISTANT_WEEKLY_BUDGET_MICROS * Math.max(planForUser(userId)?.terms.aiBudget || 1, warehousePlan?.aiBudget || 1);
+};
+
 const getAssistantWeeklyUsage = userId => {
+  const budgetMicros = assistantBudgetMicros(userId);
   const weekStart = assistantWeekStartIso();
   const row = db.prepare(`
     SELECT input_tokens, cached_input_tokens, output_tokens, estimated_cost_micros
@@ -4393,10 +4536,10 @@ const getAssistantWeeklyUsage = userId => {
     outputTokens: Number(row?.output_tokens || 0),
     usedMicros,
     usedUsd: Number((usedMicros / 1000000).toFixed(6)),
-    budgetMicros: OPENAI_ASSISTANT_WEEKLY_BUDGET_MICROS,
-    budgetUsd: Number((OPENAI_ASSISTANT_WEEKLY_BUDGET_MICROS / 1000000).toFixed(2)),
-    remainingMicros: OPENAI_ASSISTANT_WEEKLY_BUDGET_MICROS <= 0 ? null : Math.max(0, OPENAI_ASSISTANT_WEEKLY_BUDGET_MICROS - usedMicros),
-    remainingUsd: OPENAI_ASSISTANT_WEEKLY_BUDGET_MICROS <= 0 ? null : Number((Math.max(0, OPENAI_ASSISTANT_WEEKLY_BUDGET_MICROS - usedMicros) / 1000000).toFixed(6)),
+    budgetMicros,
+    budgetUsd: Number((budgetMicros / 1000000).toFixed(2)),
+    remainingMicros: budgetMicros <= 0 ? null : Math.max(0, budgetMicros - usedMicros),
+    remainingUsd: budgetMicros <= 0 ? null : Number((Math.max(0, budgetMicros - usedMicros) / 1000000).toFixed(6)),
   };
 };
 
@@ -4412,17 +4555,17 @@ const estimateAssistantCostMicros = ({ inputTokens = 0, cachedInputTokens = 0, o
 
 const estimateTokensFromText = value => Math.ceil(String(value || '').length / 4);
 
-const estimateAssistantRequestUsage = content => ({
-  inputTokens: estimateTokensFromText(`${buildAssistantFixedContext()}\n${content}`),
+const estimateAssistantRequestUsage = (content, fixedContext = buildAssistantFixedContext()) => ({
+  inputTokens: estimateTokensFromText(`${fixedContext}\n${content}`),
   cachedInputTokens: 0,
   outputTokens: 1300,
 });
 
 const checkAssistantWeeklyBudget = (userId, estimatedCostMicros = 0) => {
   const usage = getAssistantWeeklyUsage(userId);
-  if (OPENAI_ASSISTANT_WEEKLY_BUDGET_MICROS <= 0) return { allowed: true, usage };
+  if (usage.budgetMicros <= 0) return { allowed: true, usage };
   return {
-    allowed: usage.usedMicros + Math.max(0, Number(estimatedCostMicros || 0)) <= OPENAI_ASSISTANT_WEEKLY_BUDGET_MICROS,
+    allowed: usage.usedMicros + Math.max(0, Number(estimatedCostMicros || 0)) <= usage.budgetMicros,
     usage,
   };
 };
@@ -4514,6 +4657,17 @@ const getAssistantDocContext = () => {
   return assistantDocContextCache;
 };
 
+let warehouseDocContextCache = null;
+const getWarehouseDocContext = () => {
+  if (warehouseDocContextCache === null) {
+    try {
+      const docs = readFileSync(join(__dirname, '..', 'documentation.html'), 'utf8');
+      warehouseDocContextCache = stripHtmlForAssistant(docs.match(/<section id="partner-portal">([\s\S]*?)<\/section>/)?.[1] || '');
+    } catch { warehouseDocContextCache = ''; }
+  }
+  return warehouseDocContextCache;
+};
+
 const countBy = (rows, keyFn) => {
   const counts = {};
   for (const row of rows) {
@@ -4521,6 +4675,20 @@ const countBy = (rows, keyFn) => {
     counts[key] = (counts[key] || 0) + 1;
   }
   return counts;
+};
+
+// What a warehouse gets by its export rules, in few words for the model.
+const describeRuleChoice = (criteria = {}) => {
+  if (criteria.allOrders) return 'list of all orders, not a warehouse';
+  if (criteria.takesRest) return 'default warehouse: every order no other warehouse takes';
+  const countries = criteria.countries || [];
+  if (countries.includes(NO_COUNTRIES)) return 'nothing yet, its export rules are not set';
+  const chosen = {
+    countries: !countries.length ? 'all' : countries.length > ALL_COUNTRY_CODES.length / 2 ? { allExcept: ALL_COUNTRY_CODES.filter(code => !countries.includes(code)) } : countries,
+  };
+  for (const key of ['states', 'productIds', 'notProductIds', 'sources', 'notSources', 'postalCodes', 'notPostalCodes']) if (criteria[key]?.length) chosen[key] = criteria[key].includes('__NONE__') ? 'none' : criteria[key].slice(0, 60);
+  for (const key of ['minQuantity', 'maxQuantity', 'minValue', 'maxValue', 'valueCurrency', 'minWeight', 'maxWeight', 'datePreset', 'dateFrom', 'dateTo', 'requireProduct', 'requireShippingAddress']) if (criteria[key]) chosen[key] = criteria[key];
+  return chosen;
 };
 
 const getAssistantAccountContext = user => {
@@ -4542,7 +4710,7 @@ const getAssistantAccountContext = user => {
     WHERE user_id = ?
   `).all(userId);
   const rules = db.prepare(`
-    SELECT id, name, destination, active, sftp_auto_push, shipbob_auto_push
+    SELECT id, name, destination, active, criteria_json, sftp_auto_push, shipbob_auto_push, partner_auto_send
     FROM export_rules
     WHERE user_id = ?
     ORDER BY active DESC, updated_at DESC, id DESC
@@ -4597,11 +4765,12 @@ const getAssistantAccountContext = user => {
         name: cleanAssistantText(rule.name, 80),
         destination: cleanAssistantText(rule.destination, 80),
         active: !!rule.active,
-        autoSend: !!(rule.sftp_auto_push || rule.shipbob_auto_push),
+        gets: describeRuleChoice(parseJsonSafe(rule.criteria_json, {})),
+        autoSend: !!(rule.sftp_auto_push || rule.shipbob_auto_push || rule.partner_auto_send),
       })),
       ruleCount: rules.length,
       activeRuleCount: rules.filter(rule => rule.active).length,
-      autoSendRuleCount: rules.filter(rule => rule.sftp_auto_push || rule.shipbob_auto_push).length,
+      autoSendRuleCount: rules.filter(rule => rule.sftp_auto_push || rule.shipbob_auto_push || rule.partner_auto_send).length,
       connections: connections.map(connection => ({
         provider: cleanAssistantText(connection.provider, 40),
         active: !!connection.active,
@@ -4629,11 +4798,11 @@ const isAllowedAssistantDocUrl = url => {
   }
 };
 
-const normalizeAssistantActions = actions => (
+const normalizeAssistantActions = (actions, screens = ASSISTANT_ALLOWED_SCREENS) => (
   Array.isArray(actions)
     ? actions.map(action => {
         const type = ['navigate', 'highlight', 'docs'].includes(action?.type) ? action.type : 'navigate';
-        const screen = ASSISTANT_ALLOWED_SCREENS.has(String(action?.screen || '')) ? String(action.screen) : null;
+        const screen = screens.has(String(action?.screen || '')) ? String(action.screen) : null;
         const focus = ASSISTANT_FOCUS_TARGETS.has(String(action?.focus || '')) ? String(action.focus) : null;
         const url = action?.url && isAllowedAssistantDocUrl(String(action.url)) ? String(action.url) : null;
         const label = cleanAssistantText(action?.label, 48) || (screen ? screen : url ? 'Open docs' : 'Open');
@@ -4644,20 +4813,20 @@ const normalizeAssistantActions = actions => (
     : []
 );
 
-const normalizeAssistantResponse = value => {
+const normalizeAssistantResponse = (value, screens) => {
   let parsed = value;
   if (typeof value === 'string') {
     try { parsed = JSON.parse(value); } catch { parsed = { reply: value }; }
   }
   const reply = cleanAssistantMultiline(parsed?.reply, 2600) || 'I can help you plan the next Omnifill workflow step.';
-  const actions = normalizeAssistantActions(parsed?.actions);
+  const actions = normalizeAssistantActions(parsed?.actions, screens);
   const suggestions = Array.isArray(parsed?.suggestions)
     ? parsed.suggestions.map(item => cleanAssistantText(item, 80)).filter(Boolean).slice(0, 4)
     : [];
   return { reply, actions, suggestions };
 };
 
-const assistantResponseSchema = {
+const buildAssistantResponseSchema = (screens, focusTargets) => ({
   type: 'object',
   additionalProperties: false,
   required: ['reply', 'actions', 'suggestions'],
@@ -4673,8 +4842,8 @@ const assistantResponseSchema = {
         properties: {
           type: { type: 'string', enum: ['navigate', 'highlight', 'docs'] },
           label: { type: 'string' },
-          screen: { type: ['string', 'null'], enum: [...ASSISTANT_ALLOWED_SCREENS, null] },
-          focus: { type: ['string', 'null'], enum: [...ASSISTANT_FOCUS_TARGETS, null] },
+          screen: { type: ['string', 'null'], enum: [...screens, null] },
+          focus: { type: ['string', 'null'], enum: [...focusTargets, null] },
           url: { type: ['string', 'null'] },
         },
       },
@@ -4685,7 +4854,8 @@ const assistantResponseSchema = {
       items: { type: 'string' },
     },
   },
-};
+});
+const assistantResponseSchema = buildAssistantResponseSchema(ASSISTANT_ALLOWED_SCREENS, ASSISTANT_FOCUS_TARGETS);
 
 const ASSISTANT_INSTRUCTIONS = `
 You are Omnifill Ops Agent, the built-in AI operations agent inside the Omnifill dashboard. You have full access to Omnifill's MCP tools for this merchant's workspace, governed by their workspace approval policy, plus persistent business memory across conversations.
@@ -4703,7 +4873,23 @@ What you can do:
   6. A new order needs a price, a currency, and whether it is paid. If any of these is not stated, ask for it before importing. Never use 0 or assume it is paid. If no order date is given, use today.
   7. Never guess unreadable or missing critical details; ask one short clarifying question instead.
 
+File format:
+- Every warehouse has a File format: the CSV file its orders go out in. omnifill_set_file_format changes it for the warehouse with that ruleId. Use it for every change to columns, separator or date style, not omnifill_update_export_rule.
+${formatInstructions({
+  tool:'omnifill_set_file_format', now:'fileFormatPageOf.format, or the mapping and separator from omnifill_list_export_rules', page:'fileFormatPageOf is present',
+  elsewhere:'When it is not present and the user did not say which warehouse, and they have more than one, ask which. A file with orders to add is not a format: that goes through omnifill_import_order_file.',
+})}
+- A warehouse that uses Omnifill too can set the format itself. Then the user cannot change it here.
+
+Export rules:
+- An export rule decides which orders a warehouse gets. The default warehouse (takesRest) gets every order no other warehouse takes. In the app this is the Default warehouse switch. Orders that fit no rule stay in the user's account. If two warehouses fit one order, the one added first gets it.
+- When exportRulesPageOf is present, this chat belongs to the export rules page of that warehouse, where the same rules are also a form. "Here", "this warehouse", "it" and "them" mean that warehouse. When they say what it should ship, call omnifill_update_export_rule for its ruleId in the same reply, with only the criteria that change. Do not change another warehouse unless they name it, and do not send them to another page.
+- All filters of a rule have to fit. Besides country, US state, product and shop there are postal code, order value, number of items and weight. The buyer's shipping method and shop tags are not stored, so they cannot be used.
+- Read "also" and "add" as adding to what the warehouse gets now, and send the full new list. Use exceptCountries for "everywhere except" or "outside". If a wish cannot be written as a rule, or you cannot tell which product they mean, say so or ask one short question.
+- After a change, say in one or two sentences what the warehouse gets now, and name another warehouse if it wants the same orders.
+
 Business Memory & Context rules (CRITICAL):
+- Every Ops Agent chat of the account shares the same businessMemories, whichever page it was opened on.
 - Always read the user's saved businessMemories and live accountContext so you understand their business, warehouses, SKUs, and fulfillment preferences without asking them to repeat themselves.
 - When the user shares durable business-level facts (e.g. which 3PL handles which region, product bundle conventions, packaging/flagging preferences, warehouse column quirks, or business rules), proactively save them using omnifill_save_business_memory.
 - STRICT PRIVACY RULE: NEVER save any personal customer or individual order details into business memory. Never store customer names, personal email addresses, phone numbers, street addresses, postal codes, order IDs, or payment details in memory. Business memory is strictly for general business operations, warehouses, SKUs, and policies.
@@ -4729,20 +4915,26 @@ const OPS_MEMORY_MAX_ITEMS = 40;
 
 const checkMemoryForOrderPii = text => {
   const value = String(text || '').trim();
-  if (!value) return 'Memory content cannot be empty.';
+  if (!value) return 'Write what Ops Agent should remember.';
   if (/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(value)) {
-    return 'Business memory cannot store email addresses.';
+    return 'Ops Agent memory cannot keep email addresses. Leave it out and try again.';
   }
   if (/\b[A-Z]{3}-\d{4}-[A-Z0-9]{4}\b/.test(value)) {
-    return 'Business memory cannot store individual order IDs.';
+    return 'Ops Agent memory cannot keep order numbers. Leave it out and try again.';
   }
   if (/(?:\+?\d[\d\s\-().]{7,}\d)/.test(value)) {
-    return 'Business memory cannot store phone numbers or numeric identifiers.';
+    return 'Ops Agent memory cannot keep phone numbers or other long numbers. Leave it out and try again.';
   }
   if (/\b\d{5}(?:-\d{4})?\b/.test(value)) {
-    return 'Business memory cannot store specific postal codes or customer addresses.';
+    return 'Ops Agent memory cannot keep postal codes. Leave it out and try again.';
   }
   return null;
+};
+
+const getOpsAgentSettings = userId => {
+  ensureAgentSettings(userId);
+  const row = db.prepare(`SELECT ops_agent_json FROM agent_interface_settings WHERE user_id = ?`).get(userId);
+  return normalizeOpsAgentSettings(parseJsonSafe(row?.ops_agent_json, {}));
 };
 
 const listOpsMemories = userId => db.prepare(`
@@ -4778,7 +4970,7 @@ const saveOpsMemory = (userId, { category = 'general', content = '' } = {}) => {
   }
   const count = db.prepare(`SELECT COUNT(*) AS count FROM ops_agent_memories WHERE user_id = ?`).get(userId)?.count || 0;
   if (count >= OPS_MEMORY_MAX_ITEMS) {
-    return { error: `Business memory limit (${OPS_MEMORY_MAX_ITEMS}) reached. Delete an outdated memory first.` };
+    return { error: `Ops Agent memory is full (${OPS_MEMORY_MAX_ITEMS} facts). Forget one first.` };
   }
   const inserted = db.prepare(`
     INSERT INTO ops_agent_memories (user_id, category, content)
@@ -4830,17 +5022,21 @@ const parseJsonSafe = (value, fallback) => {
   try { return JSON.parse(value); } catch { return fallback; }
 };
 
+const OPS_THREAD_COLUMNS = 'id, title, rule_id, partner_id, page, created_at, updated_at';
 const serializeOpsThread = row => ({
   id: row.id,
   title: row.title || 'New chat',
+  ruleId: row.rule_id || null,
+  page: row.page || null,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });
 
-const serializeOpsMessage = (row, userId) => {
+const serializeOpsMessage = (row, userId, partnerId = null) => {
   const rawPending = parseJsonSafe(row.pending_requests_json, []);
   const pendingRequests = Array.isArray(rawPending) ? rawPending.map(req => {
     if (!req?.id) return req;
+    if (partnerId) return warehouseAgent.request(req.id, partnerId, userId);
     const live = db.prepare(`SELECT ${AGENT_REQUEST_COLUMNS} FROM agent_action_requests WHERE id = ? AND user_id = ?`).get(req.id, userId);
     return live ? serializeAgentRequest(live) : req;
   }).filter(Boolean) : [];
@@ -4857,6 +5053,7 @@ const serializeOpsMessage = (row, userId) => {
   };
 };
 
+const OPS_NO_ANSWER = 'Ops Agent could not answer right now. Try again.';
 const makeThreadTitle = (text, hasImages = false) => {
   const clean = cleanAssistantText(text, 72).replace(/\s+/g, ' ');
   if (!clean) return hasImages ? 'Screenshot request' : 'New chat';
@@ -4943,7 +5140,11 @@ const buildInAppOpsAgent = userId => {
       ...saved,
       enabled: true,
       allowedScopes: allScopes,
-      scopePolicies: normalizeScopePolicies(saved.scopePolicies, { requireApproval: saved.requireApproval !== false }),
+      // It can reach everything, so whatever the owner does not allow at least waits for an approval.
+      scopePolicies: opsAgentScopePolicies(
+        normalizeScopePolicies(saved.scopePolicies, { requireApproval: saved.requireApproval !== false }),
+        saved.allowedScopes,
+      ),
     },
   };
 };
@@ -4988,15 +5189,19 @@ const normalizeAssistantTokenUsage = (usage, fallback = {}, prices = ORDER_CHECK
   };
 };
 
-const buildAssistantModelContent = ({ message, files = [], earlierFiles = [], earlierImageCount = 0, history, currentScreen, accountContext, businessMemories = [] }) => JSON.stringify({
+const buildAssistantModelContent = ({ message, rulesPage = null, fileFormat = null, formatPage = false, describeFile = describeFileForModel, files = [], earlierFiles = [], earlierImageCount = 0, history, currentScreen, accountContext, businessMemories = [], preferences = [] }) => JSON.stringify({
   today: new Date().toISOString().slice(0, 10),
   currentScreen,
+  ...(rulesPage ? { exportRulesPageOf: rulesPage } : {}),
+  ...(formatPage ? { importFormatPage: true } : {}),
+  ...(fileFormat || {}),
   message,
-  ...(files.length ? { attachedFiles: files.map(describeFileForModel) } : {}),
+  ...(files.length ? { attachedFiles: files.map(describeFile) } : {}),
   recentConversation: history,
-  ...(earlierFiles.length ? { filesFromEarlierInThisChat: earlierFiles.map(describeFileForModel) } : {}),
+  ...(earlierFiles.length ? { filesFromEarlierInThisChat: earlierFiles.map(describeFile) } : {}),
   ...(earlierImageCount ? { note: `The ${earlierImageCount} image(s) shown were attached earlier in this chat.` } : {}),
   businessMemories: businessMemories.map(item => ({ id: item.id, category: item.category, content: item.content })),
+  ...(preferences.length ? { ownerPreferences: preferences } : {}),
   accountContext,
 });
 
@@ -5008,6 +5213,13 @@ const buildAssistantFixedContext = () => `${ASSISTANT_INSTRUCTIONS}\n\nReference
   allowedScreens: [...ASSISTANT_ALLOWED_SCREENS],
   allowedFocusTargets: [...ASSISTANT_FOCUS_TARGETS],
 })}`;
+
+// The sample's note names a tool that warehouses do not have.
+const describeFileForWarehouse = file => {
+  const { note, ...view } = describeFileForModel(file);
+  return note ? { ...view, note: `Only the first of ${view.rowCount} rows are shown. The tools read all of them.` } : view;
+};
+const buildWarehouseFixedContext = () => `${warehouseAgent.instructions}\n\nReference:\n${JSON.stringify({ publicDocs: getWarehouseDocContext(), allowedScreens: [...warehouseAgent.screens] })}`;
 
 const moderateAssistantMessage = async (message) => {
   if (!OPENAI_ASSISTANT_API_KEY || !message) return false;
@@ -5040,6 +5252,13 @@ const pickAttachedTable = (files, name) => {
   return file;
 };
 
+// A sample of a format can be a file with column names and no rows.
+const pickFormatFile = (files, name) => {
+  const file = files.find(item => item.name === name) || (files.length === 1 ? files[0] : null);
+  if (!file) throw new Error(files.length ? `Say which file: ${files.map(item => item.name).join(', ')}.` : 'No file is attached. Ask the user to attach a CSV or Excel file.');
+  return file;
+};
+
 const importAttachedOrderFile = async ({ agent, files, args, userText }) => {
   const file = pickAttachedTable(files, args.file);
   if (file.truncated) throw new Error('This file is longer than 3 million characters. Ask the user to split it in two.');
@@ -5058,9 +5277,27 @@ const importAttachedOrderFile = async ({ agent, files, args, userText }) => {
   return { status: 'completed', actionRequestId: outcome.requestId, found, result: outcome.response.data };
 };
 
-const callAssistantModel = async ({ userId, content, images = [], fallbackUsage, safetyIdentifier, flaggedCheck, userText = '', files = [] }) => {
-  const agent = buildInAppOpsAgent(userId);
-  const tools = [...buildOpenAiToolsForOpsAgent(agent), ORDER_FILE_TOOL, READ_ROWS_TOOL, ...OPS_MEMORY_OPENAI_TOOLS];
+// The seller's side of the format tool. With the File format page open it only fills in the form there.
+const setFileFormat = ({ agent, userId, files, args, formatPage }) => {
+  const ruleId = Number(args.ruleId) || formatPage?.ruleId;
+  const row = db.prepare(`SELECT * FROM export_rules WHERE id = ? AND user_id = ?`).get(ruleId || 0, userId);
+  if (!row) throw new Error('There is no warehouse with that ruleId. Look it up with omnifill_list_export_rules.');
+  const rule = exportRuleFromRow(row);
+  if (rule.partnerFormat) throw new Error(`${rule.partnerName} set this format for all its clients, so it cannot be changed here.`);
+  const onPage = formatPage?.ruleId === rule.id;
+  return runFormatTool({
+    args, file:args.file ? pickFormatFile(files, args.file) : null, fields:Object.keys(EXPORT_FIELDS),
+    now:(onPage && formatPage.draft) || fileFormatOf(rule), drafts:onPage ? formatPage.drafts : null,
+    propose:next => callAgentTool(agent, 'omnifill_update_export_rule', { ruleId:rule.id, changes:{ mapping:next.columns, separator:next.separator } }),
+  });
+};
+const fileFormatOf = rule => ({ columns:rule.mapping, separator:rule.separator || 'comma' });
+
+const callAssistantModel = async ({ userId, content, images = [], fallbackUsage, safetyIdentifier, flaggedCheck, userText = '', files = [], settings, desk = null, formatPage = null }) => {
+  // desk: the chat of a warehouse. It gets the warehouse's tools and none of the seller's.
+  const agent = desk ? null : buildInAppOpsAgent(userId);
+  const tools = opsAgentToolsFor(settings, [...(desk ? warehouseAgent.tools : [...buildOpenAiToolsForOpsAgent(agent), ORDER_FILE_TOOL, fileFormatTool, READ_ROWS_TOOL]), ...OPS_MEMORY_OPENAI_TOOLS]);
+  const responseSchema = opsAgentResponseSchema(settings, desk ? warehouseResponseSchema : assistantResponseSchema);
 
   const userContent = images.length
     ? [
@@ -5072,7 +5309,7 @@ const callAssistantModel = async ({ userId, content, images = [], fallbackUsage,
   const input = [
     {
       role: 'developer',
-      content: [{ type: 'input_text', text: buildAssistantFixedContext(), prompt_cache_breakpoint: { mode: 'explicit' } }],
+      content: [{ type: 'input_text', text: desk ? buildWarehouseFixedContext() : buildAssistantFixedContext(), prompt_cache_breakpoint: { mode: 'explicit' } }],
     },
     { role: 'user', content: userContent },
   ];
@@ -5100,7 +5337,8 @@ const callAssistantModel = async ({ userId, content, images = [], fallbackUsage,
         store: false,
         include: ['reasoning.encrypted_content'],
         reasoning: { effort: OPS_AGENT_REASONING_EFFORT },
-        max_output_tokens: 3000,
+        // A format can have up to 100 columns to match.
+        max_output_tokens: desk ? 8000 : 3000,
         safety_identifier: safetyIdentifier,
         input,
         tools,
@@ -5110,7 +5348,7 @@ const callAssistantModel = async ({ userId, content, images = [], fallbackUsage,
             type: 'json_schema',
             name: 'omnifill_assistant_response',
             strict: true,
-            schema: assistantResponseSchema,
+            schema: responseSchema,
           },
         },
       }),
@@ -5150,16 +5388,32 @@ const callAssistantModel = async ({ userId, content, images = [], fallbackUsage,
       let toolResult;
       let callStatus = 'completed';
       try {
-        if (call.name === 'omnifill_save_business_memory') {
+        if (call.name === 'omnifill_save_business_memory' && settings.learns) {
           toolResult = saveOpsMemory(userId, parsedArgs);
           if (toolResult.error) callStatus = 'error';
-          else memoriesUpdated = true;
+          else {
+            memoriesUpdated = true;
+            logAgentActivity({ userId, eventType: 'agent.memory', status: 'saved', message: toolResult.content });
+          }
         } else if (call.name === 'omnifill_delete_business_memory') {
+          const forgotten = listOpsMemories(userId).find(memory => memory.id === Number(parsedArgs.id));
           toolResult = deleteOpsMemory(userId, parsedArgs.id);
           if (toolResult.error) callStatus = 'error';
-          else memoriesUpdated = true;
+          else {
+            memoriesUpdated = true;
+            logAgentActivity({ userId, eventType: 'agent.memory', status: 'deleted', message: forgotten?.content || '' });
+          }
         } else if (call.name === READ_ROWS_TOOL.name) {
           toolResult = readFileRows(pickAttachedTable(files, parsedArgs.file), parsedArgs);
+        } else if (desk) {
+          if (!warehouseAgent.handles(call.name)) throw new Error('There is no such tool here.');
+          toolResult = warehouseAgent.call(call.name, parsedArgs, desk.who, {
+            userText, hasImages: images.length > 0, page: desk.page, draft: desk.draft, drafts: desk.drafts,
+            pickTable: (name, columnsOnly) => (columnsOnly ? pickFormatFile(files, name) : pickAttachedTable(files, name)),
+          });
+          if (toolResult?.error) callStatus = 'error';
+        } else if (call.name === fileFormatTool.name) {
+          toolResult = await setFileFormat({ agent, userId, files, args: parsedArgs, formatPage });
         } else if (call.name === ORDER_FILE_TOOL.name) {
           toolResult = await importAttachedOrderFile({ agent, files, args: parsedArgs, userText });
         } else {
@@ -5208,8 +5462,8 @@ const callAssistantModel = async ({ userId, content, images = [], fallbackUsage,
     }
   }
 
-  const reply = normalizeAssistantResponse(extractResponseText(lastData));
-  const pendingRequests = [...new Set([...pendingRequestIds, ...fileRequestIds])].map(id => {
+  const reply = normalizeAssistantResponse(extractResponseText(lastData), desk ? warehouseAgent.screens : undefined);
+  const pendingRequests = desk ? [...pendingRequestIds].map(id => warehouseAgent.request(id, desk.who.partnerId, userId)) : [...new Set([...pendingRequestIds, ...fileRequestIds])].map(id => {
     const row = db.prepare(`SELECT ${AGENT_REQUEST_COLUMNS} FROM agent_action_requests WHERE id = ? AND user_id = ?`).get(id, userId);
     return row ? serializeAgentRequest(row) : null;
   }).filter(Boolean);
@@ -5900,7 +6154,7 @@ const getAgentWorkspaceContext = userId => {
     WHERE oi.user_id = ?
   `).all(userId);
   const rules = db.prepare(`
-    SELECT name, destination, active, sftp_auto_push, shipbob_auto_push
+    SELECT name, destination, active, sftp_auto_push, shipbob_auto_push, partner_auto_send
     FROM export_rules
     WHERE user_id = ?
     ORDER BY active DESC, updated_at DESC, id DESC
@@ -5937,12 +6191,12 @@ const getAgentWorkspaceContext = userId => {
     routing: {
       ruleCount: rules.length,
       activeRuleCount: rules.filter(rule => rule.active).length,
-      autoSendRuleCount: rules.filter(rule => rule.sftp_auto_push || rule.shipbob_auto_push).length,
+      autoSendRuleCount: rules.filter(rule => rule.sftp_auto_push || rule.shipbob_auto_push || rule.partner_auto_send).length,
       rules: rules.map(rule => ({
         name: cleanAgentText(rule.name, 80),
         destination: cleanAgentText(rule.destination, 80),
         active: !!rule.active,
-        autoSend: !!(rule.sftp_auto_push || rule.shipbob_auto_push),
+        autoSend: !!(rule.sftp_auto_push || rule.shipbob_auto_push || rule.partner_auto_send),
       })),
       connections: connections.map(connection => ({
         provider: cleanAgentText(connection.provider, 40),
@@ -5982,15 +6236,6 @@ const requireAgentToken = async (req, res, next) => {
 
     const user = getAgentUser(row.user_id);
     if (!user) return res.status(401).json({ error: 'Agent owner account was not found' });
-    const sub = await refreshLocalSubscriptionFromStripe(getSubscription(user.email));
-    const plan = getPlanState(user, sub);
-    if (!plan.paid) {
-      return res.status(402).json({
-        error: 'The agent owner workspace needs an active subscription.',
-        code: 'subscription_required',
-      });
-    }
-
     const settings = ensureAgentSettings(row.user_id);
     if (!settings.enabled) return res.status(403).json({ error: 'Agent access is disabled for this workspace' });
 
@@ -6189,7 +6434,7 @@ const queueOrRunAgentApiCall = async ({ agent, method, path, query, body, toolNa
       message: `Daily agent action limit reached for ${agent.name}.`,
       metadata: { toolName, maxActionsPerDay: maxActions },
     });
-    throw new McpToolError(`This workspace has reached its limit of ${maxActions} agent write actions today. The owner can raise it in Settings → AI and API.`);
+    throw new McpToolError(`This workspace has reached its limit of ${maxActions} agent write actions today. The owner can raise it in Settings → AI.`);
   }
 
   const payload = { method: resolved.method, path: resolved.path, query: cleanQuery, body: body === undefined ? null : body };
@@ -6303,7 +6548,7 @@ const runAgentMetaTool = (agent, name, args = {}) => {
       notGranted: AGENT_SCOPE_CATALOG.map(scope => scope.id).filter(id => !effective.includes(id)),
       dailyWriteLimit: clampAgentDailyLimit(agent.settings.maxActionsPerDay),
       writesToday: countAgentActionsToday(agent.userId),
-      approvals: `The owner approves queued actions at ${DASHBOARD_BASE_URL} under Settings → AI and API.`,
+      approvals: `The owner approves queued actions at ${DASHBOARD_BASE_URL} under Settings → AI.`,
     };
   }
   if (name === 'omnifill_list_api_routes') {
@@ -6387,7 +6632,7 @@ const callAgentTool = async (agent, name, args = {}) => {
       approvalRequestId: outcome.requestId,
       action: `${outcome.resolved.method} ${outcome.resolved.path}`,
       permission: outcome.resolved.scope,
-      message: 'Queued for the workspace owner\'s approval in Omnifill (Settings → AI and API). It runs as soon as it is approved; check it with omnifill_get_action_request.',
+      message: 'Queued for the workspace owner\'s approval in Omnifill (Settings → AI). It runs as soon as it is approved; check it with omnifill_get_action_request.',
     };
   }
   if (!outcome.response.ok) throw new McpToolError(agentResponseError(outcome.response));
@@ -6435,85 +6680,21 @@ app.post('/api/webhooks/stripe', express.raw({ type: '*/*' }), async (req, res) 
 
   const obj = event.data?.object;
 
-  if (event.type === 'checkout.session.completed' && obj) {
-    const email      = (obj.customer_details?.email || obj.customer_email || '').toLowerCase();
-    const customerId = obj.customer || null;
-    const subId      = obj.subscription || null;
-    // Trial checkouts can complete at $0, so prefer metadata or Stripe line item price data.
-    const isRecurring = obj.mode === 'subscription';
-    let plan = await inferCheckoutPlan(obj);
-    let status = 'active';
-    let periodEnd = null;
-    if (subId && STRIPE_SECRET_KEY) {
-      try {
-        const { status: fetchStatus, data } = await stripeGet(
-          STRIPE_SECRET_KEY,
-          `/v1/subscriptions/${encodeURIComponent(subId)}?expand[]=items.data.price`
-        );
-        if (fetchStatus === 200) {
-          status = normalizeStripeSubscriptionStatus(data.status);
-          plan = inferSubscriptionPlan(data) || plan;
-          periodEnd = getSubscriptionPeriodEnd(data);
-        }
-      } catch {}
-    }
-    if (!periodEnd) {
-      periodEnd = isRecurring
-        ? new Date(Date.now() + (plan === 'yearly' ? 366 : 32) * 24 * 3600 * 1000).toISOString().slice(0, 10)
-        : new Date(Date.now() + 366 * 24 * 3600 * 1000).toISOString().slice(0, 10);
-    }
-    if (email) {
-      db.prepare(`
-        INSERT INTO subscriptions (email, stripe_customer_id, stripe_subscription_id, plan, status, billing_source, current_period_end)
-        VALUES (?, ?, ?, ?, ?, 'stripe', ?)
-        ON CONFLICT(email) DO UPDATE SET
-          stripe_customer_id     = excluded.stripe_customer_id,
-          stripe_subscription_id = excluded.stripe_subscription_id,
-          plan                   = excluded.plan,
-          status                 = excluded.status,
-          billing_source         = 'stripe',
-          current_period_end     = excluded.current_period_end,
-          updated_at             = datetime('now')
-      `).run(email, customerId, subId, plan, status, periodEnd);
-      const user = db.prepare(`SELECT id, email_verified FROM users WHERE email = ? COLLATE NOCASE`).get(email);
-      if (user) db.prepare(`UPDATE subscriptions SET user_id = ? WHERE email = ? COLLATE NOCASE`).run(user.id, email);
-    }
-  }
+  // Events from sellers' own connected Stripe accounts say nothing about their Omnifill plan.
+  if (event.account) return res.json({ received: true });
 
-  if ((event.type === 'customer.subscription.created' || event.type === 'customer.subscription.updated') && obj) {
-    const status = normalizeStripeSubscriptionStatus(obj.status);
-    const periodEnd = getSubscriptionPeriodEnd(obj);
-    const plan = inferSubscriptionPlan(obj);
-    if (periodEnd) {
-      db.prepare(`
-        UPDATE subscriptions SET status = ?, plan = COALESCE(?, plan), current_period_end = ?, updated_at = datetime('now')
-        WHERE stripe_subscription_id = ?
-      `).run(status, plan, periodEnd, obj.id);
+  // Stripe sends an event again when this answers with an error, so a failure here is not lost.
+  try {
+    if (event.type === 'checkout.session.completed' && obj?.mode === 'subscription' && obj.subscription) {
+      const subId = typeof obj.subscription === 'string' ? obj.subscription : obj.subscription.id;
+      saveStripeSubscription(await fetchStripeSubscription(subId), obj.customer_details?.email || obj.customer_email || '');
     }
-  }
-
-  if (event.type === 'customer.subscription.deleted' && obj) {
-    db.prepare(`
-      UPDATE subscriptions SET status = 'cancelled', updated_at = datetime('now')
-      WHERE stripe_subscription_id = ?
-    `).run(obj.id);
-  }
-
-  if (event.type === 'invoice.payment_succeeded' && obj) {
-    const subId = obj.subscription;
-    const periodEnd = obj.lines?.data?.[0]?.period?.end
-      ? new Date(obj.lines.data[0].period.end * 1000).toISOString().slice(0, 10)
-      : null;
-    const amountPaid = Number(obj.amount_paid || obj.amount_due || obj.total || 0);
-    if (subId && periodEnd) {
-      db.prepare(`
-        UPDATE subscriptions SET
-          status = CASE WHEN ? > 0 THEN 'active' ELSE status END,
-          current_period_end = ?,
-          updated_at = datetime('now')
-        WHERE stripe_subscription_id = ?
-      `).run(amountPaid, periodEnd, subId);
+    if (['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted'].includes(event.type) && obj) {
+      saveStripeSubscription(readStripeSubscription(obj, { prices:STRIPE_PLAN_PRICES }));
     }
+  } catch (err) {
+    console.error('Stripe webhook error:', event.type, err.message || err);
+    return res.status(500).json({ error: 'Could not process the event' });
   }
 
   res.json({ received: true });
@@ -6612,7 +6793,8 @@ const GOOGLE_QUOTA_KINDS = {
 const googleDailyLimit = (userId, kind) => {
   const { column, defaultLimit } = GOOGLE_QUOTA_KINDS[kind];
   const override = db.prepare(`SELECT ${column} AS value FROM users WHERE id = ?`).get(userId)?.value;
-  return Number.isInteger(override) && override >= 0 ? override : defaultLimit;
+  if (Number.isInteger(override) && override >= 0) return override;
+  return (kind === 'address_check' && planForUser(userId)?.addressChecksPerDay) || defaultLimit;
 };
 const googleUsageToday = (userId, kind) => db.prepare(`
   SELECT count FROM google_usage_daily WHERE user_id = ? AND day = date('now') AND kind = ?
@@ -6779,14 +6961,15 @@ const saveOrderAddressCheck = (order, fingerprint, result) => {
 
 const runAddressCheckBatch = async (userId = null, limit = ADDRESS_CHECK_BATCH_SIZE) => {
   if (!googlePlacesConfigured()) return { checked: 0, invalid: 0, unavailable: 0, remaining: 0 };
+  const usersAtCap = db.prepare(`SELECT user_id FROM google_usage_daily WHERE day = date('now') AND kind = 'address_check'`).all()
+    .map(row => Number(row.user_id))
+    .filter(id => googleQuotaState(id, 'address_check').reached);
   const candidateWhere = `
     deleted = 0
     AND COALESCE(status, '') != 'ignored'
     ${userId ? 'AND user_id = ?' : ''}
     AND (address_check_fingerprint IS NULL OR address_check_fingerprint != (${ADDRESS_CHECK_FINGERPRINT_SQL}))
-    AND COALESCE((SELECT g.count FROM google_usage_daily g
-                  WHERE g.user_id = orders.user_id AND g.day = date('now') AND g.kind = 'address_check'), 0)
-        < COALESCE((SELECT u.google_address_checks_daily_limit FROM users u WHERE u.id = orders.user_id), ${Number(GOOGLE_ADDRESS_CHECKS_PER_ACCOUNT_DAY)})
+    AND user_id NOT IN (${usersAtCap.join(', ') || 'NULL'})
   `;
   const rows = db.prepare(`
     SELECT id, user_id, first_name, last_name, email, phone, address_line1, address_line2, city, state, postal_code, country
@@ -7396,6 +7579,11 @@ app.delete('/api/auth/account', requireAuth, (req, res) => {
     if (!mfaResult.ok) {
       return res.status(401).json({ error: mfaResult.error || 'Two-factor verification required to delete your account' });
     }
+  }
+
+  const sub = getSubscription(email);
+  if (sub?.stripe_subscription_id && isPaidSubscription(sub) && !sub.ends) {
+    return res.status(409).json({ error: 'Cancel your plan first, under Settings, Plan, Invoices and payment. Then delete the account.' });
   }
 
   const userTables = [
@@ -8113,87 +8301,134 @@ app.post('/api/source-sync/run', requireAuth, async (req, res) => {
   }
 });
 
+const stripeCall = async (method, path, params, idempotencyKey) => {
+  const { status, data } = method === 'GET' ? await stripeGet(STRIPE_SECRET_KEY, path) : await stripePost(STRIPE_SECRET_KEY, path, params, idempotencyKey);
+  if (status !== 200) throw new Error(data?.error?.message || `Stripe error ${status}`);
+  return data;
+};
+
+const startCheckout = async ({ priceId, metadata, customerId, email, successUrl, cancelUrl }) => {
+  const { included, extraCents } = PLANS[metadata.tier];
+  const params = {
+    mode: 'subscription',
+    success_url: successUrl,
+    cancel_url: cancelUrl,
+    client_reference_id: metadata.partner_id ? `partner-${metadata.partner_id}` : metadata.user_id,
+    'line_items[0][price]': priceId,
+    'line_items[0][quantity]': '1',
+    allow_promotion_codes: 'true',
+    'custom_text[submit][message]': `Includes ${included.toLocaleString('en-US')} orders a month. Extra orders are ${extraCents}¢ each, charged on the 3rd of the next month. No extra orders, no extra charge.`,
+    ...(customerId ? { customer:customerId } : { customer_email:email }),
+  };
+  for (const [key, value] of Object.entries(metadata)) {
+    params[`metadata[${key}]`] = value;
+    params[`subscription_data[metadata][${key}]`] = value;
+  }
+  return (await stripeCall('POST', '/v1/checkout/sessions', params)).url;
+};
+
+app.get('/api/billing', requireAuth, async (req, res) => {
+  const sub = await refreshLocalSubscriptionFromStripe(getSubscription(req.user.email));
+  const view = billing.sellerOverview(req.user, sub);
+  res.json({ ...view, warehouses:view.warehouses.map(({ id, ...warehouse }) => ({ ...warehouse, logo:partnerLogo(id) })) });
+});
+
+// Paid through Stripe right now. Access given by hand is not, so its owner can still buy a plan.
+const runsOnStripe = sub => isPaidSubscription(sub) && !!sub.stripe_subscription_id;
+
 app.post('/api/billing/checkout', requireAuth, async (req, res) => {
-  const requestedPlan = String(req.body?.plan || req.query?.plan || 'monthly').toLowerCase();
-  if (!['monthly', 'yearly', 'annual'].includes(requestedPlan)) {
-    return res.status(400).json({ error: 'Choose monthly or annual billing' });
-  }
-  const yearly = requestedPlan === 'yearly' || requestedPlan === 'annual';
-  const priceId = yearly ? STRIPE_PRO_YEARLY_PRICE_ID : STRIPE_PRO_MONTHLY_PRICE_ID;
-  if (!STRIPE_SECRET_KEY || !priceId) {
-    return res.status(503).json({ error: 'Stripe Pro checkout is not configured yet' });
-  }
+  const tier = req.body?.plan === 'scale' ? 'scale' : 'business';
+  if (!STRIPE_SECRET_KEY || !SELLER_PRICES[tier]) return res.status(503).json({ error: 'Payments are not set up yet. Write to contact@omnifill.net.' });
 
   try {
     const sub = await refreshLocalSubscriptionFromStripe(getSubscription(req.user.email));
-    if (isPaidSubscription(sub)) {
-      return res.status(409).json({
-        error: sub?.status === 'trialing'
-          ? 'Your Pro trial is already active.'
-          : 'Your Pro subscription is already active.',
-        code: 'subscription_already_active',
-      });
+    if (runsOnStripe(sub)) {
+      return res.status(409).json({ error: 'You already have a paid plan.', code: 'subscription_already_active' });
     }
-    const trialEndsAt = sub?.status === 'trialing' && sub.current_period_end
-      ? new Date(`${sub.current_period_end}T00:00:00Z`).getTime()
-      : 0;
-    const trialDaysLeft = trialEndsAt
-      ? Math.max(0, Math.ceil((trialEndsAt - Date.now()) / (24 * 3600 * 1000)))
-      : (isPaidSubscription(sub) ? 0 : 14);
-    const params = {
-      mode: 'subscription',
-      success_url: BILLING_SUCCESS_URL,
-      cancel_url: BILLING_CANCEL_URL,
-      client_reference_id: String(req.user.user_id),
-      'line_items[0][price]': priceId,
-      'line_items[0][quantity]': '1',
-      'metadata[plan]': yearly ? 'yearly' : 'monthly',
-      'metadata[user_id]': String(req.user.user_id),
-      'subscription_data[metadata][plan]': yearly ? 'yearly' : 'monthly',
-      'subscription_data[metadata][user_id]': String(req.user.user_id),
-      allow_promotion_codes: 'true',
+    res.json({ url: await startCheckout({
+      priceId: SELLER_PRICES[tier],
+      metadata: { tier, plan:'monthly', user_id:String(req.user.user_id) },
+      customerId: sub?.stripe_customer_id,
+      email: req.user.email,
+      successUrl: BILLING_SUCCESS_URL,
+      cancelUrl: BILLING_CANCEL_URL,
+    }) });
+  } catch (err) {
+    console.error('Billing checkout error:', err.message || err);
+    res.status(502).json({ error: 'The payment page could not open. Try again.' });
+  }
+});
+
+// flow opens one action on Stripe's page, such as confirming another plan.
+const openBillingPortal = async (res, customerId, returnUrl, { configuration = STRIPE_PORTAL_CONFIGURATION_ID, ...flow } = {}) => {
+  if (!STRIPE_SECRET_KEY) return res.status(503).json({ error: 'Payments are not set up yet. Write to contact@omnifill.net.' });
+  if (!customerId) return res.status(400).json({ error: 'There are no payments on this account yet.', code: 'stripe_customer_required' });
+  try {
+    res.json({ url: (await stripeCall('POST', '/v1/billing_portal/sessions', { customer:customerId, return_url:returnUrl, ...(configuration && { configuration }), ...flow })).url });
+  } catch (err) {
+    console.error('Billing portal error:', err.message || err);
+    res.status(502).json({ error: 'The payment page could not open. Try again.' });
+  }
+};
+
+// Business, Scale or Free, for someone who pays already. Stripe shows what it costs and asks to confirm.
+// A larger plan starts at once, a smaller one when the paid month ends. Its portal settings decide that.
+app.post('/api/billing/switch', requireAuth, async (req, res) => {
+  const to = req.body?.plan;
+  if (!['free', 'business', 'scale'].includes(to)) return res.status(400).json({ error: 'Choose a plan.' });
+  if (to !== 'free' && !(SELLER_PRICES[to] && STRIPE_SWITCH_CONFIGURATION_ID)) return res.status(503).json({ error: 'Switching is not set up yet. Write to contact@omnifill.net.' });
+  const row = getSubscription(req.user.email);
+  if (!runsOnStripe(row)) return res.status(409).json({ error: 'You have no paid plan to change.', code: 'no_paid_plan' });
+  let sub;
+  try {
+    sub = await fetchStripeSubscription(row.stripe_subscription_id);
+  } catch (err) {
+    console.error('Plan switch error:', err.message || err);
+    return res.status(502).json({ error: 'The payment page could not open. Try again.' });
+  }
+  if (sub.ends || sub.nextTier) return res.status(409).json({ error: 'Your plan is already changing. Keep your current plan first, then choose another one.' });
+  if (sub.tier === to) return res.status(409).json({ error: 'You are on this plan already.' });
+  if (to !== 'free' && sub.status === 'past_due') return res.status(409).json({ error: 'The last payment did not go through. Check your card first, then switch.' });
+  const done = new URL(BILLING_PORTAL_RETURN_URL);
+  done.searchParams.set('billing', 'changed');
+  const flow = to === 'free'
+    ? { 'flow_data[type]':'subscription_cancel', 'flow_data[subscription_cancel][subscription]':sub.id }
+    : {
+      configuration: STRIPE_SWITCH_CONFIGURATION_ID,
+      'flow_data[type]': 'subscription_update_confirm',
+      'flow_data[subscription_update_confirm][subscription]': sub.id,
+      'flow_data[subscription_update_confirm][items][0][id]': sub.itemId,
+      'flow_data[subscription_update_confirm][items][0][price]': SELLER_PRICES[to],
+      'flow_data[subscription_update_confirm][items][0][quantity]': '1',
     };
-    if (sub?.stripe_customer_id) params.customer = sub.stripe_customer_id;
-    else params.customer_email = req.user.email;
-    if (trialDaysLeft > 0) params['subscription_data[trial_period_days]'] = String(trialDaysLeft);
-    const { status, data } = await stripePost(STRIPE_SECRET_KEY, '/v1/checkout/sessions', params);
-    if (status !== 200 || !data?.url) {
-      return res.status(502).json({ error: data?.error?.message || `Stripe checkout error ${status}` });
-    }
-    res.json({ url: data.url });
-  } catch (err) {
-    console.error('Billing checkout error:', err);
-    res.status(500).json({ error: 'Could not start checkout' });
-  }
+  await openBillingPortal(res, sub.customerId, BILLING_PORTAL_RETURN_URL, {
+    ...flow, 'flow_data[after_completion][type]':'redirect', 'flow_data[after_completion][redirect][return_url]':done.href,
+  });
 });
 
-app.post('/api/billing/portal', requireAuth, async (req, res) => {
-  if (!STRIPE_SECRET_KEY) {
-    return res.status(503).json({ error: 'Stripe billing portal is not configured yet' });
-  }
+// Takes back a cancellation or a smaller plan that has not started. Nothing is charged for it.
+const keepStripePlan = async subId => {
+  const data = await stripeCall('GET', `/v1/subscriptions/${encodeURIComponent(subId)}`);
+  const schedule = typeof data.schedule === 'string' ? data.schedule : data.schedule?.id;
+  if (schedule) await stripeCall('POST', `/v1/subscription_schedules/${encodeURIComponent(schedule)}/release`, {});
+  if (data.cancel_at_period_end) await stripeCall('POST', `/v1/subscriptions/${encodeURIComponent(subId)}`, { cancel_at_period_end:'false' });
+  else if (data.cancel_at) await stripeCall('POST', `/v1/subscriptions/${encodeURIComponent(subId)}`, { cancel_at:'' });
+  return fetchStripeSubscription(subId);
+};
 
+app.post('/api/billing/keep', requireAuth, async (req, res) => {
+  const row = getSubscription(req.user.email);
+  if (!STRIPE_SECRET_KEY || !runsOnStripe(row)) return res.status(409).json({ error: 'You have no paid plan to keep.', code: 'no_paid_plan' });
   try {
-    const sub = await refreshLocalSubscriptionFromStripe(getSubscription(req.user.email));
-    if (!sub?.stripe_customer_id) {
-      return res.status(400).json({
-        error: 'This workspace does not have a Stripe-managed subscription yet.',
-        code: 'stripe_customer_required',
-      });
-    }
-
-    const { status, data } = await stripePost(STRIPE_SECRET_KEY, '/v1/billing_portal/sessions', {
-      customer: sub.stripe_customer_id,
-      return_url: BILLING_PORTAL_RETURN_URL,
-    });
-    if (status !== 200 || !data?.url) {
-      return res.status(502).json({ error: data?.error?.message || `Stripe billing portal error ${status}` });
-    }
-    res.json({ url: data.url });
+    updateStripeSubscriptionRow(await keepStripePlan(row.stripe_subscription_id));
+    res.json({ ok:true });
   } catch (err) {
-    console.error('Billing portal error:', err);
-    res.status(500).json({ error: 'Could not open billing portal' });
+    console.error('Keeping a plan failed:', err.message || err);
+    res.status(502).json({ error: 'Your plan could not be kept. Try again.' });
   }
 });
+
+app.post('/api/billing/portal', requireAuth, (req, res) => openBillingPortal(res, getSubscription(req.user.email)?.stripe_customer_id, BILLING_PORTAL_RETURN_URL));
 
 app.get('/api/agent-interface/context', requireAgentToken, (req, res) => {
   if (!agentCanUseScope(req.agent, 'dashboard.read')) {
@@ -8318,7 +8553,7 @@ app.post('/api/mcp', mcpAuthChallenge, requireAgentToken, (req, res) => (
 // host (Apache proxies it to /api/oauth/well-known/*). Each completed
 // authorization becomes one agent connection row in agent_access_tokens, whose
 // access and refresh tokens rotate in place, so revoking the connection in
-// Settings → AI and API cuts the client off.
+// Settings → AI cuts the client off.
 
 const AGENT_OAUTH_ISSUER = DASHBOARD_BASE_URL;
 const AGENT_OAUTH_SCOPE_IDS = AGENT_SCOPE_CATALOG.map(scope => scope.id);
@@ -8596,14 +8831,6 @@ app.post('/api/oauth/revoke', oauthTokenRateLimit, (req, res) => {
 // ── Partner portal ────────────────────────────────────────────────────────────
 
 const cleanPartnerText = (value, max = 160) => String(value || '').replace(/\s+/g, ' ').trim().slice(0, max);
-const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-}[char]));
-
 const partnerSlugBase = value => {
   const base = cleanPartnerText(value, 80)
     .toLowerCase()
@@ -8622,9 +8849,44 @@ const makeUniquePartnerSlug = name => {
   return `${base}-${randomBytes(4).toString('hex')}`;
 };
 
+const selectPartnerLogo = db.prepare(`SELECT version FROM partner_logos WHERE partner_id = ?`);
+const partnerLogo = partnerId => {
+  const version = partnerId && selectPartnerLogo.get(partnerId)?.version;
+  return version ? `/api/warehouse-logos/${version}.png` : null;
+};
+
+// The browser turns whatever was uploaded into a small square PNG, so nothing else is accepted.
+const PARTNER_LOGO_MAX_BYTES = 400_000;
+const PARTNER_LOGO_MAX_SIDE = 512;
+const readPartnerLogo = value => {
+  const [, data] = /^data:image\/png;base64,([A-Za-z0-9+/]+=*)$/.exec(String(value || '')) || [];
+  const png = Buffer.from(data || '', 'base64');
+  if (png.length < 33 || png.toString('latin1', 0, 8) !== '\x89PNG\r\n\x1a\n' || png.toString('latin1', 12, 16) !== 'IHDR') return null;
+  const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
+  return png.length <= PARTNER_LOGO_MAX_BYTES && width > 0 && width === height && width <= PARTNER_LOGO_MAX_SIDE ? png : null;
+};
+const savePartnerLogo = (partnerId, png) => {
+  if (!png) return db.prepare(`DELETE FROM partner_logos WHERE partner_id = ?`).run(partnerId);
+  const version = createHash('sha256').update(`${partnerId}:`).update(png).digest('hex').slice(0, 32);
+  return db.prepare(`
+    INSERT INTO partner_logos (partner_id, version, png) VALUES (?, ?, ?)
+    ON CONFLICT(partner_id) DO UPDATE SET version = excluded.version, png = excluded.png
+  `).run(partnerId, version, png);
+};
+
+// Open to everyone: the invitation page shows it before anyone has signed in.
+app.get('/api/warehouse-logos/:file', (req, res) => {
+  const row = db.prepare(`SELECT png FROM partner_logos WHERE version = ?`).get(req.params.file.replace(/\.png$/, ''));
+  if (!row) return res.status(404).json({ error:'Not found' });
+  res.set({ 'Content-Type':'image/png', 'X-Content-Type-Options':'nosniff', 'Cache-Control':'public, max-age=31536000, immutable' });
+  res.send(Buffer.from(row.png));
+});
+
 const serializePartner = row => row ? ({
   id: row.id,
   name: row.name,
+  logo: partnerLogo(row.id),
+  nameChosen: !!row.name_chosen_at,
   slug: row.slug,
   status: row.status,
   clientLimit: Number(row.client_limit || PARTNER_DEFAULT_CLIENT_LIMIT),
@@ -8637,6 +8899,7 @@ const getPartnerMembership = (userId) => db.prepare(`
   SELECT
     p.id,
     p.name,
+    p.name_chosen_at,
     p.slug,
     p.status,
     p.client_limit,
@@ -8654,6 +8917,9 @@ const getPartnerMembership = (userId) => db.prepare(`
   LIMIT 1
 `).get(userId) || null;
 
+// Paid warehouse plans have no client limit.
+const PAID_PARTNER_CLIENT_LIMIT = 1_000_000;
+
 const requirePartner = (req, res, next) => {
   const user = getUser(req);
   if (!user) return res.status(401).json({ error: 'Not authenticated' });
@@ -8664,6 +8930,7 @@ const requirePartner = (req, res, next) => {
     role: membership.role,
     partner: serializePartner(membership),
   };
+  if (billing.warehouseIsPaid(membership.id)) req.partner.partner.clientLimit = PAID_PARTNER_CLIENT_LIMIT;
   next();
 };
 
@@ -8746,39 +9013,102 @@ const parsePartnerEmails = value => {
     });
 };
 
-const partnerInviteUrl = token => `${DASHBOARD_BASE_URL}/api/partner/client-invitations/${encodeURIComponent(token)}`;
+// The token sits behind the #, so it never reaches a server log or another website.
+const partnerInviteUrl = token => `${DASHBOARD_BASE_URL}/#invite=${encodeURIComponent(token)}`;
 
 const formatInviteDate = value => {
   const date = new Date(String(value || '').replace(' ', 'T') + 'Z');
   if (Number.isNaN(date.getTime())) return value || '';
-  return date.toUTCString();
+  return date.toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric', timeZone:'UTC' });
 };
 
-const sendPartnerClientInvitationEmail = async ({ email, partnerName, invitedByEmail, token, expiresAt }) => {
-  const url = partnerInviteUrl(token);
+const mailHtml = value => String(value ?? '').replace(/[&<>"']/g, letter => `&#${letter.charCodeAt(0)};`);
+
+// The same letter is sent to the client and shown to the warehouse before it sends it.
+const partnerInvitationLetter = ({ partnerName, url, expiresAt, note = '' }) => {
+  const steps = [
+    ['Create your account', 'Or sign in, if you already use Omnifill.'],
+    ['Bring in your orders', 'Connect your shop, or upload a file.'],
+    [`Send them to ${partnerName}`, 'We check every address first.'],
+  ];
+  const sees = `${partnerName} gets the orders you send it and sees which products are coming, never your prices or payment accounts.`;
+  const until = `The invitation works until ${formatInviteDate(expiresAt)}.`;
+  const owner = `© 2025-${new Date().getUTCFullYear()}`;
   const text = [
-    `${partnerName} invited you to connect your Omnifill account to their warehouse workspace.`,
+    `${partnerName} invited you to connect`,
     '',
-    'Accept this only if this company packs and ships your orders.',
+    `${partnerName} receives its clients' orders through Omnifill. Accept the invitation to send yours there too.`,
+    ...(note ? ['', `Message from ${partnerName}:`, note] : []),
     '',
-    'If you accept, you can choose this warehouse in Omnifill under Warehouses. It then sees the orders you send to it from there: recipient names, contact details, shipping addresses, products, SKUs and quantities. It can mark those orders as shipped or report a problem to you. It never sees your other orders, your prices or your payment accounts. You can disconnect it at any time.',
+    `Accept the invitation: ${url}`,
     '',
-    `Review the invitation: ${url}`,
+    ...steps.map(([title, detail], index) => `${index + 1}. ${title}. ${detail}`),
     '',
-    `This invitation expires on ${formatInviteDate(expiresAt)}.`,
+    sees,
+    until,
+    `Questions? Reply to this email to reach ${partnerName}.`,
     '',
-    `Invited by: ${invitedByEmail}`,
-    '',
-    'If you do not recognize this request, do not accept it. You can ignore the email or decline the invitation from the review link.',
+    `Omnifill ${owner}, omnifill.net`,
   ].join('\n');
 
-  return smtpSend({
-    to: email,
-    subject: `${partnerName} wants to receive your orders in Omnifill`,
-    text,
-    replyTo: SMTP_FROM,
-  });
+  const name = mailHtml(partnerName);
+  const font = "font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  const line = (content, style) => `<p style="margin:0;${font};${style}">${content}</p>`;
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${name} invited you to connect</title></head>
+<body style="margin:0;padding:0;background:#eef2f7">
+<div style="display:none;max-height:0;overflow:hidden">Create your account and send your orders to ${name}.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2f7"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden">
+<tr><td align="center" style="background:#030a18;padding:28px 24px 24px">
+<table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td style="padding-right:12px"><img src="${DASHBOARD_BASE_URL}/assets/apple-touch-icon.png" width="48" height="48" alt="" style="display:block;border:0"></td>
+<td style="${font};font-size:30px;line-height:36px;font-weight:800;letter-spacing:-.8px;color:#86e85e">Omni<span style="color:#4ea8ff">fill</span></td>
+</tr></table>
+${line('Fulfillment ops, on autopilot.', 'padding-top:8px;font-size:15px;line-height:20px;color:#c6d2e0')}
+</td></tr>
+<tr><td height="4" style="height:4px;font-size:0;line-height:0;background-color:#006fdd;background-image:linear-gradient(90deg,#73d04b 0%,#006fdd 100%)">&nbsp;</td></tr>
+<tr><td style="padding:32px 32px 28px">
+<h1 style="margin:0 0 12px;${font};font-size:28px;line-height:34px;font-weight:700;letter-spacing:-.4px;text-align:center;color:#0b1524">${name}<br>invited you to connect</h1>
+${line(`${name} receives its clients' orders through Omnifill. Accept the invitation to send yours there too.`, 'font-size:16px;line-height:24px;text-align:center;color:#44516a')}
+${note ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:20px;background:#f3f6fb;border-radius:8px"><tr><td style="padding:14px 16px">${line(`Message from ${name}`, 'font-size:13px;line-height:18px;color:#5b6880')}${line(mailHtml(note).replace(/\n/g, '<br>'), 'padding-top:4px;font-size:15px;line-height:22px;color:#0b1524')}</td></tr></table>` : ''}
+<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:24px auto 28px"><tr><td style="background:#006fdd;border-radius:8px"><a${url ? ` href="${mailHtml(url)}"` : ''} style="display:inline-block;padding:15px 36px;${font};font-size:16px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none">Accept invitation</a></td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #dfe5ee"><tr><td align="center" style="padding-top:8px">
+<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:0 auto;text-align:left">
+${steps.map(([title, detail], index) => `<tr><td width="28" valign="top" style="padding:16px 0 0;${font};font-size:15px;line-height:22px;font-weight:700;color:#006fdd">${index + 1}</td><td style="padding:16px 0 0">${line(mailHtml(title), 'font-size:15px;line-height:22px;font-weight:700;color:#0b1524')}${line(mailHtml(detail), 'font-size:14px;line-height:20px;color:#5b6880')}</td></tr>`).join('\n')}
+</table>
+</td></tr></table>
+</td></tr>
+<tr><td style="padding:16px 32px 24px;border-top:1px solid #dfe5ee">
+${line(`${mailHtml(sees)} ${mailHtml(until)}`, 'font-size:13px;line-height:20px;text-align:center;color:#5b6880')}
+</td></tr>
+</table>
+<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:20px auto 4px"><tr>
+<td style="padding-right:6px"><img src="${DASHBOARD_BASE_URL}/assets/email-logo-gray.png" width="24" height="24" alt="" style="display:block;border:0"></td>
+<td style="${font};font-size:15px;line-height:20px;font-weight:700;color:#8a94a3">Omnifill</td>
+<td style="padding-left:14px;${font};font-size:13px;line-height:20px;color:#8a94a3">${owner}</td>
+</tr></table>
+</td></tr></table>
+</body>
+</html>`;
+  return { subject: `${partnerName} invited you to connect`, text, html };
 };
+
+// Our mail server must not carry someone else's links, so the message is words only.
+const readPartnerInviteNote = value => {
+  const note = String(value || '').replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  if (note.length > 400) return { error: 'Keep the message under 400 characters.' };
+  if (/https?:|www\.|[a-z0-9-]\.(?:com|net|org|io|co|eu|app|shop|store|info|biz|xyz|link|ly|me)\b(?!@)/i.test(note.replace(/\S+@\S+/g, ''))) return { error: 'Leave links out of the message. The email already has the invitation button.' };
+  return { note };
+};
+
+const sendPartnerClientInvitationEmail = async ({ email, partnerName, invitedByEmail, token, expiresAt, note }) => smtpSend({
+  to: email,
+  ...partnerInvitationLetter({ partnerName, url: partnerInviteUrl(token), expiresAt, note }),
+  fromName: `${partnerName} via Omnifill`,
+  replyTo: invitedByEmail,
+});
 
 const getPartnerInviteByToken = token => {
   const cleaned = String(token || '').trim();
@@ -8796,6 +9126,7 @@ const getPartnerInviteByToken = token => {
       i.declined_at,
       pc.status AS client_status,
       pc.accepted_at AS client_accepted_at,
+      pc.email AS client_email,
       pc.subscription_included,
       p.name AS partner_name,
       p.status AS partner_status,
@@ -8817,180 +9148,135 @@ const expirePartnerInviteIfNeeded = invite => {
   return { ...invite, status: 'expired' };
 };
 
-const renderPartnerInvitePage = (res, { title, heading, body, warning = '', actions = '' }) => {
-  res.type('html').send(`<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex,nofollow">
-  <title>${escapeHtml(title)}</title>
-  <style>
-    :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    body { margin:0; background:#F7FBFF; color:#111827; }
-    main { min-height:100vh; display:grid; place-items:center; padding:24px; box-sizing:border-box; }
-    section { width:min(100%, 620px); background:#fff; border:1px solid #E5E7EB; border-radius:10px; box-shadow:0 18px 50px rgba(15,23,42,0.08); padding:26px; box-sizing:border-box; }
-    .brand { font-weight:900; font-size:18px; margin-bottom:18px; color:#006FDD; }
-    h1 { margin:0 0 10px; font-size:24px; line-height:1.2; }
-    p { margin:0 0 14px; color:#4B5563; line-height:1.55; font-size:14px; }
-    .warning { border:1px solid #F59E0B; background:#FFFBEB; color:#92400E; border-radius:8px; padding:12px; font-size:13px; font-weight:800; line-height:1.45; margin:16px 0; }
-    form { display:inline-flex; margin:4px 8px 0 0; }
-    button, a.button { border:0; border-radius:8px; padding:10px 14px; font-size:13px; font-weight:900; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; color:#fff; background:#006FDD; }
-    button.secondary { background:#fff; color:#991B1B; border:1px solid #FCA5A5; }
-    .footer { margin-top:18px; font-size:12px; color:#6B7280; }
-  </style>
-</head>
-<body>
-  <main>
-    <section>
-      <div class="brand">Omnifill</div>
-      <h1>${escapeHtml(heading)}</h1>
-      ${body}
-      ${warning ? `<div class="warning">${escapeHtml(warning)}</div>` : ''}
-      ${actions}
-      <p class="footer">Questions? Contact contact@omnifill.net.</p>
-    </section>
-  </main>
-</body>
-</html>`);
+// What an invitation is worth now: open, connected, declined, expired or gone.
+const partnerInviteState = invite => {
+  if (!invite || invite.partner_status !== 'active') return 'gone';
+  if (invite.status === 'declined') return 'declined';
+  if (invite.client_status === 'revoked') return 'gone';
+  if (invite.client_status === 'active') return 'connected';
+  // Someone who accepted before they had an account still finishes on the same page.
+  if (invite.status === 'accepted' && !invite.client_accepted_at) return 'gone';
+  return ['pending', 'accepted'].includes(invite.status) ? 'open' : 'expired';
 };
 
-const renderPartnerInviteStatusPage = (res, invite, status) => {
-  const partnerName = invite?.partner_name || 'This partner';
-  const email = invite?.email || 'your email address';
-  const messages = {
-    missing: {
-      heading: 'Invitation not found',
-      body: '<p>This invitation link is invalid or has already been removed.</p>',
-    },
-    expired: {
-      heading: 'Invitation expired',
-      body: `<p>This invitation has expired. Ask ${escapeHtml(partnerName)} to send a new invitation if you still want to connect.</p>`,
-    },
-    accepted: {
-      heading: 'Access accepted',
-      body: invite?.client_status === 'active'
-        ? `<p>One step is left: open Warehouses in Omnifill and choose ${escapeHtml(partnerName)} under Setup, Sending. It sees nothing until you send it a batch.</p><p><a class="button" href="${escapeHtml(DASHBOARD_BASE_URL)}/warehouses">Open Warehouses</a></p>`
-        : `<p>Access was accepted for ${escapeHtml(email)}. Create or verify an Omnifill account with this email address to complete the connection.</p><p><a class="button" href="${escapeHtml(DASHBOARD_BASE_URL)}">Open Omnifill</a></p>`,
-    },
-    declined: {
-      heading: 'Invitation declined',
-      body: `<p>${escapeHtml(partnerName)} will not receive order access for ${escapeHtml(email)} from this invitation.</p>`,
-    },
-    revoked: {
-      heading: 'Invitation unavailable',
-      body: '<p>This partner invitation is no longer available.</p>',
-    },
-  };
-  const message = messages[status] || messages.missing;
-  renderPartnerInvitePage(res, {
-    title: `Omnifill - ${message.heading}`,
-    heading: message.heading,
-    body: message.body,
-  });
-};
-
-app.get('/api/partner/client-invitations/:token', partnerInviteRateLimit, (req, res) => {
+const readPartnerInvite = req => {
   const invite = expirePartnerInviteIfNeeded(getPartnerInviteByToken(req.params.token));
-  if (!invite) return renderPartnerInviteStatusPage(res, null, 'missing');
-  if (invite.partner_status !== 'active' || invite.client_status === 'revoked') {
-    return renderPartnerInviteStatusPage(res, invite, 'revoked');
-  }
-  if (invite.status === 'accepted' || invite.client_status === 'active') {
-    return renderPartnerInviteStatusPage(res, invite, 'accepted');
-  }
-  if (invite.status === 'declined') return renderPartnerInviteStatusPage(res, invite, 'declined');
-  if (invite.status === 'expired' || invite.status === 'failed') return renderPartnerInviteStatusPage(res, invite, 'expired');
+  return { invite, state:partnerInviteState(invite) };
+};
 
-  const token = encodeURIComponent(req.params.token);
-  const warning = `${invite.partner_name} will see the orders you send to it from Omnifill: recipients, contact details, addresses, products, SKUs and quantities. It never sees your other orders, prices or payment accounts, and you can disconnect it at any time.`;
-  renderPartnerInvitePage(res, {
-    title: 'Omnifill - Review partner access',
-    heading: `${invite.partner_name} wants to receive your orders in Omnifill`,
-    body: [
-      `<p>This invitation was sent to ${escapeHtml(invite.email)}.</p>`,
-      `<p>Accept only if ${escapeHtml(invite.partner_name)} packs and ships your orders.</p>`,
-      invite.subscription_included ? `<p>${escapeHtml(invite.partner_name)} has also included Omnifill Pro access for this email under its Pro referral seats. That subscription access is separate from order access and can be removed if the partner seat is revoked.</p>` : '',
-      `<p>The link expires on ${escapeHtml(formatInviteDate(invite.expires_at))}.</p>`,
-    ].join(''),
-    warning,
-    actions: [
-      `<form method="post" action="/api/partner/client-invitations/${token}/accept"><button type="submit">Accept access</button></form>`,
-      `<form method="post" action="/api/partner/client-invitations/${token}/decline"><button class="secondary" type="submit">Decline</button></form>`,
-    ].join(''),
-  });
+const PARTNER_INVITE_CLOSED = {
+  gone: 'This invitation is no longer available.',
+  declined: 'This invitation was declined.',
+  expired: 'This invitation has expired. Ask the warehouse for a new one.',
+  connected: 'This invitation was already used.',
+};
+
+// Connects one account to the warehouse that invited it. Runs inside a transaction.
+const acceptPartnerInvite = (req, invite, user) => {
+  db.prepare(`
+    UPDATE partner_clients
+    SET user_id = ?, email = ?, status = 'active', accepted_at = COALESCE(accepted_at, datetime('now')), revoked_at = NULL
+    WHERE id = ? AND partner_id = ? AND status = 'pending'
+  `).run(user.id, normalizeEmailAddress(user.email), invite.client_id, invite.partner_id);
+  connectInvitedWarehouse(user.id, invite.partner_id);
+  db.prepare(`
+    UPDATE partner_client_invites
+    SET status = CASE WHEN id = ? THEN 'accepted' ELSE 'expired' END,
+        accepted_at = CASE WHEN id = ? THEN datetime('now') ELSE accepted_at END,
+        ip = CASE WHEN id = ? THEN ? ELSE ip END,
+        user_agent = CASE WHEN id = ? THEN ? ELSE user_agent END
+    WHERE client_id = ? AND (status = 'pending' OR id = ?)
+  `).run(invite.id, invite.id, invite.id, String(req.ip || '').slice(0, 80), invite.id, cleanPartnerText(req.get('user-agent'), 240), invite.client_id, invite.id);
+  if (invite.subscription_included) grantReferredSubscription({ email:user.email, userId:user.id, partnerId:invite.partner_id });
+};
+
+// Links in emails sent before the signup page existed.
+app.get('/api/partner/client-invitations/:token', partnerInviteRateLimit, (req, res) => res.redirect(partnerInviteUrl(req.params.token)));
+
+app.get('/api/partner/client-invitations/:token/details', partnerInviteRateLimit, (req, res) => {
+  const { invite, state } = readPartnerInvite(req);
+  res.set('Cache-Control', 'no-store');
+  if (state === 'gone') return res.json({ state });
+  res.json({ state, warehouse:invite.partner_name, logo:partnerLogo(invite.partner_id), email:invite.email, hasAccount:!!invite.user_id && invite.email_verified !== 0 });
 });
 
-app.post('/api/partner/client-invitations/:token/accept', partnerInviteRateLimit, (req, res) => {
-  const invite = expirePartnerInviteIfNeeded(getPartnerInviteByToken(req.params.token));
-  if (!invite) return renderPartnerInviteStatusPage(res, null, 'missing');
-  if (invite.partner_status !== 'active' || invite.client_status === 'revoked') {
-    return renderPartnerInviteStatusPage(res, invite, 'revoked');
+// The link was sent to this address and nowhere else, so opening it proves the address
+// just like a 6-digit code would.
+app.post('/api/partner/client-invitations/:token/signup', authRateLimit, (req, res) => {
+  const { invite, state } = readPartnerInvite(req);
+  if (state !== 'open') return res.status(410).json({ error:PARTNER_INVITE_CLOSED[state] });
+  const passwordError = validatePassword(req.body?.password);
+  if (passwordError) return res.status(400).json({ error:passwordError });
+  if (invite.user_id && invite.email_verified !== 0) {
+    return res.status(409).json({ error:'You already have an account. Sign in to connect.', code:'has_account' });
   }
-  if (invite.status === 'accepted' || invite.client_status === 'active') {
-    return renderPartnerInviteStatusPage(res, invite, 'accepted');
-  }
-  if (invite.status === 'declined') return renderPartnerInviteStatusPage(res, invite, 'declined');
-  if (invite.status !== 'pending') return renderPartnerInviteStatusPage(res, invite, 'expired');
-
-  const user = db.prepare(`SELECT id, email_verified FROM users WHERE email = ? COLLATE NOCASE`).get(invite.email);
-  const activateNow = !!(user?.id && user.email_verified !== 0);
+  const email = normalizeEmailAddress(invite.email);
+  const passwordHash = hashPassword(req.body.password);
+  let userId = invite.user_id;
   try {
     db.exec('BEGIN');
-    db.prepare(`
-      UPDATE partner_clients
-      SET user_id = COALESCE(?, user_id),
-          status = CASE WHEN ? THEN 'active' ELSE 'pending' END,
-          accepted_at = COALESCE(accepted_at, datetime('now')),
-          revoked_at = NULL
-      WHERE id = ? AND partner_id = ? AND status = 'pending'
-    `).run(user?.id || null, activateNow ? 1 : 0, invite.client_id, invite.partner_id);
-    db.prepare(`
-      UPDATE partner_client_invites
-      SET status = CASE WHEN id = ? THEN 'accepted' ELSE 'expired' END,
-          accepted_at = CASE WHEN id = ? THEN datetime('now') ELSE accepted_at END,
-          ip = CASE WHEN id = ? THEN ? ELSE ip END,
-          user_agent = CASE WHEN id = ? THEN ? ELSE user_agent END
-      WHERE client_id = ? AND status = 'pending'
-    `).run(invite.id, invite.id, invite.id, String(req.ip || '').slice(0, 80), invite.id, cleanPartnerText(req.get('user-agent'), 240), invite.client_id);
-    if (invite.subscription_included) {
-      grantReferredSubscription({ email: invite.email, userId: user?.id || null, partnerId: invite.partner_id });
+    if (userId) {
+      // Someone started signing up with this address but never proved it is theirs.
+      db.prepare(`UPDATE users SET password_hash = ?, email_verified = 1, password_configured = 1, password_setup_required = 0 WHERE id = ?`).run(passwordHash, userId);
+      db.prepare(`DELETE FROM email_verification_codes WHERE user_id = ?`).run(userId);
+      db.prepare(`DELETE FROM sessions WHERE user_id = ?`).run(userId);
+    } else {
+      userId = db.prepare(`
+        INSERT INTO users (username, email, password_hash, email_verified, password_configured, password_setup_required)
+        VALUES (?, ?, ?, 1, 1, 0)
+      `).run(makeInternalAccountKey(email), email, passwordHash).lastInsertRowid;
     }
+    acceptPartnerInvite(req, invite, { id:userId, email });
+    db.exec('COMMIT');
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch {}
+    console.error('Partner invite signup error:', err);
+    return res.status(500).json({ error:'Could not create the account. Please try again.' });
+  }
+  linkSubscriptionToUser(userId, email);
+  completeAuthOrRequireMfa(req, res, db.prepare(`SELECT id, username, email, two_factor_enabled FROM users WHERE id = ?`).get(userId));
+});
+
+app.post('/api/partner/client-invitations/:token/accept', requireAuth, partnerInviteRateLimit, (req, res) => {
+  const { invite, state } = readPartnerInvite(req);
+  const user = { id:req.user.user_id, email:normalizeEmailAddress(req.user.email) };
+  if (state === 'connected' && invite.client_email === user.email) return res.json(connectedAnswer(user.id, invite));
+  if (state !== 'open') return res.status(410).json({ error:PARTNER_INVITE_CLOSED[state] });
+  // Another account may use the invitation, but only when its owner says so.
+  if (user.email !== normalizeEmailAddress(invite.email) && req.body?.useThisAccount !== true) {
+    return res.status(409).json({ error:`This invitation was sent to ${invite.email}.`, code:'other_account' });
+  }
+  const other = db.prepare(`SELECT status FROM partner_clients WHERE email = ? COLLATE NOCASE AND id != ? AND partner_id = ?`)
+    .get(user.email, invite.client_id, invite.partner_id);
+  if (other) {
+    return res.status(409).json({
+      error:other.status === 'active' ? `This account is already connected to ${invite.partner_name}.`
+        : `${invite.partner_name} has invited this account before. Ask them to send the invitation to ${user.email}.`,
+      code:'cannot_connect',
+    });
+  }
+  try {
+    db.exec('BEGIN');
+    acceptPartnerInvite(req, invite, user);
     db.exec('COMMIT');
   } catch (err) {
     try { db.exec('ROLLBACK'); } catch {}
     console.error('Partner invite accept error:', err);
-    return res.status(500).type('text').send('Could not accept this invitation. Please try again.');
+    return res.status(500).json({ error:'Could not connect. Please try again.' });
   }
-
-  renderPartnerInviteStatusPage(res, {
-    ...invite,
-    status: 'accepted',
-    client_status: activateNow ? 'active' : 'pending',
-    user_id: user?.id || null,
-  }, 'accepted');
+  res.json(connectedAnswer(user.id, invite));
 });
 
 app.post('/api/partner/client-invitations/:token/decline', partnerInviteRateLimit, (req, res) => {
-  const invite = expirePartnerInviteIfNeeded(getPartnerInviteByToken(req.params.token));
-  if (!invite) return renderPartnerInviteStatusPage(res, null, 'missing');
-  if (invite.status === 'accepted' || invite.client_status === 'active') {
-    return renderPartnerInviteStatusPage(res, invite, 'accepted');
-  }
-  if (invite.status === 'declined' || invite.client_status === 'revoked') {
-    return renderPartnerInviteStatusPage(res, invite, 'declined');
-  }
-  if (invite.status !== 'pending') return renderPartnerInviteStatusPage(res, invite, 'expired');
-
+  const { invite, state } = readPartnerInvite(req);
+  if (state === 'declined') return res.json({ ok:true });
+  if (state !== 'open') return res.status(410).json({ error:PARTNER_INVITE_CLOSED[state] });
   try {
     db.exec('BEGIN');
     db.prepare(`
       UPDATE partner_client_invites
-      SET status = 'declined',
-          declined_at = datetime('now'),
-          ip = ?,
-          user_agent = ?
-      WHERE id = ? AND status = 'pending'
+      SET status = 'declined', declined_at = datetime('now'), ip = ?, user_agent = ?
+      WHERE id = ?
     `).run(String(req.ip || '').slice(0, 80), cleanPartnerText(req.get('user-agent'), 240), invite.id);
     db.prepare(`
       UPDATE partner_clients
@@ -9000,15 +9286,14 @@ app.post('/api/partner/client-invitations/:token/decline', partnerInviteRateLimi
           subscription_revoked_at = CASE WHEN subscription_included = 1 THEN datetime('now') ELSE subscription_revoked_at END
       WHERE id = ? AND partner_id = ? AND status = 'pending'
     `).run(invite.client_id, invite.partner_id);
-    revokePartnerReferralSubscription({ email: invite.email, partnerId: invite.partner_id });
+    revokePartnerReferralSubscription({ email:invite.email, partnerId:invite.partner_id });
     db.exec('COMMIT');
   } catch (err) {
     try { db.exec('ROLLBACK'); } catch {}
     console.error('Partner invite decline error:', err);
-    return res.status(500).type('text').send('Could not decline this invitation. Please try again.');
+    return res.status(500).json({ error:'Could not decline this invitation. Please try again.' });
   }
-
-  renderPartnerInviteStatusPage(res, { ...invite, status: 'declined', client_status: 'revoked' }, 'declined');
+  res.json({ ok:true });
 });
 
 app.get('/api/admin/partners', requireAuth, (req, res) => {
@@ -9194,6 +9479,8 @@ app.get('/api/partner/me', requirePartner, (req, res) => {
   const summary = partnerSummary(req.partner.partner.id);
   res.json({
     partner: req.partner.partner,
+    receives: billing.warehouseCovers(req.partner.partner.id),
+    formatSet: !!warehouseFormatOf(req.partner.partner.id).columns,
     role: req.partner.role,
     user: {
       email: req.user.email,
@@ -9222,7 +9509,23 @@ app.get('/api/partner/clients', requirePartner, (req, res) => {
   });
 });
 
+app.post('/api/partner/clients/preview', requirePartner, (req, res) => {
+  const { note, error } = readPartnerInviteNote(req.body?.note);
+  if (error) return res.status(400).json({ error });
+  const { subject, html } = partnerInvitationLetter({
+    partnerName: req.partner.partner.name,
+    url: '', // the button in the preview leads nowhere
+    expiresAt: sqliteDateTime(new Date(Date.now() + PARTNER_INVITE_TTL_DAYS * 24 * 60 * 60 * 1000)),
+    note,
+  });
+  res.json({ subject, html });
+});
+
 app.post('/api/partner/clients', requirePartner, async (req, res) => {
+  const { note, error: noteError } = readPartnerInviteNote(req.body?.note);
+  if (noteError) return res.status(400).json({ error: noteError });
+  // "Send again" is one deliberate press for one client, so it does not wait a whole day.
+  const again = req.body?.again === true;
   const emails = parsePartnerEmails(req.body?.emails);
   if (!emails.length) return res.status(400).json({ error: 'Enter at least one email address' });
   if (emails.length > PARTNER_INVITE_BATCH_LIMIT) {
@@ -9259,19 +9562,6 @@ app.post('/api/partner/clients', requirePartner, async (req, res) => {
         results.push({ email, status: 'blocked', message: 'Use a client email, not your partner sign-in' });
         continue;
       }
-      const existingOther = db.prepare(`
-        SELECT pc.id
-        FROM partner_clients pc
-        WHERE pc.email = ? COLLATE NOCASE
-          AND pc.partner_id != ?
-          AND pc.status != 'revoked'
-        LIMIT 1
-      `).get(email, partnerId);
-      if (existingOther) {
-        results.push({ email, status: 'blocked', message: 'Already connected to another partner' });
-        continue;
-      }
-
       const recentDecline = db.prepare(`
         SELECT declined_at
         FROM partner_client_invites
@@ -9307,6 +9597,7 @@ app.post('/api/partner/clients', requirePartner, async (req, res) => {
               status = CASE WHEN ? IS NOT NULL THEN 'active' ELSE 'pending' END
           WHERE id = ?
         `).run(user?.id || null, userReady ? user.id : null, existing.id);
+        if (userReady) connectInvitedWarehouse(user.id, partnerId);
         if (userReady && existing.subscription_included) grantReferredSubscription({ email, userId: user.id, partnerId });
         results.push({
           email,
@@ -9326,9 +9617,17 @@ app.post('/api/partner/clients', requirePartner, async (req, res) => {
           AND sent_at >= datetime('now', ?)
         ORDER BY sent_at DESC
         LIMIT 1
-      `).get(partnerId, email, `-${PARTNER_INVITE_COOLDOWN_HOURS} hours`);
+      `).get(partnerId, email, again ? '-10 minutes' : `-${PARTNER_INVITE_COOLDOWN_HOURS} hours`);
       if (recentInvite) {
-        results.push({ email, status: 'cooldown', message: 'Invitation already sent recently' });
+        results.push({ email, status: 'cooldown', message: again ? 'Sent a few minutes ago. Try again in 10 minutes.' : 'Already invited. Use Send again next to the client.' });
+        continue;
+      }
+      const sentToThisClient = db.prepare(`
+        SELECT COUNT(*) AS count FROM partner_client_invites
+        WHERE partner_id = ? AND email = ? COLLATE NOCASE AND status != 'failed' AND sent_at >= datetime('now', '-1 day')
+      `).get(partnerId, email).count;
+      if (sentToThisClient >= 3) {
+        results.push({ email, status: 'cooldown', message: 'Sent 3 times today. Try again tomorrow.' });
         continue;
       }
 
@@ -9395,6 +9694,7 @@ app.post('/api/partner/clients', requirePartner, async (req, res) => {
         expiresAt,
         partnerName: req.partner.partner.name,
         invitedByEmail: req.user.email,
+        note,
       });
     }
     db.exec('COMMIT');
@@ -9443,6 +9743,9 @@ const revokePartnerClient = (client, partnerId) => {
     WHERE client_id = ? AND partner_id = ? AND status = 'pending'
   `).run(client.id, partnerId);
   revokePartnerReferralSubscription({ email: client.email, partnerId });
+  // Another warehouse may include the plan too.
+  const next = db.prepare(`SELECT partner_id, user_id FROM partner_clients WHERE email = ? COLLATE NOCASE AND status = 'active' AND subscription_included = 1 LIMIT 1`).get(client.email);
+  if (next) grantReferredSubscription({ email:client.email, userId:next.user_id, partnerId:next.partner_id });
 };
 
 app.patch('/api/partner/clients/:id/revoke', requirePartner, (req, res) => {
@@ -9524,9 +9827,74 @@ app.patch('/api/partner/clients/:id/subscription', requirePartner, (req, res) =>
 // From then on the workspace sees the batches sent through that warehouse, and
 // nothing else: no other orders, no prices, no payment connections.
 
-const WAREHOUSE_HIDDEN_FIELDS = ['amount', 'currency', 'status'];
+const warehouseFormatOf = partnerId => {
+  const row = db.prepare(`SELECT format_json, format_separator FROM partners WHERE id = ?`).get(partnerId);
+  return { columns:parseJson(row?.format_json, null), separator:SEPARATORS[row?.format_separator] ? row.format_separator : 'comma' };
+};
+const saveWarehouseFormat = (partnerId, { format, separator }) => {
+  const columns = format === null ? null : JSON.stringify(normalizeFileFormat(format, WAREHOUSE_FORMAT_FIELDS, WAREHOUSE_HIDDEN_FIELDS));
+  readSeparator(separator);
+  db.prepare(`UPDATE partners SET format_json = ?, format_separator = COALESCE(?, format_separator), updated_at = datetime('now') WHERE id = ?`).run(columns, separator ?? null, partnerId);
+};
+// A client who accepts the invitation of a warehouse has nothing left to set up: the
+// warehouse stands in their list, ready to receive. Nothing is sent until they press Send or turn on automatic sending.
+// The first warehouse gets every order. One that joins later gets nothing until the seller
+// sets its export rule. Orders no rule takes stay with the seller.
+const connectInvitedWarehouse = (userId, partnerId) => {
+  const partner = activeWarehouseLink(userId, partnerId);
+  if (!partner) return;
+  const rules = exportRulesForUser(userId).filter(rule => rule.criteria?.allOrders !== true);
+  if (rules.some(rule => rule.partnerId === partner.id)) return;
+  const own = rules.filter(rule => !rule.partnerId && !rule.sftpConnectionId && !rule.shipbobConnectionId);
+  const active = rules.filter(rule => rule.active && isShippingRule(rule, rules));
+  const sameName = own.find(rule => rule.name.trim().toLowerCase() === partner.name.trim().toLowerCase());
+  // Someone whose only warehouse takes every order can only mean this one.
+  const only = active.length === 1 && own.includes(active[0]) && !choosesOrders(active[0]) ? active[0] : null;
+  let ruleId = (sameName || only)?.id;
+  if (!ruleId) {
+    ruleId = insertExportRule(userId, normalizeExportRulePayload({
+      name:partner.name, destination:partner.name, criteria:criteriaForNewWarehouse(userId, true),
+    })).lastInsertRowid;
+  } else if (only) {
+    setRuleCriteria(only, { takesRest:true });
+  }
+  db.prepare(`UPDATE export_rules SET partner_id = ?, partner_linked_at = datetime('now'), partner_auto_send = 0, updated_at = datetime('now') WHERE id = ? AND user_id = ?`)
+    .run(partner.id, ruleId, userId);
+};
+
+const setRuleCriteria = (rule, changes) => db.prepare(`UPDATE export_rules SET criteria_json = ?, updated_at = datetime('now') WHERE id = ?`)
+  .run(JSON.stringify({ ...rule.criteria, ...changes }), rule.id);
+
+const warehouseRules = userId => shippingRulesFrom(exportRulesForUser(userId)).filter(rule => rule.criteria?.allOrders !== true);
+const mainWarehouse = rules => rules.find(rule => rule.criteria?.takesRest) || rules.find(rule => !choosesOrders(rule));
+
+// Which orders a warehouse gets when it is added. The first one an account has gets every
+// order, and so does the first one that joins through Omnifill unless another file takes all.
+const criteriaForNewWarehouse = (userId, invited = false) => {
+  const rules = warehouseRules(userId);
+  const main = mainWarehouse(rules);
+  if (!main && !rules.some(rule => !invited || rule.partnerId)) return { takesRest:true };
+  if (main && !main.criteria?.takesRest) setRuleCriteria(main, { takesRest:true });
+  return { countries:[NO_COUNTRIES_SELECTED] };
+};
+
+// There is one default warehouse. The one before it takes nothing until the seller chooses its orders.
+const keepOneMainWarehouse = (userId, ruleId) => {
+  for (const rule of exportRulesForUser(userId)) {
+    if (rule.id !== ruleId && rule.criteria?.takesRest) setRuleCriteria(rule, { takesRest:false, countries:[NO_COUNTRIES_SELECTED] });
+  }
+};
+
+// main: the warehouse that keeps every order until the seller chooses some for the new one.
+const connectedAnswer = (userId, invite) => {
+  const rules = warehouseRules(userId);
+  const waits = rules.some(rule => rule.partnerId === invite.partner_id && rule.criteria?.countries?.includes(NO_COUNTRIES_SELECTED));
+  const main = waits && mainWarehouse(rules);
+  return { warehouse:invite.partner_name, ...(waits ? { needsRules:true } : {}), ...(main ? { main:main.name } : {}) };
+};
+
 const activeWarehouseLink = (userId, partnerId) => db.prepare(`
-  SELECT p.id, p.name, p.format_json
+  SELECT p.id, p.name, p.format_json, p.format_separator
   FROM partner_clients pc JOIN partners p ON p.id = pc.partner_id AND p.status = 'active'
   WHERE pc.user_id = ? AND pc.partner_id = ? AND pc.status = 'active'
 `).get(userId, partnerId) || null;
@@ -9547,12 +9915,15 @@ const warehouseBatches = partnerId => {
     WHERE r.marked_routed = 1 AND r.row_count > 0
     ORDER BY r.id DESC LIMIT 300
   `).all(partnerId).filter(run => names.has(run.user_id));
+  // Only what the warehouse received here. Without a plan its clients send it files outside Omnifill.
+  const received = db.prepare(`SELECT order_id FROM warehouse_orders WHERE partner_id = ? AND user_id = ?`);
   const byUser = new Map();
   const dataFor = userId => {
     if (!byUser.has(userId)) {
       byUser.set(userId, {
         lines: groupRowsByOrder(getExportOrders(userId)),
         rows: new Map(db.prepare(`SELECT * FROM orders WHERE user_id = ?`).all(userId).map(order => [order.id, order])),
+        received: new Set(received.all(partnerId, userId).map(row => row.order_id)),
         shipments: new Map(db.prepare(`SELECT * FROM order_shipments WHERE user_id = ? AND partner_id = ?`).all(userId, partnerId).map(row => [`${row.rule_id}:${row.order_id}`, row])),
         sent: new Map(db.prepare(`SELECT rule_id, order_id, item_keys_json FROM order_sends WHERE user_id = ?`).all(userId)
           .map(row => [`${row.rule_id}:${row.order_id}`, new Set(parseJson(row.item_keys_json, []))])),
@@ -9574,7 +9945,7 @@ const warehouseBatches = partnerId => {
     const orders = exportRunOrderIds(run).flatMap(orderId => {
       const order = data.rows.get(orderId);
       const key = `${run.rule_id}:${orderId}`;
-      if (!order || !data.sent.has(key)) return [];
+      if (!order || !data.sent.has(key) || !data.received.has(orderId)) return [];
       const cancelled = order.deleted === 1 || order.status === 'ignored' || order.refund_state === 'full';
       const lines = sentLines(data, rule, orderId);
       const shipment = data.shipments.get(key);
@@ -9591,7 +9962,8 @@ const warehouseBatches = partnerId => {
         phone: EXPORT_FIELDS.phone.value(order),
         address_line1: order.address_line1, address_line2: order.address_line2, city: order.city, state: order.state,
         postal_code: order.postal_code, country: order.country,
-        items: lines.map(line => ({ name:EXPORT_FIELDS.product_name.value(line), sku:EXPORT_FIELDS.sku.value(line), quantity:EXPORT_FIELDS.quantity.value(line) })),
+        items: lines.map(line => ({ name:EXPORT_FIELDS.product_name.value(line), sku:EXPORT_FIELDS.sku.value(line), quantity:EXPORT_FIELDS.quantity.value(line), productId:line.item_product_id || null })),
+        address_check_lat: order.address_check_lat, address_check_lng: order.address_check_lng, address_check_status: order.address_check_status,
         shipState: shipment ? 'shipped' : cancelled ? 'cancelled' : order.status === 'problem' ? 'problem' : 'to_ship',
         shippedAt: shipment?.shipped_at || null, carrier: shipment?.carrier || '', tracking: shipment?.tracking || '',
         cancelledBecause: cancelled && order.refund_state === 'full' ? 'The customer got their money back. Do not ship it.' : '',
@@ -9605,6 +9977,20 @@ const warehouseBatches = partnerId => {
       lines: orders.filter(order => !['problem', 'cancelled'].includes(order.shipState)).flatMap(order => sentLines(data, rule, order.id)),
     };
   }).filter(batch => batch.orders.length);
+};
+// What a warehouse sees before anything is sent: the orders Send would take right now,
+// so never one that needs a fix. No name, contact details, street, order number or price.
+const warehouseIncoming = partnerId => {
+  if (!billing.warehouseCovers(partnerId)) return [];
+  return [...warehouseClientNames(partnerId)].flatMap(([userId, client]) => (
+    exportRulesForUser(userId).filter(rule => rule.active && rule.partnerId === partnerId).flatMap(rule => (
+      [...groupRowsByOrder(readyForPartner(userId, rule).rows)].map(([orderId, lines]) => ({
+        id: createHash('sha256').update(`${rule.id}:${orderId}`).digest('hex').slice(0, 16),
+        clientUserId: userId, client, date: lines[0].date, country: lines[0].country, auto: rule.partnerAutoSend,
+        items: lines.map(line => ({ name:EXPORT_FIELDS.product_name.value(line), sku:EXPORT_FIELDS.sku.value(line), quantity:EXPORT_FIELDS.quantity.value(line), productId:line.item_product_id || null })),
+      }))
+    ))
+  )).sort((a, b) => String(b.date).localeCompare(String(a.date)));
 };
 const warehouseBatchView = ({ run, rule, lines, orders, ...batch }) => ({
   ...batch,
@@ -9620,7 +10006,21 @@ app.get('/api/partner/work', requirePartner, (req, res) => {
   res.json({
     batches: batches.map(warehouseBatchView),
     orders: batches.flatMap(batch => batch.orders).filter(order => order.latest),
+    incoming: warehouseIncoming(req.partner.partner.id),
   });
+});
+
+// Asked for once, because the pictures are far bigger than the orders.
+app.get('/api/partner/pictures', requirePartner, (req, res) => {
+  const pictures = {};
+  const find = db.prepare(`SELECT image_data FROM products WHERE id = ? AND user_id = ?`);
+  for (const order of [...warehouseBatches(req.partner.partner.id).flatMap(batch => batch.orders), ...warehouseIncoming(req.partner.partner.id)]) {
+    for (const { productId } of order.items) {
+      if (!productId || productId in pictures) continue;
+      pictures[productId] = find.get(productId, order.clientUserId)?.image_data || '';
+    }
+  }
+  res.json({ pictures });
 });
 
 app.post('/api/partner/batches/:runId/download', requirePartner, (req, res) => {
@@ -9645,10 +10045,7 @@ const warehouseOrderIndex = partnerId => new Map(warehouseBatches(partnerId)
   .flatMap(batch => batch.orders).filter(order => order.latest)
   .map(order => [`${order.clientUserId}:${order.id}`, order]));
 
-app.post('/api/partner/shipments', requirePartner, (req, res) => {
-  const partnerId = req.partner.partner.id;
-  const list = Array.isArray(req.body?.orders) ? req.body.orders.slice(0, 2000) : [];
-  if (!list.length) return res.status(400).json({ error:'Choose at least one order.' });
+const shipWarehouseOrders = (partnerId, userId, list, undo) => {
   const index = warehouseOrderIndex(partnerId);
   const save = db.prepare(`
     INSERT INTO order_shipments (user_id, order_id, rule_id, partner_id, carrier, tracking, shipped_by) VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -9662,35 +10059,55 @@ app.post('/api/partner/shipments', requirePartner, (req, res) => {
   try {
     for (const item of list) {
       const order = index.get(`${Number(item?.clientUserId)}:${String(item?.id || '')}`);
-      const allowed = order && (req.body.undo === true ? order.shipState === 'shipped' : ['to_ship', 'shipped'].includes(order.shipState));
+      const allowed = order && (undo ? order.shipState === 'shipped' : ['to_ship', 'shipped'].includes(order.shipState));
       if (!allowed) { skipped += 1; continue; }
-      if (req.body.undo === true) remove.run(order.clientUserId, order.id, order.ruleId, partnerId);
-      else save.run(order.clientUserId, order.id, order.ruleId, partnerId, cleanPartnerText(item.carrier, 60) || '', cleanPartnerText(item.tracking, 120) || '', req.user.user_id);
+      if (undo) remove.run(order.clientUserId, order.id, order.ruleId, partnerId);
+      else save.run(order.clientUserId, order.id, order.ruleId, partnerId, cleanPartnerText(item.carrier, 60) || '', cleanPartnerText(item.tracking, 120) || '', userId);
       updated += 1;
     }
     db.exec('COMMIT');
   } catch (error) {
     db.exec('ROLLBACK');
     console.error('Shipment update failed:', error);
-    return res.status(500).json({ error:'Could not save that. Try again.' });
+    throw new Error('Could not save that. Try again.');
   }
-  res.json({ ok:true, updated, skipped });
+  return { updated, skipped };
+};
+
+app.post('/api/partner/shipments', requirePartner, (req, res) => {
+  const list = Array.isArray(req.body?.orders) ? req.body.orders.slice(0, 2000) : [];
+  if (!list.length) return res.status(400).json({ error:'Choose at least one order.' });
+  try {
+    res.json({ ok:true, ...shipWarehouseOrders(req.partner.partner.id, req.user.user_id, list, req.body.undo === true) });
+  } catch (error) {
+    res.status(500).json({ error:error.message });
+  }
 });
 
 // Sends the order back to the client with a reason. It keeps its place in the batch.
-app.post('/api/partner/problems', requirePartner, (req, res) => {
-  const note = cleanPartnerText(req.body?.note, 240);
-  if (!note) return res.status(400).json({ error:'Say what is wrong, so the client can fix it.' });
-  const order = warehouseOrderIndex(req.partner.partner.id).get(`${Number(req.body?.clientUserId)}:${String(req.body?.id || '')}`);
-  if (!order) return res.status(404).json({ error:'Order not found' });
-  if (order.shipState !== 'to_ship') return res.status(409).json({ error:'Only an order that still has to ship can be reported.' });
+const reportWarehouseProblem = (partnerId, userId, body) => {
+  const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
+  const note = cleanPartnerText(body?.note, 240);
+  if (!note) fail(400, 'Say what is wrong, so the client can fix it.');
+  const order = warehouseOrderIndex(partnerId).get(`${Number(body?.clientUserId)}:${String(body?.id || '')}`);
+  if (!order) fail(404, 'Order not found');
+  if (order.shipState !== 'to_ship') fail(409, 'Only an order that still has to ship can be reported.');
   const previous = db.prepare(`SELECT status FROM orders WHERE user_id = ? AND id = ?`).get(order.clientUserId, order.id);
   db.prepare(`UPDATE orders SET status = 'problem', status_raw = 'problem', held_by = NULL, held_at = NULL, updated_at = datetime('now') WHERE user_id = ? AND id = ?`).run(order.clientUserId, order.id);
   db.prepare(`
     INSERT INTO partner_order_events (partner_id, client_user_id, order_id, actor_user_id, previous_status, next_status, note)
     VALUES (?, ?, ?, ?, ?, 'problem', ?)
-  `).run(req.partner.partner.id, order.clientUserId, order.id, req.user.user_id, previous.status, note);
-  res.json({ ok:true });
+  `).run(partnerId, order.clientUserId, order.id, userId, previous.status, note);
+};
+
+app.post('/api/partner/problems', requirePartner, (req, res) => {
+  try {
+    reportWarehouseProblem(req.partner.partner.id, req.user.user_id, req.body);
+    res.json({ ok:true });
+  } catch (error) {
+    if (!error.status) throw error;
+    res.status(error.status).json({ error:error.message });
+  }
 });
 
 const requirePartnerManager = (req, res, next) => (['owner', 'admin'].includes(req.partner.role)
@@ -9700,9 +10117,10 @@ const requirePartnerManager = (req, res, next) => (['owner', 'admin'].includes(r
 app.get('/api/partner/setup', requirePartner, (req, res) => {
   const partnerId = req.partner.partner.id;
   res.json({
-    format: parseJson(db.prepare(`SELECT format_json FROM partners WHERE id = ?`).get(partnerId)?.format_json, null),
+    format: warehouseFormatOf(partnerId).columns,
+    separator: warehouseFormatOf(partnerId).separator,
     defaultFormat: DEFAULT_EXPORT_MAPPING,
-    fields: Object.entries(EXPORT_FIELDS).filter(([key]) => !WAREHOUSE_HIDDEN_FIELDS.includes(key)).map(([key, field]) => ({ key, label:field.label })),
+    fields: WAREHOUSE_FORMAT_FIELDS.map(key => ({ key, label:EXPORT_FIELDS[key].label })),
     team: db.prepare(`
       SELECT u.id, u.email, pu.role FROM partner_users pu JOIN users u ON u.id = pu.user_id
       WHERE pu.partner_id = ? ORDER BY pu.role = 'owner' DESC, u.email
@@ -9715,20 +10133,106 @@ app.put('/api/partner/setup', requirePartner, requirePartnerManager, (req, res) 
   if ('name' in req.body) {
     const name = cleanPartnerText(req.body.name, 120);
     if (!name) return res.status(400).json({ error:'The workspace needs a name.' });
-    db.prepare(`UPDATE partners SET name = ?, updated_at = datetime('now') WHERE id = ?`).run(name, partnerId);
+    db.prepare(`UPDATE partners SET name = ?, name_chosen_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`).run(name, partnerId);
+  }
+  if ('logo' in req.body) {
+    const logo = req.body.logo === null ? null : readPartnerLogo(req.body.logo);
+    if (req.body.logo !== null && !logo) return res.status(400).json({ error:'This picture cannot be used. Try a PNG, JPG, WebP or SVG file.' });
+    savePartnerLogo(partnerId, logo);
   }
   if ('format' in req.body) {
     try {
-      const format = req.body.format === null ? null : normalizeCsvExportMapping(req.body.format)
-        .filter(column => !WAREHOUSE_HIDDEN_FIELDS.includes(column.field));
-      if (format && !format.length) return res.status(400).json({ error:'Keep at least one column.' });
-      db.prepare(`UPDATE partners SET format_json = ?, updated_at = datetime('now') WHERE id = ?`).run(format && JSON.stringify(format), partnerId);
+      saveWarehouseFormat(partnerId, req.body);
     } catch (error) {
       return res.status(400).json({ error:error.message || 'Check the columns.' });
     }
   }
   res.json({ ok:true });
 });
+
+// ── Ops Agent for warehouses ──
+const warehouseWho = userId => {
+  const membership = getPartnerMembership(userId);
+  return membership && {
+    userId, partnerId:membership.id, name:membership.name, receives:billing.warehouseCovers(membership.id),
+    isManager:['owner', 'admin'].includes(membership.role),
+  };
+};
+// A chat request from the warehouse side. The form on Import format can hold changes that are not saved yet.
+// What the form beside a chat shows now. A column somebody is still naming gets a stand-in name.
+const readFormatDraft = (draft, fields, hidden) => {
+  try {
+    return { columns:normalizeFileFormat(draft.columns.map((column, index) => ({ ...column, header:String(column?.header || '').trim() || `Column ${index + 1}` })), fields, hidden), separator:SEPARATORS[draft.separator] ? draft.separator : 'comma' };
+  } catch { return null; }
+};
+// The File format page of one of the seller's warehouses, when the chat sits beside it.
+const sellerFormatPage = (user, body) => {
+  if (body?.page !== 'format' || body.workspace === 'warehouse') return null;
+  const row = db.prepare(`SELECT * FROM export_rules WHERE id = ? AND user_id = ?`).get(Number.parseInt(body.ruleId, 10) || 0, user.user_id);
+  if (!row) return null;
+  const rule = exportRuleFromRow(row);
+  return { ruleId:rule.id, name:rule.name, format:fileFormatOf(rule), draft:rule.partnerFormat ? null : readFormatDraft(body.draft, Object.keys(EXPORT_FIELDS)), drafts:[] };
+};
+
+const warehouseDesk = (user, body) => {
+  if (body?.workspace !== 'warehouse') return null;
+  const who = warehouseWho(user.user_id);
+  if (!who) return { refused:true };
+  const page = body.page === 'format' ? 'format' : null;
+  const draft = page && readFormatDraft(body.draft, WAREHOUSE_FORMAT_FIELDS, WAREHOUSE_HIDDEN_FIELDS);
+  return { who, page, draft, drafts:[] };
+};
+
+app.post('/api/partner/agent/requests/:id/review', requirePartner, (req, res) => {
+  if (!['approve', 'reject'].includes(req.body?.decision)) return res.status(400).json({ error:'Choose approve or reject' });
+  const result = warehouseAgent.review(Number(req.params.id), req.body.decision, warehouseWho(req.user.user_id));
+  res.status(result.status || 200).json(result.error ? { error:result.error } : { request:result.request });
+});
+
+app.get('/api/partner/billing', requirePartner, async (req, res) => {
+  const partnerId = req.partner.partner.id;
+  const sub = billing.warehouseSubscription(partnerId);
+  if (STRIPE_SECRET_KEY && sub?.stripe_subscription_id) {
+    try { billing.saveWarehouseSubscription(partnerId, await fetchStripeSubscription(sub.stripe_subscription_id)); } catch {}
+  }
+  const view = billing.warehouseOverview(partnerId);
+  const names = warehouseClientNames(partnerId);
+  res.json({ ...view, clients:view.clients.map(({ userId, orders }) => ({ name:names.get(userId) || 'Former client', orders })) });
+});
+
+app.post('/api/partner/billing/checkout', requirePartner, requirePartnerManager, async (req, res) => {
+  const partnerId = req.partner.partner.id;
+  if (!STRIPE_SECRET_KEY || !STRIPE_WAREHOUSE_PRICE_ID) return res.status(503).json({ error: 'Payments are not set up yet. Write to contact@omnifill.net.' });
+  if (billing.warehouseIsPaid(partnerId)) return res.status(409).json({ error: 'This workspace already has a paid plan.', code: 'subscription_already_active' });
+  try {
+    res.json({ url: await startCheckout({
+      priceId: STRIPE_WAREHOUSE_PRICE_ID,
+      metadata: { tier:'warehouse', plan:'monthly', partner_id:String(partnerId) },
+      customerId: billing.warehouseSubscription(partnerId)?.stripe_customer_id,
+      email: req.user.email,
+      successUrl: `${PARTNER_BILLING_RETURN_URL}?billing=success`,
+      cancelUrl: PARTNER_BILLING_RETURN_URL,
+    }) });
+  } catch (err) {
+    console.error('Warehouse checkout error:', err.message || err);
+    res.status(502).json({ error: 'The payment page could not open. Try again.' });
+  }
+});
+
+app.post('/api/partner/billing/keep', requirePartner, requirePartnerManager, async (req, res) => {
+  const partnerId = req.partner.partner.id;
+  const sub = billing.warehouseSubscription(partnerId);
+  if (!STRIPE_SECRET_KEY || !billing.warehouseIsPaid(partnerId) || !sub?.stripe_subscription_id) return res.status(409).json({ error: 'There is no paid plan to keep.', code: 'no_paid_plan' });
+  try {
+    billing.saveWarehouseSubscription(partnerId, await keepStripePlan(sub.stripe_subscription_id));
+    res.json({ ok:true });
+  } catch (err) {
+    console.error('Keeping a warehouse plan failed:', err.message || err);
+    res.status(502).json({ error: 'Your plan could not be kept. Try again.' });
+  }
+});
+
+app.post('/api/partner/billing/portal', requirePartner, requirePartnerManager, (req, res) => openBillingPortal(res, billing.warehouseSubscription(req.partner.partner.id)?.stripe_customer_id, PARTNER_BILLING_RETURN_URL));
 
 app.post('/api/partner/team', requirePartner, requirePartnerManager, (req, res) => {
   const user = db.prepare(`SELECT id FROM users WHERE email = ? COLLATE NOCASE`).get(normalizeEmailAddress(req.body?.email));
@@ -9748,6 +10252,17 @@ app.use('/api', requireActiveSubscription);
 
 app.get('/api/agent-interface', requireAuth, (req, res) => {
   res.json(getAgentDashboardState(req.user.user_id));
+});
+
+app.get('/api/agent-interface/log', requireAuth, (req, res) => {
+  res.json(readAuditLog(db, {
+    userId: req.user.user_id,
+    columns: AGENT_REQUEST_COLUMNS,
+    serialize: row => serializeAgentRequest(row),
+    agent: cleanAgentText(req.query.agent, 120),
+    result: String(req.query.result || ''),
+    offset: Math.max(0, Number.parseInt(req.query.offset, 10) || 0),
+  }));
 });
 
 app.patch('/api/agent-interface/settings', requireAuth, (req, res) => {
@@ -9899,15 +10414,37 @@ app.get('/api/assistant/usage', requireAuth, (req, res) => {
   res.json({ usage });
 });
 
+app.get('/api/assistant/settings', requireAuth, (req, res) => {
+  res.json({ settings: getOpsAgentSettings(req.user.user_id) });
+});
+
+app.patch('/api/assistant/settings', requireAuth, (req, res) => {
+  const settings = normalizeOpsAgentSettings(req.body, getOpsAgentSettings(req.user.user_id));
+  db.prepare(`UPDATE agent_interface_settings SET ops_agent_json = ?, updated_at = datetime('now') WHERE user_id = ?`)
+    .run(JSON.stringify(settings), req.user.user_id);
+  res.json({ settings });
+});
+
 app.get('/api/assistant/threads', requireAuth, (req, res) => {
+  const ruleId = Number.parseInt(req.query.ruleId, 10) || null;
+  const desk = warehouseDesk(req.user, req.query);
+  if (desk?.refused) return res.status(403).json({ error: 'Partner access required' });
+  // Chats about the file format of a warehouse and about its export rules stay apart.
+  const page = desk ? desk.page : req.query.page === 'format' ? 'format' : ruleId ? '' : null;
   const rows = db.prepare(`
-    SELECT id, title, created_at, updated_at
+    SELECT ${OPS_THREAD_COLUMNS}
     FROM ops_agent_threads
-    WHERE user_id = ?
+    WHERE user_id = ? AND partner_id IS ? AND (? IS NULL OR rule_id = ?) AND (? IS NULL OR COALESCE(page, '') = ?)
     ORDER BY updated_at DESC, id DESC
     LIMIT 50
-  `).all(req.user.user_id);
-  res.json({ threads: rows.map(serializeOpsThread) });
+  `).all(req.user.user_id, desk?.who.partnerId ?? null, ruleId, ruleId, page, page);
+  // A warehouse chat with a card nobody answered yet says so in the list.
+  const waits = desk ? db.prepare(`
+    SELECT 1 FROM ops_agent_messages m, json_each(m.pending_requests_json) item
+    JOIN warehouse_agent_requests asked ON asked.id = json_extract(item.value, '$.id')
+    WHERE m.thread_id = ? AND asked.partner_id = ? AND asked.status = 'pending' LIMIT 1
+  `) : null;
+  res.json({ threads: rows.map(row => ({ ...serializeOpsThread(row), ...(waits?.get(row.id, desk.who.partnerId) ? { waiting:true } : {}) })) });
 });
 
 app.post('/api/assistant/threads', requireAuth, (req, res) => {
@@ -9916,23 +10453,24 @@ app.post('/api/assistant/threads', requireAuth, (req, res) => {
     INSERT INTO ops_agent_threads (user_id, title)
     VALUES (?, ?)
   `).run(req.user.user_id, title);
-  const row = db.prepare(`SELECT id, title, created_at, updated_at FROM ops_agent_threads WHERE id = ?`).get(Number(inserted.lastInsertRowid));
+  const row = db.prepare(`SELECT ${OPS_THREAD_COLUMNS} FROM ops_agent_threads WHERE id = ?`).get(Number(inserted.lastInsertRowid));
   res.status(201).json({ thread: serializeOpsThread(row) });
 });
 
 app.get('/api/assistant/threads/:id', requireAuth, (req, res) => {
   const threadId = Number.parseInt(req.params.id, 10);
   const thread = Number.isInteger(threadId)
-    ? db.prepare(`SELECT id, title, created_at, updated_at FROM ops_agent_threads WHERE id = ? AND user_id = ?`).get(threadId, req.user.user_id)
+    ? db.prepare(`SELECT ${OPS_THREAD_COLUMNS} FROM ops_agent_threads WHERE id = ? AND user_id = ?`).get(threadId, req.user.user_id)
     : null;
-  if (!thread) return res.status(404).json({ error: 'Conversation not found' });
+  // Somebody who left the warehouse no longer reads its chats.
+  if (!thread || (thread.partner_id && getPartnerMembership(req.user.user_id)?.id !== thread.partner_id)) return res.status(404).json({ error: 'Conversation not found' });
   const messages = db.prepare(`
     SELECT id, role, text, has_images, tool_calls_json, pending_requests_json, actions_json, suggestions_json, created_at
     FROM ops_agent_messages
     WHERE thread_id = ? AND user_id = ?
     ORDER BY id ASC
     LIMIT 200
-  `).all(threadId, req.user.user_id).map(row => serializeOpsMessage(row, req.user.user_id));
+  `).all(threadId, req.user.user_id).map(row => serializeOpsMessage(row, req.user.user_id, thread.partner_id));
   res.json({ thread: serializeOpsThread(thread), messages });
 });
 
@@ -9969,16 +10507,34 @@ app.post('/api/assistant/chat', requireAuth, assistantRateLimit, async (req, res
   const rawMessage = cleanAssistantMultiline(req.body?.message, ASSISTANT_MAX_MESSAGE_LENGTH);
   const message = rawMessage || (files.length ? 'Look at the attached files and propose the appropriate Omnifill action.' : images.length ? 'Inspect the attached screenshot and propose the appropriate Omnifill action.' : '');
   if (!message) return res.status(400).json({ error: 'Write a message or attach a file' });
-  if (!OPENAI_ASSISTANT_API_KEY) return res.status(503).json({ error: 'Omnifill Ops Agent is not configured yet.' });
+  if (!OPENAI_ASSISTANT_API_KEY) return res.status(503).json({ error: 'Ops Agent is not set up yet.' });
 
+  const desk = warehouseDesk(req.user, req.body);
+  if (desk?.refused) return res.status(403).json({ error: 'Partner access required' });
+  const formatPage = desk ? null : sellerFormatPage(req.user, req.body);
+  // Warehouse plans have no monthly limit, only the weekly budget below.
+  const messagesIncluded = desk ? null : planForUser(req.user.user_id)?.terms.messages;
+  if (messagesIncluded != null && billing.messagesUsed(req.user.user_id) >= messagesIncluded) {
+    return res.status(429).json({ error: `You have used the ${messagesIncluded.toLocaleString('en-US')} Ops Agent messages in your plan this month. They start again on the 1st.` });
+  }
+
+  const ruleOf = id => db.prepare(`SELECT id, name, criteria_json FROM export_rules WHERE id = ? AND user_id = ?`).get(Number.parseInt(id, 10) || 0, req.user.user_id);
   const requestedThreadId = Number.parseInt(req.body?.threadId, 10);
   let thread = Number.isInteger(requestedThreadId)
-    ? db.prepare(`SELECT id, title, created_at, updated_at FROM ops_agent_threads WHERE id = ? AND user_id = ?`).get(requestedThreadId, req.user.user_id)
+    ? db.prepare(`SELECT ${OPS_THREAD_COLUMNS} FROM ops_agent_threads WHERE id = ? AND user_id = ? AND partner_id IS ?`).get(requestedThreadId, req.user.user_id, desk?.who.partnerId ?? null)
     : null;
   if (!thread) {
-    const title = makeThreadTitle(rawMessage || files[0]?.name || '', images.length > 0);
-    const inserted = db.prepare(`INSERT INTO ops_agent_threads (user_id, title) VALUES (?, ?)`).run(req.user.user_id, title);
-    thread = db.prepare(`SELECT id, title, created_at, updated_at FROM ops_agent_threads WHERE id = ?`).get(Number(inserted.lastInsertRowid));
+    const about = formatPage ? `${formatPage.name} file format` : desk?.page === 'format' ? 'Import format' : ruleOf(req.body?.ruleId)?.name;
+    const title = makeThreadTitle([about, (formatPage || desk?.page === 'format') && files[0]?.name || rawMessage || files[0]?.name].filter(Boolean).join(': '), images.length > 0);
+    const inserted = db.prepare(`INSERT INTO ops_agent_threads (user_id, title, rule_id, partner_id, page) VALUES (?, ?, ?, ?, ?)`)
+      .run(req.user.user_id, title, desk ? null : ruleOf(req.body?.ruleId)?.id || null, desk?.who.partnerId ?? null, formatPage ? 'format' : desk?.page ?? null);
+    thread = db.prepare(`SELECT ${OPS_THREAD_COLUMNS} FROM ops_agent_threads WHERE id = ?`).get(Number(inserted.lastInsertRowid));
+  }
+
+  // "Try again" takes the place of the question that got no answer.
+  if (req.body?.retry === true) {
+    const [failed, asked] = db.prepare(`SELECT id, role, text FROM ops_agent_messages WHERE thread_id = ? AND user_id = ? ORDER BY id DESC LIMIT 2`).all(thread.id, req.user.user_id);
+    if (failed?.text === OPS_NO_ANSWER && asked?.role === 'user') db.prepare(`DELETE FROM ops_agent_messages WHERE id IN (?, ?)`).run(failed.id, asked.id);
   }
 
   const dbHistory = db.prepare(`
@@ -9990,6 +10546,10 @@ app.post('/api/assistant/chat', requireAuth, assistantRateLimit, async (req, res
   `).all(thread.id, req.user.user_id).reverse().map(row => {
     // Approvals happen between messages, so tell the model how each one ended.
     const outcomes = parseJsonSafe(row.pending_requests_json, []).map(item => {
+      if (desk) {
+        const asked = item?.id && warehouseAgent.request(item.id, desk.who.partnerId, req.user.user_id);
+        return asked ? `[${asked.toolName}: ${asked.status === 'pending' ? 'waits for their yes' : asked.error || asked.doneText || asked.status}]` : '';
+      }
       const live = item?.id
         ? db.prepare(`SELECT id, tool_name, action_label, status, execution_status FROM agent_action_requests WHERE id = ? AND user_id = ?`).get(item.id, req.user.user_id)
         : null;
@@ -9999,13 +10559,20 @@ app.post('/api/assistant/chat', requireAuth, assistantRateLimit, async (req, res
   });
   const history = dbHistory.length ? dbHistory : cleanAssistantHistory(req.body?.history);
 
-  const currentScreen = cleanAssistantScreen(req.body?.currentScreen);
-  const accountContext = getAssistantAccountContext(req.user);
+  const currentScreen = desk ? desk.page || 'ops-agent' : cleanAssistantScreen(req.body?.currentScreen);
+  const accountContext = desk ? warehouseAgent.context(desk.who, desk) : getAssistantAccountContext(req.user);
   const businessMemories = listOpsMemories(req.user.user_id);
+  const settings = getOpsAgentSettings(req.user.user_id);
   const earlier = files.length || images.length ? { files: [], images: [] } : recallAttachments(thread.id);
   const visibleImages = images.length ? images : earlier.images;
-  const modelContent = buildAssistantModelContent({ message, files, earlierFiles: earlier.files, earlierImageCount: earlier.images.length, history, currentScreen, accountContext, businessMemories });
-  const baseFallback = estimateAssistantRequestUsage(modelContent);
+  // A chat from an export rules page stays about that warehouse, also when it goes on in the main chat.
+  const pageRule = ruleOf(thread.rule_id);
+  const aboutFormat = thread.page === 'format';
+  const rulesPage = pageRule && !aboutFormat && { ruleId: pageRule.id, name: cleanAssistantText(pageRule.name, 80), gets: describeRuleChoice(parseJsonSafe(pageRule.criteria_json, {})) };
+  const fileFormat = formatPage ? { fileFormatPageOf: { ruleId: formatPage.ruleId, name: cleanAssistantText(formatPage.name, 80), format: formatView(formatPage.draft || formatPage.format) } }
+    : pageRule && aboutFormat ? { chatIsAboutFileFormatOf: { ruleId: pageRule.id, name: cleanAssistantText(pageRule.name, 80) } } : null;
+  const modelContent = buildAssistantModelContent({ message, rulesPage, fileFormat, formatPage: desk?.page === 'format', ...(desk ? { describeFile: describeFileForWarehouse } : {}), files, earlierFiles: earlier.files, earlierImageCount: earlier.images.length, history, currentScreen, accountContext, businessMemories, preferences: opsAgentPreferenceNotes(settings) });
+  const baseFallback = estimateAssistantRequestUsage(modelContent, desk ? buildWarehouseFixedContext() : undefined);
   const fallbackUsage = {
     ...baseFallback,
     inputTokens: baseFallback.inputTokens + (visibleImages.length * 1200),
@@ -10014,7 +10581,7 @@ app.post('/api/assistant/chat', requireAuth, assistantRateLimit, async (req, res
   setAssistantUsageHeaders(res, budgetCheck.usage);
   if (!budgetCheck.allowed) {
     return res.status(429).json({
-      error: 'This account has reached its weekly Omnifill Ops Agent budget. The budget resets at the start of next week.',
+      error: 'You have used this week’s Ops Agent budget. It starts again next week.',
       usage: budgetCheck.usage,
     });
   }
@@ -10048,13 +10615,16 @@ app.post('/api/assistant/chat', requireAuth, assistantRateLimit, async (req, res
       flaggedCheck,
       userText: [...history.filter(item => item.role === 'user').map(item => item.text), message, ...files.map(file => file.content), ...earlier.files.map(file => file.content)].join('\n'),
       files: files.length ? files : earlier.files,
+      desk,
+      formatPage,
+      settings,
     });
 
     if (result.flagged) {
       db.prepare(`DELETE FROM ops_agent_messages WHERE id = ? AND user_id = ?`).run(Number(userMessage.lastInsertRowid), req.user.user_id);
       setAssistantUsageHeaders(res, recordAssistantTokenUsage(req.user.user_id, result.tokenUsage));
       return res.status(400).json({
-        error: 'Omnifill Ops Agent can only help with Omnifill operations and dashboard workflow requests.',
+        error: 'Ops Agent can only help with your orders and your Omnifill dashboard.',
       });
     }
     if (files.length || images.length) rememberAttachments(thread.id, files, images);
@@ -10073,9 +10643,10 @@ app.post('/api/assistant/chat', requireAuth, assistantRateLimit, async (req, res
       JSON.stringify(result.reply.suggestions || []),
     );
     db.prepare(`UPDATE ops_agent_threads SET updated_at = datetime('now') WHERE id = ?`).run(thread.id);
-    const updatedThread = db.prepare(`SELECT id, title, created_at, updated_at FROM ops_agent_threads WHERE id = ?`).get(thread.id);
+    const updatedThread = db.prepare(`SELECT ${OPS_THREAD_COLUMNS} FROM ops_agent_threads WHERE id = ?`).get(thread.id);
 
     const usage = recordAssistantTokenUsage(req.user.user_id, result.tokenUsage);
+    if (!desk) billing.countMessage(req.user.user_id);
     setAssistantUsageHeaders(res, usage);
     res.json({
       thread: serializeOpsThread(updatedThread || thread),
@@ -10083,6 +10654,7 @@ app.post('/api/assistant/chat', requireAuth, assistantRateLimit, async (req, res
       toolCalls: result.toolCalls || [],
       pendingRequests: result.pendingRequests || [],
       executedActions: result.executedActions || [],
+      ...((desk || formatPage)?.drafts.length ? { formatDraft: (desk || formatPage).drafts.at(-1) } : {}),
       memoriesUpdated: !!result.memoriesUpdated,
       memories: result.memoriesUpdated ? listOpsMemories(req.user.user_id) : undefined,
       usage,
@@ -10090,7 +10662,9 @@ app.post('/api/assistant/chat', requireAuth, assistantRateLimit, async (req, res
   } catch (err) {
     setAssistantUsageHeaders(res, getAssistantWeeklyUsage(req.user.user_id));
     console.error('Ops Agent request failed:', err.status || '', err.message || err);
-    res.status(502).json({ error: 'Omnifill Ops Agent could not answer right now. Try again in a moment.' });
+    // Kept in the chat, so the question does not stand there without an answer after a reload.
+    db.prepare(`INSERT INTO ops_agent_messages (thread_id, user_id, role, text) VALUES (?, ?, 'assistant', ?)`).run(thread.id, req.user.user_id, OPS_NO_ANSWER);
+    res.status(502).json({ error: OPS_NO_ANSWER, retry: true, thread: serializeOpsThread(thread) });
   }
 });
 
@@ -11270,6 +11844,30 @@ const DEFAULT_EXPORT_MAPPING = [
   { header: 'ItemName', field: 'product_name' },
   { header: 'Quantity', field: 'quantity' },
 ];
+const WAREHOUSE_FORMAT_FIELDS = Object.keys(EXPORT_FIELDS).filter(key => !WAREHOUSE_HIDDEN_FIELDS.includes(key));
+// The Ops Agent of the warehouse side. Its routes are with the warehouse workspace.
+const fileFormatTool = formatTool({
+  name:'omnifill_set_file_format', description:'Set the file format of one warehouse of the user.', fields:Object.keys(EXPORT_FIELDS),
+  properties:{ ruleId:{ type:'integer', description:'The export rule ID of the warehouse' } }, required:['ruleId'],
+});
+const warehouseAgent = createWarehouseAgent({
+  db, fields:WAREHOUSE_FORMAT_FIELDS,
+  warehouse:{
+    orders:partnerId => warehouseBatches(partnerId).flatMap(batch => batch.orders).filter(order => order.latest),
+    batches:partnerId => warehouseBatches(partnerId).map(warehouseBatchView),
+    incoming:warehouseIncoming,
+    clients:partnerId => {
+      const names = warehouseClientNames(partnerId);
+      return getPartnerClientRows(partnerId).filter(row => row.status !== 'revoked').map(row => ({ name:names.get(row.user_id) || row.email, status:row.status === 'active' ? 'connected' : 'invited' }));
+    },
+    format:partnerId => { const saved = warehouseFormatOf(partnerId); return { ...saved, columns:saved.columns || DEFAULT_EXPORT_MAPPING }; },
+    saveFormat:saveWarehouseFormat,
+    ship:(who, orders, undo) => shipWarehouseOrders(who.partnerId, who.userId, orders, undo),
+    report:(who, body) => reportWarehouseProblem(who.partnerId, who.userId, body),
+  },
+});
+const warehouseResponseSchema = buildAssistantResponseSchema(warehouseAgent.screens, []);
+
 const NO_PRODUCTS_SELECTED = '__NONE__';
 const NO_SOURCES_SELECTED = '__NONE__';
 const NO_COUNTRIES_SELECTED = '__NONE__';
@@ -11287,20 +11885,25 @@ const parseJson = (value, fallback) => {
 };
 
 const normalizeCsvExportMapping = mapping => {
-  if (!Array.isArray(mapping) || !mapping.length) throw new Error('Add at least one CSV column');
-  if (mapping.length > 100) throw new Error('CSV formats can contain up to 100 columns');
-  const normalized = mapping.map(row => ({
-    header: String(row?.header || EXPORT_FIELDS[row?.field]?.label || row?.field || '').trim().slice(0, 120),
-    field: EXPORT_FIELDS[row?.field] ? row.field : 'order_id',
-  })).filter(row => row.header);
-  if (!normalized.length) throw new Error('Add at least one named CSV column');
-  return normalized;
+  if (!Array.isArray(mapping)) throw new Error('Add at least one column.');
+  // The API may leave out a name: the column is then called like what goes in it.
+  return normalizeFileFormat(mapping.map(row => ({
+    ...row,
+    header: String(row?.header || EXPORT_FIELDS[row?.field]?.label || row?.field || '').trim(),
+    field: row?.field === FIXED || EXPORT_FIELDS[row?.field] ? row.field : 'order_id',
+  })).filter(row => row.header), Object.keys(EXPORT_FIELDS));
+};
+const readSeparator = value => {
+  if (value === undefined || value === null) return null;
+  if (!SEPARATORS[value]) throw new Error('Choose comma, semicolon, tab or pipe.');
+  return value;
 };
 
 const csvExportFormatFromRow = row => ({
   id: row.id,
   name: row.name,
   mapping: parseJson(row.mapping_json, DEFAULT_EXPORT_MAPPING),
+  separator: row.separator || 'comma',
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });
@@ -11332,6 +11935,7 @@ const normalizeExportRulePayload = (body = {}) => {
       excludeRouted: criteria.excludeRouted !== false,
       minQuantity: Number(criteria.minQuantity) > 0 ? Number(criteria.minQuantity) : '',
       maxQuantity: Number(criteria.maxQuantity) > 0 ? Number(criteria.maxQuantity) : '',
+      ...readFilters(criteria),
       requireProduct: criteria.requireProduct === true,
       requireShippingAddress: criteria.requireShippingAddress === true,
       datePreset: ['today', 'last7', 'last30', 'custom'].includes(String(criteria.datePreset || '')) ? String(criteria.datePreset) : '',
@@ -11341,15 +11945,33 @@ const normalizeExportRulePayload = (body = {}) => {
     mapping: Array.isArray(body.mapping) && body.mapping.length
       ? normalizeCsvExportMapping(body.mapping)
       : DEFAULT_EXPORT_MAPPING,
+    // Null keeps the saved one.
+    separator: readSeparator(body.separator),
   };
   if (normalized.criteria.datePreset === 'custom' && normalized.criteria.dateFrom && normalized.criteria.dateTo && normalized.criteria.dateFrom > normalized.criteria.dateTo) {
     throw new Error('The From date must be before or the same as the Through date');
   }
   if (!normalized.name) throw new Error('Rule name is required');
+  // The default warehouse takes everything nobody else takes, so it cannot also choose.
+  if (criteria.takesRest === true && !normalized.criteria.allOrders && !choosesOrders(normalized)) normalized.criteria.takesRest = true;
   return normalized;
 };
 
+// The other rules that get an order before this one does.
+const rulesBefore = row => {
+  const connected = ({ user_id:userId, partner_id:partnerId }) => (partnerId && activeWarehouseLink(userId, partnerId) ? partnerId : null);
+  const others = db.prepare(`SELECT * FROM export_rules WHERE user_id = ? AND id != ? AND active = 1`).all(row.user_id, row.id).map(other => ({
+    id:other.id, active:true, criteria:parseJson(other.criteria_json, {}), mapping:parseJson(other.mapping_json, DEFAULT_EXPORT_MAPPING),
+    partnerId:connected(other), sftpConnectionId:other.sftp_connection_id, sftpAutoPush:!!other.sftp_auto_push,
+    shipbobConnectionId:other.shipbob_connection_id, shipbobAutoPush:!!other.shipbob_auto_push,
+  }));
+  const rule = { id:row.id, criteria:parseJson(row.criteria_json, {}), partnerId:connected(row) };
+  if (rule.criteria.allOrders === true) return [];
+  return shippingRulesFrom(others).filter(other => other.criteria?.allOrders !== true && comesBefore(other, rule));
+};
+
 const exportRuleFromRow = row => {
+  const criteria = parseJson(row.criteria_json, {});
   const warehouse = row.partner_id ? activeWarehouseLink(row.user_id, row.partner_id) : null;
   const warehouseFormat = parseJson(warehouse?.format_json, null);
   return {
@@ -11357,11 +11979,16 @@ const exportRuleFromRow = row => {
     name: row.name,
     destination: row.destination,
     active: !!row.active,
-    criteria: parseJson(row.criteria_json, {}),
+    criteria,
+    [OTHERS]: rulesBefore(row),
     mapping: warehouseFormat || parseJson(row.mapping_json, DEFAULT_EXPORT_MAPPING),
+    separator: (warehouseFormat ? warehouse.format_separator : row.format_separator) || 'comma',
     partnerId: warehouse?.id || null,
     partnerName: warehouse?.name || '',
+    partnerLogo: partnerLogo(warehouse?.id),
     partnerFormat: !!warehouseFormat,
+    partnerReceives: !!warehouse && billing.warehouseCovers(warehouse.id),
+    partnerAutoSend: !!warehouse && !!row.partner_auto_send,
     sftpConnectionId: row.sftp_connection_id || null,
     sftpAutoPush: !!row.sftp_auto_push,
     sftpLastPushedAt: row.sftp_last_pushed_at,
@@ -11381,8 +12008,8 @@ const exportRulesHaveLegacyHostedToken = db.prepare(`PRAGMA table_info(export_ru
 const insertExportRule = (userId, rule) => {
   if (exportRulesHaveLegacyHostedToken) {
     return db.prepare(`
-      INSERT INTO export_rules (user_id, name, destination, active, criteria_json, mapping_json, hosted_token)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO export_rules (user_id, name, destination, active, criteria_json, mapping_json, format_separator, hosted_token)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       userId,
       rule.name,
@@ -11390,13 +12017,14 @@ const insertExportRule = (userId, rule) => {
       rule.active,
       JSON.stringify(rule.criteria),
       JSON.stringify(rule.mapping),
+      rule.separator || null,
       `removed-new-${randomBytes(16).toString('hex')}`,
     );
   }
   return db.prepare(`
-    INSERT INTO export_rules (user_id, name, destination, active, criteria_json, mapping_json)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `).run(userId, rule.name, rule.destination, rule.active, JSON.stringify(rule.criteria), JSON.stringify(rule.mapping));
+    INSERT INTO export_rules (user_id, name, destination, active, criteria_json, mapping_json, format_separator)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(userId, rule.name, rule.destination, rule.active, JSON.stringify(rule.criteria), JSON.stringify(rule.mapping), rule.separator || null);
 };
 
 const ensureAllOrdersExportRule = userId => {
@@ -11907,9 +12535,9 @@ const sendEmailExportScheduleNow = async (scheduleRow, opts = {}) => {
     ? new Set(opts.orderIds.map(String))
     : null;
   await checkRefundsBeforeExport(scheduleRow.user_id);
-  const orders = selectRuleOrders(scheduleRow.user_id, rule).rows
-    .filter(order => !opts.requireVerifiedAddress || orderHasCurrentVerifiedAddress(order))
-    .filter(order => !onlyOrderIds || onlyOrderIds.has(String(order.id)));
+  const orders = selectRuleOrders(scheduleRow.user_id, rule, {
+    keep:order => (!opts.requireVerifiedAddress || orderHasCurrentVerifiedAddress(order)) && (!onlyOrderIds || onlyOrderIds.has(String(order.id))),
+  }).rows;
   if (!orders.length && !schedule.includeEmpty) {
     updateEmailExportScheduleAfterAttempt(schedule, { sent: false, advance: opts.advanceSchedule !== false });
     logFulfillmentEvent({ userId:scheduleRow.user_id, ruleId:rule.id, provider:'gmail', status:'skipped', rowCount:0, message:'No matching paid orders to email.' });
@@ -11978,7 +12606,10 @@ const getExportOrders = userId => db.prepare(`
     p.hs_code AS product_hs_code,
     p.country_of_origin AS product_country_of_origin,
     p.net_weight_kg AS product_net_weight_kg,
-    p.gross_weight_kg AS product_gross_weight_kg
+    p.gross_weight_kg AS product_gross_weight_kg,
+    SUM(oi.quantity) OVER (PARTITION BY o.id) AS order_item_count,
+    CASE WHEN COUNT(COALESCE(p.gross_weight_kg, p.net_weight_kg)) OVER (PARTITION BY o.id) = COUNT(*) OVER (PARTITION BY o.id)
+      THEN SUM(COALESCE(p.gross_weight_kg, p.net_weight_kg) * oi.quantity) OVER (PARTITION BY o.id) END AS order_weight_kg
   FROM orders o
   JOIN order_items oi ON oi.order_id = o.id AND oi.user_id = o.user_id
   LEFT JOIN products p ON p.id = oi.product_id AND p.user_id = oi.user_id
@@ -12031,7 +12662,6 @@ const orderMatchesExportDate = (order, criteria) => {
 // which of these are ready.
 const orderMatchesExportRule = (order, rule) => {
   const c = rule.criteria || {};
-  const qty = Number(order.item_quantity || order.qty || 0);
   if (order.status === 'ignored') return false;
   if (!orderMatchesExportDate(order, c)) return false;
   if (Array.isArray(c.productIds) && c.productIds.includes(NO_PRODUCTS_SELECTED)) return false;
@@ -12043,8 +12673,7 @@ const orderMatchesExportRule = (order, rule) => {
     if (c.states.includes(NO_US_STATES_SELECTED)) return false;
     if (c.states.length && !c.states.includes(normalizeUsStateCode(order.state))) return false;
   }
-  if (Number(c.minQuantity) > 0 && qty < Number(c.minQuantity)) return false;
-  if (Number(c.maxQuantity) > 0 && qty > Number(c.maxQuantity)) return false;
+  if (!fitsFilters(order, c)) return false;
   if (c.requireProduct === true && !(order.item_product_id || order.product_id)) return false;
   if (c.requireShippingAddress === true && ![
     [order.first_name, order.last_name].filter(Boolean).join(' '),
@@ -12084,22 +12713,37 @@ const clearOrderSends = (userId, orderIds) => {
   }
 };
 
-// The one place that decides what goes into a file for a destination.
+// On the free plan only so many orders go out a month. The oldest go first, the others wait.
+// An order this receiver already got, or that already counted, does not need room.
+const keepWithinPlan = (userId, rule, selection) => {
+  const user = planUser(userId);
+  const room = user && billing.sendRoom(user, getSubscription(user.email), rule.partnerId);
+  if (!room) return { ...selection, overLimit:0 };
+  const sent = new Set(selection.alreadySentIds);
+  const wanting = [...new Map(selection.rows.map(row => [row.id, row])).values()]
+    .filter(row => !sent.has(row.id) && !room.counted(row.id))
+    .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+  const waiting = new Set(wanting.slice(room.left).map(row => row.id));
+  return { ...selection, rows:selection.rows.filter(row => !waiting.has(row.id)), overLimit:waiting.size };
+};
+const overLimitText = count => `${count === 1 ? '1 order waits' : `${count} orders wait`}: you have sent the ${FREE_ORDER_LIMIT} free orders of this month. Move to Omnifill Business under Settings, Plan to send more now.`;
+
+// The one place that decides what goes into a file for a destination. keep(row) narrows
+// the orders before the plan's limit is applied.
 const selectRuleOrders = (userId, rule, opts = {}) => {
   const rules = opts.rules || exportRulesForUser(userId);
   const rows = opts.rows || getExportOrders(userId);
   const shipping = isShippingRule(rule, rules);
   const select = shipping ? selectShippingRows : selectListRows;
-  return {
-    shipping,
-    ...select({
-      rows,
-      rule,
-      sends:opts.sends || orderSendsForUser(userId),
-      matches:orderMatchesExportRule,
-      includeSent:opts.includeSent === true,
-    }),
-  };
+  const selection = select({
+    rows,
+    rule,
+    sends:opts.sends || orderSendsForUser(userId),
+    matches:orderMatchesExportRule,
+    includeSent:opts.includeSent === true,
+  });
+  if (opts.keep) selection.rows = selection.rows.filter(opts.keep);
+  return { shipping, ...(shipping ? keepWithinPlan(userId, rule, selection) : { ...selection, overLimit:0 }) };
 };
 
 // Runs once: fills the memory of every export from the files it made before
@@ -12145,6 +12789,16 @@ const backfillOrderSends = () => {
 };
 backfillOrderSends();
 
+// Runs once: orders sent outside Omnifill before they were counted. The row of user 0 says it is done.
+if (!db.prepare(`SELECT 1 FROM warehouse_orders WHERE partner_id = 0 AND user_id = 0`).get()) {
+  db.exec(`
+    INSERT OR IGNORE INTO warehouse_orders (partner_id, user_id, order_id, month, covered)
+    SELECT 0, s.user_id, s.order_id, strftime('%Y-%m', MIN(s.sent_at)), 0 FROM order_sends s
+    LEFT JOIN export_rules r ON r.id = s.rule_id WHERE s.shipping = 1 AND r.partner_id IS NULL GROUP BY s.user_id, s.order_id;
+    INSERT INTO warehouse_orders (partner_id, user_id, order_id, month, covered) VALUES (0, 0, 'counted', '', 1);
+  `);
+}
+
 // Older versions put orders that were on hold into a file without marking them as sent.
 // An order whose every part is in a sent file is sent, unless somebody put it on hold since.
 const settleSentHolds = () => {
@@ -12171,8 +12825,9 @@ settleSentHolds();
 const countSelectedOrders = selection => new Set(selection.rows.map(row => row.id)).size;
 
 // Records what was handed over. An order counts as sent once no other
-// destination still needs a part of it.
-const recordRuleSend = (userId, rule, sentRows) => {
+// destination still needs a part of it. byHand: the seller only marked them as sent, so
+// nothing went through Omnifill and they do not count on the seller's plan.
+const recordRuleSend = (userId, rule, sentRows, { byHand = false } = {}) => {
   const rules = exportRulesForUser(userId);
   if (!sentRows.length) return { marked:false, waitingOrderIds:[] };
   const shipping = isShippingRule(rule, rules);
@@ -12185,6 +12840,8 @@ const recordRuleSend = (userId, rule, sentRows) => {
   `);
   const markSent = db.prepare(`UPDATE orders SET status = 'routed', status_raw = 'routed', updated_at = datetime('now') WHERE id = ? AND user_id = ? AND status = 'paid'`);
   const forgetShipment = db.prepare(`DELETE FROM order_shipments WHERE user_id = ? AND order_id = ? AND rule_id = ?`);
+  const partnerId = db.prepare(`SELECT partner_id FROM export_rules WHERE id = ? AND user_id = ?`).get(rule.id, userId)?.partner_id;
+  const sentOrderIds = [];
   const waitingOrderIds = [];
   for (const [orderId, rows] of groupRowsByOrder(sentRows)) {
     forgetShipment.run(userId, orderId, rule.id);
@@ -12195,6 +12852,7 @@ const recordRuleSend = (userId, rule, sentRows) => {
     ]);
     saveSend.run(userId, orderId, rule.id, shipping ? 1 : 0, JSON.stringify([...ownKeys]));
     if (!shipping) continue;
+    sentOrderIds.push(orderId);
     const sentKeys = new Set([...previous.flatMap(send => send.itemKeys), ...ownKeys]);
     if (hasUnsentItems({ orderRows:allRows.get(orderId) || rows, sentKeys, shippingRules, matches:orderMatchesExportRule })) {
       waitingOrderIds.push(orderId);
@@ -12202,6 +12860,8 @@ const recordRuleSend = (userId, rule, sentRows) => {
       markSent.run(orderId, userId);
     }
   }
+  const receiver = partnerId && activeWarehouseLink(userId, partnerId) ? partnerId : 0;
+  if (receiver || !byHand) billing.recordOrders(receiver, userId, sentOrderIds);
   return { marked:true, waitingOrderIds };
 };
 
@@ -12224,10 +12884,10 @@ const safeInvoiceArchiveName = value => String(value || '')
 const invoiceBatchForExportRule = (userId, rule) => {
   const settingsRow = db.prepare(`SELECT invoice_settings_json FROM users WHERE id = ?`).get(userId);
   const profile = publicInvoiceSettings(settingsRow?.invoice_settings_json);
-  const matchedRows = getExportOrders(userId).filter(order =>
+  const matchedRows = [...groupRowsByOrder(getExportOrders(userId)).values()].flatMap(lines => lines.filter(order =>
     ['paid', 'routed'].includes(String(order.status || '').toLowerCase())
-    && orderMatchesExportRule(order, rule)
-  );
+    && orderMatchesExportRule(order, rule) && lineBelongs(order, lines, rule, orderMatchesExportRule)
+  ));
   const grouped = new Map();
   for (const row of matchedRows) {
     const entry = grouped.get(row.id) || { order:row, rows:[] };
@@ -12325,16 +12985,16 @@ const routeSummaryForOrders = (userId, orderIds) => {
   const rules = shippingRulesFrom(exportRulesForUser(userId));
   const summary = new Map();
   if (!rules.length) return summary;
-  for (const order of getExportOrders(userId)) {
-    if (!scopedIds.has(order.id)) continue;
-    for (const rule of rules) {
-      if (!orderMatchesExportRule(order, rule)) continue;
+  const rowsByOrder = groupRowsByOrder(getExportOrders(userId).filter(row => scopedIds.has(row.id)));
+  for (const order of [...rowsByOrder.values()].flat()) {
+    for (const rule of warehousesForLine(order, rules, orderMatchesExportRule, rowsByOrder.get(order.id))) {
       const current = summary.get(order.id) || new Map();
       if (!current.has(rule.id)) {
         current.set(rule.id, {
           ruleId: rule.id,
           name: rule.name || rule.destination || `Rule ${rule.id}`,
           destination: rule.destination || rule.name || `Rule ${rule.id}`,
+          logo: rule.partnerLogo,
           provider: fulfillmentProviderForRule(rule),
           countries: Array.isArray(rule.criteria?.countries)
             ? rule.criteria.countries.filter(value => value && value !== NO_COUNTRIES_SELECTED)
@@ -12550,14 +13210,14 @@ const FULFILLMENT_STATUS_BY_STATE = { ignored:'ignored', sent:'sent', review:'ne
 const sentToByOrder = userId => {
   const byOrder = new Map();
   const rows = db.prepare(`
-    SELECT os.order_id, os.shipping, os.sent_at, er.name, er.destination
+    SELECT os.order_id, os.shipping, os.sent_at, er.name, er.destination, er.partner_id
     FROM order_sends os
     LEFT JOIN export_rules er ON er.id = os.rule_id AND er.user_id = os.user_id
     WHERE os.user_id = ? AND os.shipping = 1 ORDER BY os.sent_at
   `).all(userId);
   for (const row of rows) {
     if (!byOrder.has(row.order_id)) byOrder.set(row.order_id, []);
-    byOrder.get(row.order_id).push({ name:row.destination || row.name || 'Deleted warehouse', sentAt:row.sent_at });
+    byOrder.get(row.order_id).push({ name:row.destination || row.name || 'Deleted warehouse', logo:partnerLogo(row.partner_id), sentAt:row.sent_at });
   }
   return byOrder;
 };
@@ -12570,8 +13230,8 @@ const attachFulfillmentRoutingToOrders = (orders, userId) => {
   const refundsByOrder = refunds.forOrders(userId);
   const shipments = new Map();
   for (const row of db.prepare(`
-    SELECT s.order_id, s.shipped_at, s.carrier, s.tracking, p.name FROM order_shipments s LEFT JOIN partners p ON p.id = s.partner_id WHERE s.user_id = ?
-  `).all(userId)) shipments.set(row.order_id, [...(shipments.get(row.order_id) || []), { name:row.name || 'The warehouse', shippedAt:row.shipped_at, carrier:row.carrier || '', tracking:row.tracking || '' }]);
+    SELECT s.order_id, s.partner_id, s.shipped_at, s.carrier, s.tracking, p.name FROM order_shipments s LEFT JOIN partners p ON p.id = s.partner_id WHERE s.user_id = ?
+  `).all(userId)) shipments.set(row.order_id, [...(shipments.get(row.order_id) || []), { name:row.name || 'The warehouse', logo:partnerLogo(row.partner_id), shippedAt:row.shipped_at, carrier:row.carrier || '', tracking:row.tracking || '' }]);
   const shippingRules = shippingRulesFrom(exportRulesForUser(userId));
   const rowsByOrder = groupRowsByOrder(getExportOrders(userId));
   return orders.map(order => {
@@ -12610,22 +13270,27 @@ const attachFulfillmentRoutingToOrders = (orders, userId) => {
   });
 };
 
-const csvEscape = value => {
+const csvEscape = (value, separator = ',') => {
   const s = String(value ?? '');
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  return /["\n\r]/.test(s) || s.includes(separator) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
 const buildExportTable = (rule, orders) => {
   const mapping = Array.isArray(rule.mapping) && rule.mapping.length ? rule.mapping : DEFAULT_EXPORT_MAPPING;
   return {
     columns: mapping.map(row => row.header || EXPORT_FIELDS[row.field]?.label || row.field),
-    rows: orders.map(order => mapping.map(row => EXPORT_FIELDS[row.field]?.value(order) ?? '')),
+    rows: orders.map(order => mapping.map(row => {
+      if (row.field === FIXED) return row.value || '';
+      const value = EXPORT_FIELDS[row.field]?.value(order) ?? '';
+      return row.format ? formatDate(value, row.format) : value;
+    })),
   };
 };
 
 const buildExportCsv = (rule, orders) => {
   const { columns, rows } = buildExportTable(rule, orders);
-  return withUtf8Bom([columns, ...rows].map(row => row.map(csvEscape).join(',')).join('\n'));
+  const separator = SEPARATORS[rule.separator] || ',';
+  return withUtf8Bom([columns, ...rows].map(row => row.map(value => csvEscape(value, separator)).join(separator)).join('\n'));
 };
 
 const buildExportFilename = (rule, connection = null) => {
@@ -12640,7 +13305,7 @@ const buildTestPingFilename = (rule, provider) => {
 };
 
 const buildTestPingCsv = ({ provider, rule, user }) => withUtf8Bom([
-  ['test_marker', 'provider', 'rule_id', 'destination', 'sent_at', 'message'].map(csvEscape).join(','),
+  ['test_marker', 'provider', 'rule_id', 'destination', 'sent_at', 'message'].map(value => csvEscape(value)).join(','),
   [
     'OMNIFILL TEST PING - DO NOT FULFILL',
     provider,
@@ -12648,7 +13313,7 @@ const buildTestPingCsv = ({ provider, rule, user }) => withUtf8Bom([
     rule.destination || rule.name || '',
     new Date().toISOString(),
     `This is a connectivity test from Omnifill for ${user?.email || 'an Omnifill user'}. No customer order or shipment should be created.`,
-  ].map(csvEscape).join(','),
+  ].map(value => csvEscape(value)).join(','),
 ].join('\n'));
 
 const logFulfillmentEvent = ({ userId, ruleId = null, provider, status, rowCount = 0, orderIds = [], message = '', externalRef = '' }) => {
@@ -12708,8 +13373,7 @@ const uploadRuleCsvToSftp = async (userId, ruleId, opts = {}) => {
   const connection = parseSftpConnection(connectionRow);
   if (!connection.active) throw new Error('SFTP connection is disabled');
   await checkRefundsBeforeExport(userId);
-  const orders = selectRuleOrders(userId, rule).rows
-    .filter(order => !opts.requireVerifiedAddress || orderHasCurrentVerifiedAddress(order));
+  const orders = selectRuleOrders(userId, rule, { keep:order => !opts.requireVerifiedAddress || orderHasCurrentVerifiedAddress(order) }).rows;
   if (!orders.length && opts.skipEmpty !== false) {
     logFulfillmentEvent({ userId, ruleId: rule.id, provider:'sftp', status:'skipped', rowCount:0, message:'No matching paid orders to push.' });
     return { ok: true, skipped: true, rowCount: 0, filename: null };
@@ -12871,8 +13535,7 @@ const sendRuleOrdersToShipBob = async (userId, ruleId, opts = {}) => {
   const connection = parseShipBobConnection(connectionRow);
   if (!connection.active) throw new Error('ShipBob connection is disabled');
   await checkRefundsBeforeExport(userId);
-  const orders = selectRuleOrders(userId, rule).rows
-    .filter(order => !opts.requireVerifiedAddress || orderHasCurrentVerifiedAddress(order));
+  const orders = selectRuleOrders(userId, rule, { keep:order => !opts.requireVerifiedAddress || orderHasCurrentVerifiedAddress(order) }).rows;
   if (!orders.length && opts.skipEmpty !== false) {
     logFulfillmentEvent({ userId, ruleId: rule.id, provider:'shipbob', status:'skipped', rowCount:0, message:'No matching paid orders to send.' });
     return { ok: true, skipped: true, rowCount: 0, externalRefs: [] };
@@ -12986,6 +13649,7 @@ const runAutoFulfillmentForUser = async (userId, opts = {}) => {
   }
   await runAutoSftpForUser(userId);
   await runAutoShipBobForUser(userId);
+  await runAutoPartnerSendsForUser(userId);
   await runAutoEmailExportsForUser(userId, opts);
 };
 
@@ -13065,31 +13729,36 @@ const queueAutoFulfillmentForImportedOrders = (userId, newOrderIds = []) => {
 
 const importNormalizedOrdersForUser = (user, normalized) => {
   const userId = user.user_id;
-  const orderLimit = makeOrderLimitTracker(user);
   const newOrderIds = [];
-  const importOptions = { ...orderLimit, onInsertedOrderId: orderId => newOrderIds.push(orderId) };
+  const importOptions = { onInsertedOrderId: orderId => newOrderIds.push(orderId) };
   let inserted = 0;
-  let limited = false;
   for (const order of normalized) {
     const result = saveImportedOrder(userId, {
       ...order,
       productId: order.productId || order.product_id || findProductIdForRawName(userId, order.product),
     }, importOptions);
-    if (result === 'limit') { limited = true; break; }
     if (result) inserted++;
   }
   return {
     inserted,
     total: normalized.length,
-    limited,
     newOrderIds,
-    limitBody: limited ? orderLimit.limitResponse(inserted, normalized.length) : null,
   };
+};
+
+// A known order that was refunded or cancelled is left to the refund check, which never hides a sent one.
+const withoutKnownRefunds = (userId, source, orders) => orders.filter(order => (
+  order.status !== 'ignored' || !existingOrderByProviderId.get(userId, source, order.sourceId)
+));
+
+const SHOP_FIRST_SYNC_DAYS = 60;
+const shopSyncStart = (lastSyncedAt, force) => {
+  const last = force ? null : parseStoredUtcDate(lastSyncedAt);
+  return last && new Date(last.getTime() - 3600 * 1000);
 };
 
 const completeSourceSyncImport = async (user, source, importResult, extra = {}) => {
   await checkRefunds(user.user_id, { sources:[source] });
-  if (importResult.limited) throwSourceSyncHttpError(402, importResult.limitBody);
   if (importResult.newOrderIds?.length) queueAutoFulfillmentForImportedOrders(user.user_id, importResult.newOrderIds);
   return { inserted: importResult.inserted, total: importResult.total, ...extra };
 };
@@ -13189,24 +13858,18 @@ const syncPayPalOrdersForUser = async (user, body = {}) => {
 
 const syncShopifyOrdersForUser = async (user, { force = false } = {}) => {
   const row = db.prepare(`SELECT shopify_access_token, shopify_shop, shopify_last_synced_at FROM users WHERE id = ?`).get(user.user_id);
-  const accessToken = decryptSecret(row?.shopify_access_token);
-  if (!accessToken || !row?.shopify_shop) throwSourceSyncHttpError(400, 'Shopify store not connected');
+  if (!row?.shopify_access_token || !row.shopify_shop) throwSourceSyncHttpError(400, 'Shopify store not connected');
 
-  let createdFilter = '';
-  const lastSyncedAt = force ? null : parseStoredUtcDate(row.shopify_last_synced_at);
-  if (lastSyncedAt) {
-    createdFilter = `&created_at_min=${encodeURIComponent(new Date(lastSyncedAt.getTime() - 3600 * 1000).toISOString())}`;
+  const startedAt = sqliteDateTime(new Date());
+  let orders;
+  try {
+    // Changed since, not created since: an order can be paid days after it was placed.
+    orders = await shopifyOrdersSince(user.user_id, row.shopify_shop, shopSyncStart(row.shopify_last_synced_at, force));
+  } catch (error) {
+    throwSourceSyncHttpError(502, error.message);
   }
-
-  const path = `/admin/api/${SHOPIFY_API_VERSION}/orders.json?status=any&limit=250${createdFilter}`;
-  const { status, data } = await shopifyGet(row.shopify_shop, accessToken, path);
-  if (status !== 200) {
-    throwSourceSyncHttpError(502, data?.errors || data?.error || `Shopify error ${status}`);
-  }
-
-  const normalized = (data.orders || []).map(normalizeShopifyOrder);
-  const importResult = importNormalizedOrdersForUser(user, normalized);
-  db.prepare(`UPDATE users SET shopify_last_synced_at = datetime('now') WHERE id = ?`).run(user.user_id);
+  const importResult = importNormalizedOrdersForUser(user, withoutKnownRefunds(user.user_id, 'shopify', orders.map(normalizeShopifyOrder)));
+  db.prepare(`UPDATE users SET shopify_last_synced_at = ? WHERE id = ?`).run(startedAt, user.user_id);
   return completeSourceSyncImport(user, 'shopify', importResult);
 };
 
@@ -13215,24 +13878,31 @@ const syncWooCommerceOrdersForUser = async (user, { force = false } = {}) => {
     SELECT woocommerce_consumer_key, woocommerce_consumer_secret, woocommerce_store_url, woocommerce_last_synced_at
     FROM users WHERE id = ?
   `).get(user.user_id);
-  const key = decryptSecret(row?.woocommerce_consumer_key);
-  const secret = decryptSecret(row?.woocommerce_consumer_secret);
-  if (!key || !secret || !row?.woocommerce_store_url) throwSourceSyncHttpError(400, 'WooCommerce store not connected');
+  const store = {
+    storeUrl:row?.woocommerce_store_url,
+    key:decryptSecret(row?.woocommerce_consumer_key),
+    secret:decryptSecret(row?.woocommerce_consumer_secret),
+  };
+  if (!store.key || !store.secret || !store.storeUrl) throwSourceSyncHttpError(400, 'WooCommerce store not connected');
 
-  let after = '';
-  const lastSyncedAt = force ? null : parseStoredUtcDate(row.woocommerce_last_synced_at);
-  if (lastSyncedAt) {
-    after = `&after=${encodeURIComponent(new Date(lastSyncedAt.getTime() - 3600 * 1000).toISOString())}`;
+  const startedAt = sqliteDateTime(new Date());
+  const since = shopSyncStart(row.woocommerce_last_synced_at, force);
+  const gmt = date => date.toISOString().slice(0, 19);
+  let orders;
+  try {
+    orders = since
+      ? await woocommerceOrders(store, { status:'any', modified_after:gmt(since) })
+      // The first time: everything still waiting to ship, however old, and all recent orders.
+      : [
+          ...await woocommerceOrders(store, { status:'processing' }),
+          ...await woocommerceOrders(store, { status:'any', after:gmt(new Date(Date.now() - SHOP_FIRST_SYNC_DAYS * 24 * 3600 * 1000)) }),
+        ];
+  } catch (error) {
+    throwSourceSyncHttpError(502, error.message);
   }
-
-  const { status, data } = await woocommerceGet(row.woocommerce_store_url, key, secret, `/wp-json/wc/v3/orders?per_page=100&page=1&status=any${after}`);
-  if (status !== 200 || !Array.isArray(data)) {
-    throwSourceSyncHttpError(502, data?.message || `WooCommerce error ${status}`);
-  }
-
-  const normalized = data.map(normalizeWooCommerceOrder);
-  const importResult = importNormalizedOrdersForUser(user, normalized);
-  db.prepare(`UPDATE users SET woocommerce_last_synced_at = datetime('now') WHERE id = ?`).run(user.user_id);
+  const unique = [...new Map(orders.map(order => [order.id, order])).values()];
+  const importResult = importNormalizedOrdersForUser(user, withoutKnownRefunds(user.user_id, 'woocommerce', unique.map(normalizeWooCommerceOrder)));
+  db.prepare(`UPDATE users SET woocommerce_last_synced_at = ? WHERE id = ?`).run(startedAt, user.user_id);
   return completeSourceSyncImport(user, 'woocommerce', importResult);
 };
 
@@ -13295,7 +13965,6 @@ const syncAdobeCommerceOrdersForUser = async (user, { connectionId = null, force
 };
 
 // How each store is asked for the refunds and cancellations since a moment in time.
-const REFUND_PAGE_LIMIT = 40;
 const refundReaders = {
   stripe:async ({ userId, since }) => {
     const apiKey = decryptSecret(db.prepare(`SELECT stripe_access_token FROM users WHERE id = ?`).get(userId)?.stripe_access_token);
@@ -13314,37 +13983,16 @@ const refundReaders = {
   },
   shopify:async ({ userId, since }) => {
     const row = db.prepare(`SELECT shopify_access_token, shopify_shop FROM users WHERE id = ?`).get(userId);
-    const token = decryptSecret(row?.shopify_access_token);
-    if (!token || !row.shopify_shop) return null;
-    const orders = [];
-    let lastId = 0;
-    for (let page = 0; page < REFUND_PAGE_LIMIT; page += 1) {
-      const params = new URLSearchParams({ status:'any', limit:'250', since_id:String(lastId), updated_at_min:since.toISOString(),
-        fields:'id,financial_status,cancelled_at,refunds,total_price,currency,updated_at' });
-      const { status, data } = await shopifyGet(row.shopify_shop, token, `/admin/api/${SHOPIFY_API_VERSION}/orders.json?${params}`);
-      if (status !== 200) throw new Error(cleanConnectorMessage(JSON.stringify(data?.errors || data?.error || `Shopify error ${status}`)));
-      const batch = data.orders || [];
-      orders.push(...batch);
-      if (batch.length < 250) break;
-      lastId = batch.at(-1).id;
-    }
-    return readShopifyRefunds(orders);
+    if (!row?.shopify_access_token || !row.shopify_shop) return null;
+    return readShopifyRefunds(await shopifyOrdersSince(userId, row.shopify_shop, since, 'id,financial_status,cancelled_at,refunds,total_price,currency,updated_at'));
   },
   woocommerce:async ({ userId, since }) => {
     const row = db.prepare(`SELECT woocommerce_consumer_key, woocommerce_consumer_secret, woocommerce_store_url FROM users WHERE id = ?`).get(userId);
     const key = decryptSecret(row?.woocommerce_consumer_key);
     const secret = decryptSecret(row?.woocommerce_consumer_secret);
     if (!key || !secret || !row.woocommerce_store_url) return null;
-    const orders = [];
-    for (let page = 1; page <= REFUND_PAGE_LIMIT; page += 1) {
-      const params = new URLSearchParams({ per_page:'100', page:String(page), status:'any', dates_are_gmt:'true', modified_after:since.toISOString().slice(0, 19) });
-      const { status, data } = await woocommerceGet(row.woocommerce_store_url, key, secret, `/wp-json/wc/v3/orders?${params}`);
-      if (status !== 200 || !Array.isArray(data)) throw new Error(data?.message || `WooCommerce error ${status}`);
-      orders.push(...data);
-      if (data.length < 100) break;
-    }
     // Shops older than WooCommerce 5.8 ignore modified_after and send everything.
-    return readWooCommerceRefunds(orders);
+    return readWooCommerceRefunds(await woocommerceOrders({ storeUrl:row.woocommerce_store_url, key, secret }, { status:'any', modified_after:since.toISOString().slice(0, 19) }));
   },
   adobe_commerce:async ({ userId, since }) => {
     const connection = latestActiveAdobeCommerceConnection(userId);
@@ -13509,12 +14157,24 @@ app.get('/api/export-rules', requireAuth, (req, res) => {
   const sends = orderSendsForUser(req.user.user_id);
   const lastSent = new Map(db.prepare(`SELECT rule_id, MAX(sent_at) AS sent_at FROM order_sends WHERE user_id = ? GROUP BY rule_id`)
     .all(req.user.user_id).map(row => [row.rule_id, row.sent_at]));
+  const selections = new Map(rules.map(rule => [rule.id, selectRuleOrders(req.user.user_id, rule, { rules, rows, sends })]));
+  const lines = groupRowsByOrder(rows);
+  const warehouses = rules.filter(rule => rule.active && rule.criteria?.allOrders !== true && selections.get(rule.id).shipping);
+  // Ready orders that fit two export rules, and which of them gets those. gets: null is a
+  // pair of files, where the first one made decides.
+  const overlaps = rule => (!warehouses.includes(rule) ? [] : warehouses.flatMap(other => {
+    if (other === rule || choosesOrders(other) !== choosesOrders(rule)) return [];
+    const [first, second] = comesBefore(other, rule) ? [other, rule] : [rule, other];
+    const shared = new Set(selections.get(first.id).rows.filter(row => lineFits(row, lines.get(row.id), second, orderMatchesExportRule)).map(row => row.id));
+    return shared.size ? [{ id:other.id, name:other.name, count:shared.size, gets:comesBefore(first, second) ? first.id : null }] : [];
+  }));
   const withCounts = rules.map(rule => {
-    const selection = selectRuleOrders(req.user.user_id, rule, { rules, rows, sends });
+    const selection = selections.get(rule.id);
     const invoiceBatch = invoiceBatchForExportRule(req.user.user_id, rule);
     return {
       ...rule,
       shipping: selection.shipping,
+      overlaps: overlaps(rule),
       lastSentAt: lastSent.get(rule.id) || null,
       matchCount: countSelectedOrders(selection),
       matchCountIncludingSent: countSelectedOrders(
@@ -13522,6 +14182,7 @@ app.get('/api/export-rules', requireAuth, (req, res) => {
       ),
       alreadySentCount: selection.alreadySentIds.length,
       heldCount: selection.held.length,
+      overLimitCount: selection.overLimit,
       held: selection.held.slice(0, 50),
       invoiceMatchedCount:invoiceBatch.matchedCount,
       invoiceReadyCount:invoiceBatch.ready.length,
@@ -13532,8 +14193,8 @@ app.get('/api/export-rules', requireAuth, (req, res) => {
   const partners = db.prepare(`
     SELECT p.id, p.name FROM partner_clients pc JOIN partners p ON p.id = pc.partner_id AND p.status = 'active'
     WHERE pc.user_id = ? AND pc.status = 'active' ORDER BY p.name
-  `).all(req.user.user_id);
-  res.json({ rules: withCounts, partners, fields: Object.entries(EXPORT_FIELDS).map(([key, def]) => ({ key, label: def.label })) });
+  `).all(req.user.user_id).map(partner => ({ ...partner, logo:partnerLogo(partner.id) }));
+  res.json({ rules: withCounts, plan:getPlanState(req.user, getSubscription(req.user.email)), partners, fields: Object.entries(EXPORT_FIELDS).map(([key, def]) => ({ key, label: def.label })) });
 });
 
 app.get('/api/csv-export-formats', requireAuth, (req, res) => {
@@ -13550,6 +14211,7 @@ app.post('/api/csv-export-formats', requireAuth, (req, res) => {
     const name = String(req.body?.name || '').trim().slice(0, 80);
     if (!name) throw new Error('Format name is required');
     const mapping = normalizeCsvExportMapping(req.body?.mapping);
+    const separator = readSeparator(req.body?.separator);
     const existing = db.prepare(`
       SELECT id FROM csv_export_formats
       WHERE user_id = ? AND name = ? COLLATE NOCASE
@@ -13557,9 +14219,9 @@ app.post('/api/csv-export-formats', requireAuth, (req, res) => {
     if (existing) {
       db.prepare(`
         UPDATE csv_export_formats
-        SET name = ?, mapping_json = ?, updated_at = datetime('now')
+        SET name = ?, mapping_json = ?, separator = COALESCE(?, separator), updated_at = datetime('now')
         WHERE id = ? AND user_id = ?
-      `).run(name, JSON.stringify(mapping), existing.id, req.user.user_id);
+      `).run(name, JSON.stringify(mapping), separator, existing.id, req.user.user_id);
       return res.json({
         ok:true,
         updated:true,
@@ -13567,9 +14229,9 @@ app.post('/api/csv-export-formats', requireAuth, (req, res) => {
       });
     }
     const result = db.prepare(`
-      INSERT INTO csv_export_formats (user_id, name, mapping_json)
-      VALUES (?, ?, ?)
-    `).run(req.user.user_id, name, JSON.stringify(mapping));
+      INSERT INTO csv_export_formats (user_id, name, mapping_json, separator)
+      VALUES (?, ?, ?, ?)
+    `).run(req.user.user_id, name, JSON.stringify(mapping), separator);
     res.status(201).json({
       ok:true,
       updated:false,
@@ -14011,7 +14673,10 @@ app.get('/api/admin/fulfillment-logs', requireAuth, (req, res) => {
 app.post('/api/export-rules', requireAuth, (req, res) => {
   try {
     const rule = normalizeExportRulePayload(req.body);
+    // "Add a warehouse" in the dashboard: it must not take orders away from the others.
+    if (req.body?.newWarehouse === true) rule.criteria = normalizeExportRulePayload({ ...req.body, criteria:criteriaForNewWarehouse(req.user.user_id) }).criteria;
     const result = insertExportRule(req.user.user_id, rule);
+    if (rule.criteria.takesRest) keepOneMainWarehouse(req.user.user_id, Number(result.lastInsertRowid));
     res.status(201).json({ ok: true, rule: exportRuleFromRow(db.prepare(`SELECT * FROM export_rules WHERE id = ?`).get(result.lastInsertRowid)) });
   } catch (e) {
     res.status(400).json({ error: e.message || 'Invalid export rule' });
@@ -14025,12 +14690,13 @@ app.patch('/api/export-rules/:id', requireAuth, (req, res) => {
   try {
     const rule = normalizeExportRulePayload(req.body);
     // The warehouse decides these columns. Keep the seller's own for later.
-    if (exportRuleFromRow(existing).partnerFormat) rule.mapping = parseJson(existing.mapping_json, DEFAULT_EXPORT_MAPPING);
+    if (exportRuleFromRow(existing).partnerFormat) { rule.mapping = parseJson(existing.mapping_json, DEFAULT_EXPORT_MAPPING); rule.separator = null; }
     db.prepare(`
       UPDATE export_rules
-      SET name = ?, destination = ?, active = ?, criteria_json = ?, mapping_json = ?, updated_at = datetime('now')
+      SET name = ?, destination = ?, active = ?, criteria_json = ?, mapping_json = ?, format_separator = COALESCE(?, format_separator), updated_at = datetime('now')
       WHERE id = ? AND user_id = ?
-    `).run(rule.name, rule.destination, rule.active, JSON.stringify(rule.criteria), JSON.stringify(rule.mapping), id, req.user.user_id);
+    `).run(rule.name, rule.destination, rule.active, JSON.stringify(rule.criteria), JSON.stringify(rule.mapping), rule.separator, id, req.user.user_id);
+    if (rule.criteria.takesRest) keepOneMainWarehouse(req.user.user_id, id);
     res.json({ ok: true, rule: exportRuleFromRow(db.prepare(`SELECT * FROM export_rules WHERE id = ?`).get(id)) });
   } catch (e) {
     res.status(400).json({ error: e.message || 'Invalid export rule' });
@@ -14071,6 +14737,7 @@ app.get('/api/export-rules/:id/preview', requireAuth, (req, res) => {
     email: { connected: !!connection?.active, from: connection?.active ? connection.settings.email || '' : '' },
     orderIds: [...byId.keys()],
     alreadySentCount: selection.alreadySentIds.length,
+    overLimitCount: selection.overLimit,
     held: selection.held,
   });
 });
@@ -14175,8 +14842,19 @@ app.post('/api/export-rules/:id/batches/:runId/undo', requireAuth, (req, res) =>
   for (const orderId of reopen) {
     if (forget.run(userId, batch.rule.id, orderId).changes) setPaid.run(userId, orderId);
   }
+  const stillSent = db.prepare(`
+    SELECT 1 FROM order_sends s LEFT JOIN export_rules r ON r.id = s.rule_id
+    WHERE s.user_id = ? AND s.order_id = ? AND s.shipping = 1 AND COALESCE(r.partner_id, 0) = ?
+  `);
+  // Under 0 when the warehouse had no plan at the time.
+  for (const receiver of new Set([batch.rule.partnerId || 0, 0])) {
+    billing.forgetOrders(receiver, userId, reopen.filter(id => !stillSent.get(userId, id, receiver)));
+  }
   db.prepare(`UPDATE export_runs SET marked_routed = 0 WHERE id = ?`).run(batch.run.id);
-  res.json({ ok:true, orderCount:reopen.length });
+  // Otherwise the same orders would go out again a few minutes later.
+  const autoStopped = batch.run.auto === 1 && batch.rule.partnerAutoSend;
+  if (autoStopped) db.prepare(`UPDATE export_rules SET partner_auto_send = 0 WHERE id = ?`).run(batch.rule.id);
+  res.json({ ok:true, orderCount:reopen.length, autoStopped });
 });
 
 // Sends exactly the listed orders, and only those that still match the rule. Orders that
@@ -14198,13 +14876,14 @@ app.post('/api/export-rules/:id/email', requireAuth, async (req, res) => {
   if (!recipients.length) return res.status(400).json({ error: 'Add at least one email recipient.' });
   const connectionRow = getGmailConnectionRow(userId);
   const connection = parseGmailConnection(connectionRow);
-  if (!connection?.active) return res.status(400).json({ error: 'Connect Gmail under Settings, Integrations before emailing exports.' });
+  if (!connection?.active) return res.status(400).json({ error: 'Connect Gmail under Settings, Emails and invoices before emailing exports.' });
   if (emailExportsInFlight.has(userId)) return res.status(409).json({ error: 'Another email export is being sent. Try again in a moment.' });
 
   const wanted = new Set(requested);
   const { unchecked } = await checkRefundsBeforeExport(userId);
   if (emailExportsInFlight.has(userId)) return res.status(409).json({ error: 'Another email export is being sent. Try again in a moment.' });
-  const orders = selectRuleOrders(userId, found.rule, { includeSent:req.body?.includeSent === true }).rows.filter(order => wanted.has(String(order.id)));
+  const { rows:orders, overLimit } = selectRuleOrders(userId, found.rule, { includeSent:req.body?.includeSent === true, keep:order => wanted.has(String(order.id)) });
+  if (!orders.length && overLimit) return res.status(402).json({ error:overLimitText(overLimit) });
   if (!orders.length) return res.status(409).json({ error: 'None of these orders match the rule any more. They may already have been exported.' });
   const markRouted = req.body?.markRouted !== false;
   emailExportsInFlight.add(userId);
@@ -14267,6 +14946,7 @@ app.post('/api/export-rules/:id/csv', requireAuth, async (req, res) => {
     markedRouted: sent.marked,
     alreadySentCount: selection.alreadySentIds.length,
     held: selection.held,
+    overLimitCount: selection.overLimit,
     waitingOrderIds: sent.waitingOrderIds,
     refundsUnchecked: unchecked,
   });
@@ -14277,24 +14957,94 @@ app.put('/api/export-rules/:id/partner', requireAuth, (req, res) => {
   if (!found || found.rule.criteria?.allOrders === true) return res.status(404).json({ error:'Warehouse not found' });
   const partnerId = Number(req.body?.partnerId) || null;
   if (partnerId && !activeWarehouseLink(req.user.user_id, partnerId)) return res.status(404).json({ error:'That warehouse is not connected to your account.' });
-  db.prepare(`UPDATE export_rules SET partner_id = ?, partner_linked_at = CASE WHEN ? IS NULL THEN NULL ELSE datetime('now') END, updated_at = datetime('now') WHERE id = ?`)
+  db.prepare(`UPDATE export_rules SET partner_id = ?, partner_linked_at = CASE WHEN ? IS NULL THEN NULL ELSE datetime('now') END, partner_auto_send = 0, updated_at = datetime('now') WHERE id = ?`)
     .run(partnerId, partnerId, found.rule.id);
   res.json({ ok:true });
 });
+
+// A brand new order waits until its address was looked at, so a wrong one is held first.
+const ADDRESS_CHECK_GRACE_MS = 15 * 60_000;
+const readyForPartner = (userId, rule) => {
+  const selection = selectRuleOrders(userId, rule);
+  const waiting = row => googlePlacesConfigured() && !row.address_check_status
+    && Date.now() - new Date(`${String(row.created_at).replace(' ', 'T')}Z`).getTime() < ADDRESS_CHECK_GRACE_MS;
+  return { ...selection, rows:selection.rows.filter(row => !waiting(row)) };
+};
+
+// Automatic sends fill one batch until the warehouse picks it up or the day ends, so it
+// does not get a new file for every order.
+const openAutoBatch = (userId, rule) => {
+  const last = db.prepare(`SELECT * FROM export_runs WHERE user_id = ? AND rule_id = ? AND marked_routed = 1 AND row_count > 0 ORDER BY id DESC LIMIT 1`).get(userId, rule.id);
+  if (!last?.auto || last.created_at.slice(0, 10) !== new Date().toISOString().slice(0, 10)) return null;
+  const linkedAt = db.prepare(`SELECT partner_linked_at FROM export_rules WHERE id = ?`).get(rule.id)?.partner_linked_at;
+  if (last.created_at < linkedAt || db.prepare(`SELECT 1 FROM partner_batches WHERE run_id = ?`).get(last.id)) return null;
+  return last;
+};
+
+// Nothing in here waits, so an order cannot go out twice when two sends start together.
+const sendRowsToPartner = (userId, rule, rows, { auto = false } = {}) => {
+  const orderIds = [...new Set(rows.map(row => row.id))];
+  if (!orderIds.length) return 0;
+  recordRuleSend(userId, rule, rows);
+  const open = auto ? openAutoBatch(userId, rule) : null;
+  if (open) {
+    db.prepare(`UPDATE export_runs SET order_ids_json = ?, row_count = row_count + ? WHERE id = ?`)
+      .run(JSON.stringify([...new Set([...exportRunOrderIds(open), ...orderIds])]), rows.length, open.id);
+  } else {
+    db.prepare(`INSERT INTO export_runs (user_id, rule_id, order_ids_json, row_count, delivery_mode, marked_routed, resent_ids_json, auto) VALUES (?, ?, ?, ?, 'partner', 1, '[]', ?)`)
+      .run(userId, rule.id, JSON.stringify(orderIds), rows.length, auto ? 1 : 0);
+  }
+  logFulfillmentEvent({ userId, ruleId:rule.id, provider:'partner', status:'success', rowCount:rows.length, orderIds, message:`Sent to ${rule.partnerName}${auto ? ' automatically' : ''}.` });
+  return orderIds.length;
+};
+
+const autoPartnerRule = (userId, ruleId) => {
+  const rule = findExportRuleForUser(userId, ruleId)?.rule;
+  return rule?.active && rule.partnerAutoSend && billing.warehouseCovers(rule.partnerId) ? rule : null;
+};
+const runAutoPartnerSendsForUser = async userId => {
+  let sent = 0;
+  for (const { id } of db.prepare(`SELECT id FROM export_rules WHERE user_id = ? AND active = 1 AND partner_auto_send = 1 AND partner_id IS NOT NULL`).all(userId)) {
+    try {
+      const rule = autoPartnerRule(userId, id);
+      if (!rule || !readyForPartner(userId, rule).rows.length) continue;
+      await checkRefundsBeforeExport(userId);
+      // The seller may have switched it off or changed the rule while the shops answered.
+      const current = autoPartnerRule(userId, id);
+      if (current) sent += sendRowsToPartner(userId, current, readyForPartner(userId, current).rows, { auto:true });
+    } catch (e) {
+      logFulfillmentEvent({ userId, ruleId:id, provider:'partner', status:'error', message:e.message || e });
+    }
+  }
+  return sent;
+};
+// Orders also become ready between syncs, for example when the seller fixes an address.
+const runAutoPartnerSends = async () => {
+  for (const { user_id:userId } of db.prepare(`SELECT DISTINCT user_id FROM export_rules WHERE active = 1 AND partner_auto_send = 1 AND partner_id IS NOT NULL`).all()) {
+    await runAutoPartnerSendsForUser(userId);
+  }
+};
 
 app.post('/api/export-rules/:id/partner/send', requireAuth, async (req, res) => {
   const userId = req.user.user_id;
   const found = findExportRuleForUser(userId, req.params.id);
   if (!found?.rule.partnerId) return res.status(404).json({ error:'This warehouse is not connected in Omnifill.' });
+  if (!found.rule.partnerReceives) return res.status(409).json({ error:`${found.rule.partnerName} has no Omnifill plan, so it cannot receive orders here. Download the file and send it yourself.` });
   const { unchecked } = await checkRefundsBeforeExport(userId);
   const selection = selectRuleOrders(userId, found.rule);
-  const orderIds = [...new Set(selection.rows.map(row => row.id))];
-  if (!orderIds.length) return res.status(400).json({ error:'No orders are ready for this warehouse.' });
-  recordRuleSend(userId, found.rule, selection.rows);
-  db.prepare(`INSERT INTO export_runs (user_id, rule_id, order_ids_json, row_count, delivery_mode, marked_routed, resent_ids_json) VALUES (?, ?, ?, ?, 'partner', 1, '[]')`)
-    .run(userId, found.rule.id, JSON.stringify(orderIds), selection.rows.length);
-  logFulfillmentEvent({ userId, ruleId:found.rule.id, provider:'partner', status:'success', rowCount:selection.rows.length, orderIds, message:`Sent to ${found.rule.partnerName}.` });
-  res.json({ ok:true, orderCount:orderIds.length, refundsUnchecked:unchecked });
+  const orderCount = sendRowsToPartner(userId, found.rule, selection.rows);
+  if (!orderCount) return res.status(selection.overLimit ? 402 : 400).json({ error:selection.overLimit ? overLimitText(selection.overLimit) : 'No orders are ready for this warehouse.' });
+  res.json({ ok:true, orderCount, refundsUnchecked:unchecked });
+});
+
+app.post('/api/export-rules/:id/partner/auto-push', requireAuth, async (req, res) => {
+  const userId = req.user.user_id;
+  const found = findExportRuleForUser(userId, req.params.id);
+  if (!found?.rule.partnerId) return res.status(404).json({ error:'This warehouse is not connected in Omnifill.' });
+  const enabled = req.body?.enabled === true;
+  if (enabled && !found.rule.partnerReceives) return res.status(409).json({ error:`${found.rule.partnerName} has no Omnifill plan, so it cannot receive orders here.` });
+  db.prepare(`UPDATE export_rules SET partner_auto_send = ?, updated_at = datetime('now') WHERE id = ?`).run(enabled ? 1 : 0, found.rule.id);
+  res.json({ ok:true, autoPush:enabled, orderCount:enabled ? await runAutoPartnerSendsForUser(userId) : 0 });
 });
 
 // The seller can end the connection at any time. The warehouse loses sight of everything.
@@ -14302,7 +15052,7 @@ app.delete('/api/warehouse-links/:partnerId', requireAuth, (req, res) => {
   const link = db.prepare(`SELECT id, email FROM partner_clients WHERE user_id = ? AND partner_id = ? AND status = 'active'`).get(req.user.user_id, Number(req.params.partnerId));
   if (!link) return res.status(404).json({ error:'That warehouse is not connected to your account.' });
   revokePartnerClient(link, Number(req.params.partnerId));
-  db.prepare(`UPDATE export_rules SET partner_id = NULL, partner_linked_at = NULL WHERE user_id = ? AND partner_id = ?`).run(req.user.user_id, Number(req.params.partnerId));
+  db.prepare(`UPDATE export_rules SET partner_id = NULL, partner_linked_at = NULL, partner_auto_send = 0 WHERE user_id = ? AND partner_id = ?`).run(req.user.user_id, Number(req.params.partnerId));
   res.json({ ok:true });
 });
 
@@ -14879,9 +15629,11 @@ app.post('/api/orders/bulk-action', requireAuth, async (req, res) => {
   const ruleByOrderId = new Map(ids.map(id => [id, null]));
   if (markingSent) {
     const anyDate = shippingRules.map(rule => ({ rule, open:{ ...rule, criteria:{ ...rule.criteria, datePreset:'', dateFrom:'', dateTo:'' } } }));
-    for (const row of getExportOrders(req.user.user_id)) {
+    const lines = groupRowsByOrder(getExportOrders(req.user.user_id));
+    const takes = (rule, row) => orderMatchesExportRule(row, rule) && lineBelongs(row, lines.get(row.id), rule, orderMatchesExportRule);
+    for (const row of [...lines.values()].flat()) {
       if (!ruleByOrderId.has(row.id) || ruleByOrderId.get(row.id)) continue;
-      const taken = shippingRules.find(rule => orderMatchesExportRule(row, rule)) || anyDate.find(({ open }) => orderMatchesExportRule(row, open))?.rule;
+      const taken = shippingRules.find(rule => takes(rule, row)) || anyDate.find(({ open }) => takes(open, row))?.rule;
       if (taken) ruleByOrderId.set(row.id, taken);
     }
   }
@@ -14933,7 +15685,7 @@ app.post('/api/orders/bulk-action', requireAuth, async (req, res) => {
       }
       for (const group of groups.values()) {
         const provider = handoffMethod === 'csv_download' ? 'csv' : 'manual';
-        if (group.rule) recordRuleSend(req.user.user_id, group.rule, exportBatchLines(req.user.user_id, group.rule, group.orderIds));
+        if (group.rule) recordRuleSend(req.user.user_id, group.rule, exportBatchLines(req.user.user_id, group.rule, group.orderIds), { byHand:provider === 'manual' });
         db.prepare(`INSERT INTO export_runs (user_id, rule_id, order_ids_json, row_count, delivery_mode, marked_routed) VALUES (?, ?, ?, ?, ?, 1)`)
           .run(req.user.user_id, group.ruleId, JSON.stringify(group.orderIds), group.orderIds.length, provider);
         logFulfillmentEvent({
@@ -15580,11 +16332,13 @@ const insertOrder = db.prepare(`
     currency = CASE WHEN orders.original_order_json IS NULL THEN COALESCE(NULLIF(orders.currency, ''), excluded.currency) ELSE orders.currency END,
     currency_raw = CASE WHEN orders.original_order_json IS NULL THEN COALESCE(NULLIF(orders.currency_raw, ''), excluded.currency_raw) ELSE orders.currency_raw END,
     status_raw = CASE WHEN orders.status = 'problem' AND orders.status_raw = 'unpaid' AND excluded.status = 'paid' THEN excluded.status_raw
+      WHEN excluded.status_raw = 'fulfilled' AND (orders.status = 'paid' OR (orders.status = 'problem' AND orders.status_raw = 'unpaid')) THEN excluded.status_raw
       WHEN orders.original_order_json IS NULL THEN COALESCE(NULLIF(orders.status_raw, ''), excluded.status_raw) ELSE orders.status_raw END,
     product_id = COALESCE(orders.product_id, excluded.product_id),
     status = CASE
       WHEN orders.original_order_json IS NULL AND excluded.status = 'ignored' THEN 'ignored'
       WHEN orders.status = 'problem' AND orders.status_raw = 'unpaid' AND excluded.status = 'paid' THEN 'paid'
+      WHEN excluded.status_raw = 'fulfilled' AND (orders.status = 'paid' OR (orders.status = 'problem' AND orders.status_raw = 'unpaid')) THEN 'routed'
       ELSE orders.status
     END
 `);
@@ -15606,7 +16360,6 @@ const saveImportedOrder = (userId, order, options = {}) => {
   const sourceId = normalizeProviderOrderId(order.sourceId || order.source_id || order.stripeId || order.stripe_id || order.id)
     || fallbackProviderOrderId(source, order);
   const existing = existingOrderByProviderId.get(userId, source, sourceId);
-  if (!existing && options.beforeInsertNew && !options.beforeInsertNew()) return 'limit';
   const items = normalizeOrderItems({ ...order, source }, userId);
   const firstItem = items[0] || {};
   const countryOcf = normalizeOcfCountry(order.country);
@@ -15706,11 +16459,9 @@ app.post('/api/orders/import', requireAuth, (req, res) => {
   const { orders } = req.body;
   if (!Array.isArray(orders)) return res.status(400).json({ error: 'orders must be an array' });
 
-  const orderLimit = makeOrderLimitTracker(req.user);
   const newOrderIds = [];
-  const importOptions = { ...orderLimit, onInsertedOrderId: orderId => newOrderIds.push(orderId) };
+  const importOptions = { onInsertedOrderId: orderId => newOrderIds.push(orderId) };
   let inserted = 0;
-  let limited = false;
   for (const o of orders) {
     const requestedProductId = Number(o.product_id || o.productId) || null;
     const requestedItemProductIds = (Array.isArray(o.items) ? o.items : [])
@@ -15750,10 +16501,8 @@ app.post('/api/orders/import', requireAuth, (req, res) => {
       items:        Array.isArray(o.items) ? o.items : null,
     };
     const result = saveImportedOrder(req.user.user_id, normalized, importOptions);
-    if (result === 'limit') { limited = true; break; }
     if (result) inserted++;
   }
-  if (limited) return res.status(402).json(orderLimit.limitResponse(inserted, orders.length));
   res.json({ inserted, total: orders.length });
   if (inserted) runAutoFulfillmentForUser(req.user.user_id, { newOrderIds }).catch(err => console.error('Fulfillment auto-send error:', err.message || err));
 });
@@ -15878,18 +16627,14 @@ app.post('/api/stripe/import', requireAuth, async (req, res) => {
       ? data.data.map(normalizeSession)
       : data.data.map(normalizeCharge);
 
-    const orderLimit = makeOrderLimitTracker(req.user);
     const newOrderIds = [];
-    const importOptions = { ...orderLimit, onInsertedOrderId: orderId => newOrderIds.push(orderId) };
+    const importOptions = { onInsertedOrderId: orderId => newOrderIds.push(orderId) };
     let inserted = 0;
-    let limited = false;
     for (const o of normalized) {
       const result = saveImportedOrder(req.user.user_id, { ...o, productId: findProductIdForRawName(req.user.user_id, o.product) }, importOptions);
-      if (result === 'limit') { limited = true; break; }
       if (result) inserted++;
     }
 
-    if (limited) return res.status(402).json(orderLimit.limitResponse(inserted, normalized.length));
     res.json({ inserted, total: normalized.length });
     if (inserted) runAutoFulfillmentForUser(req.user.user_id, { newOrderIds }).catch(err => console.error('Fulfillment auto-send error:', err.message || err));
   } catch (err) {
@@ -16003,11 +16748,16 @@ app.get('/api/shopify/status', requireAuth, (req, res) => {
   });
 });
 
-app.get('/api/shopify/connect', requireAuth, (req, res) => {
+app.get('/api/shopify/connect', requireAuth, async (req, res) => {
   if (!SHOPIFY_CLIENT_ID || !SHOPIFY_CLIENT_SECRET) return res.status(500).json({ error: 'Shopify OAuth not configured' });
 
-  const shop = normalizeShopifyShop(req.query.shop);
-  if (!shop) return res.status(400).json({ error: 'Enter a valid myshopify.com store domain' });
+  let shop;
+  try {
+    shop = await findShopifyShop(req.query.shop);
+  } catch (error) {
+    if (!(error instanceof ShopAddressError)) throw error;
+    return res.redirect(`/sources?shopify=error&msg=${encodeURIComponent(error.message)}`);
+  }
 
   const state = randomBytes(24).toString('hex');
   db.prepare(`INSERT INTO shopify_oauth_states (state, user_id, shop) VALUES (?, ?, ?)`)
@@ -16045,18 +16795,21 @@ app.get('/api/shopify/callback', async (req, res) => {
   db.prepare(`DELETE FROM shopify_oauth_states WHERE state = ?`).run(state);
 
   try {
-    const { status, data } = await shopifyPost(normalizedShop, '/admin/oauth/access_token', {
-      client_id: SHOPIFY_CLIENT_ID,
-      client_secret: SHOPIFY_CLIENT_SECRET,
-      code,
-    });
-    if (status !== 200 || !data.access_token) {
-      const msg = data?.error_description || data?.error || `shopify_${status}`;
-      return res.redirect(`/sources?shopify=error&msg=${encodeURIComponent(msg)}`);
+    let tokens;
+    try {
+      tokens = await shopifyAccess.exchangeCode(normalizedShop, code);
+    } catch (error) {
+      return res.redirect(`/sources?shopify=error&msg=${encodeURIComponent(cleanConnectorMessage(error.message))}`);
     }
 
-    db.prepare(`UPDATE users SET shopify_access_token = ?, shopify_shop = ? WHERE id = ?`)
-      .run(encryptSecret(data.access_token), normalizedShop, row.user_id);
+    // A different shop starts from its own beginning.
+    db.prepare(`
+      UPDATE users
+      SET shopify_access_token = ?, shopify_refresh_token = ?, shopify_token_expires_at = ?,
+          shopify_last_synced_at = CASE WHEN shopify_shop = ? THEN shopify_last_synced_at END,
+          shopify_shop = ?
+      WHERE id = ?
+    `).run(encryptSecret(tokens.accessToken), encryptSecret(tokens.refreshToken), tokens.expiresAt, normalizedShop, normalizedShop, row.user_id);
 
     res.redirect('/sources?shopify=connected');
   } catch (err) {
@@ -16066,7 +16819,7 @@ app.get('/api/shopify/callback', async (req, res) => {
 });
 
 app.delete('/api/shopify/disconnect', requireAuth, (req, res) => {
-  db.prepare(`UPDATE users SET shopify_access_token = NULL, shopify_shop = NULL, shopify_last_synced_at = NULL WHERE id = ?`)
+  db.prepare(`UPDATE users SET shopify_access_token = NULL, shopify_refresh_token = NULL, shopify_token_expires_at = NULL, shopify_shop = NULL, shopify_last_synced_at = NULL WHERE id = ?`)
     .run(req.user.user_id);
   res.json({ ok: true });
 });
@@ -16089,14 +16842,19 @@ app.get('/api/woocommerce/status', requireAuth, (req, res) => {
   });
 });
 
-app.get('/api/woocommerce/connect', requireAuth, (req, res) => {
-  const storeUrl = normalizeStoreUrl(req.query.store || req.query.storeUrl);
-  if (!storeUrl) return res.status(400).json({ error: 'Enter a valid WooCommerce store URL' });
+app.get('/api/woocommerce/connect', requireAuth, async (req, res) => {
+  let storeUrl;
+  try {
+    storeUrl = await findWooCommerceStore(req.query.store || req.query.storeUrl);
+  } catch (error) {
+    if (!(error instanceof ShopAddressError)) throw error;
+    return res.redirect(`/sources?woocommerce=error&msg=${encodeURIComponent(error.message)}`);
+  }
 
   const state = randomBytes(24).toString('hex');
   db.prepare(`INSERT INTO woocommerce_oauth_states (state, user_id, store_url) VALUES (?, ?, ?)`)
     .run(state, req.user.user_id, storeUrl);
-  db.prepare(`DELETE FROM woocommerce_oauth_states WHERE created_at < datetime('now', '-10 minutes')`).run();
+  db.prepare(`DELETE FROM woocommerce_oauth_states WHERE created_at < datetime('now', '-30 minutes')`).run();
 
   const params = new URLSearchParams({
     app_name:     'Omnifill',
@@ -16115,7 +16873,7 @@ app.post('/api/woocommerce/callback', (req, res) => {
   if (!state || !consumerKey || !consumerSecret) return res.status(400).json({ error: 'Missing WooCommerce credentials' });
 
   const row = db.prepare(
-    `SELECT user_id, store_url FROM woocommerce_oauth_states WHERE state = ? AND created_at > datetime('now', '-30 minutes')`
+    `SELECT user_id, store_url FROM woocommerce_oauth_states WHERE state = ? AND keys_received_at IS NULL AND created_at > datetime('now', '-30 minutes')`
   ).get(state);
   if (!row) return res.status(400).json({ error: 'Invalid WooCommerce state' });
 
@@ -16123,17 +16881,22 @@ app.post('/api/woocommerce/callback', (req, res) => {
     UPDATE users
     SET woocommerce_consumer_key = ?,
         woocommerce_consumer_secret = ?,
+        woocommerce_last_synced_at = CASE WHEN woocommerce_store_url = ? THEN woocommerce_last_synced_at END,
         woocommerce_store_url = ?
     WHERE id = ?
-  `).run(encryptSecret(consumerKey), encryptSecret(consumerSecret), row.store_url, row.user_id);
+  `).run(encryptSecret(consumerKey), encryptSecret(consumerSecret), row.store_url, row.store_url, row.user_id);
+  db.prepare(`UPDATE woocommerce_oauth_states SET keys_received_at = datetime('now') WHERE state = ?`).run(state);
 
   res.json({ ok: true });
 });
 
 app.get('/api/woocommerce/return', (req, res) => {
   const state = String(req.query?.user_id || '').trim();
-  const row = state ? db.prepare(`SELECT state FROM woocommerce_oauth_states WHERE state = ?`).get(state) : null;
-  res.redirect(row ? '/sources?woocommerce=connected' : '/sources?woocommerce=error&msg=invalid_state');
+  if (req.query?.success === '0') return res.redirect(`/sources?woocommerce=error&msg=${encodeURIComponent('the access was not approved')}`);
+  // The shop sends its keys on its own, before it sends the seller back here.
+  const row = state ? db.prepare(`SELECT keys_received_at FROM woocommerce_oauth_states WHERE state = ?`).get(state) : null;
+  const problem = !row ? 'the link has expired, start again' : !row.keys_received_at ? 'the shop did not send its keys. Its server may be blocking outgoing requests' : '';
+  res.redirect(problem ? `/sources?woocommerce=error&msg=${encodeURIComponent(problem)}` : '/sources?woocommerce=connected');
 });
 
 app.delete('/api/woocommerce/disconnect', requireAuth, (req, res) => {
@@ -17361,6 +18124,16 @@ const orderSourceSyncInitialTimer = setTimeout(() => {
 }, Math.min(15_000, ORDER_SOURCE_SYNC_SCHEDULER_INTERVAL_MS));
 orderSourceSyncInitialTimer.unref?.();
 
+let autoPartnerSendsRunning = false;
+const autoPartnerSendTimer = setInterval(() => {
+  if (BACKGROUND_JOBS_DISABLED || autoPartnerSendsRunning) return;
+  autoPartnerSendsRunning = true;
+  runAutoPartnerSends()
+    .catch(err => console.error('Automatic warehouse send error:', err.message || err))
+    .finally(() => { autoPartnerSendsRunning = false; });
+}, 5 * 60_000);
+autoPartnerSendTimer.unref?.();
+
 let emailExportSchedulerRunning = false;
 const runDueEmailExportSchedules = async () => {
   if (emailExportSchedulerRunning) return;
@@ -17427,6 +18200,13 @@ const emailExportInitialTimer = setTimeout(() => {
   (BACKGROUND_JOBS_DISABLED ? Promise.resolve() : runDueEmailExportSchedules()).catch(err => console.error('Email export scheduler error:', err.message || err));
 }, Math.min(30_000, EMAIL_EXPORT_SCHEDULER_INTERVAL_MS));
 emailExportInitialTimer.unref?.();
+
+// Extra orders of last month, see billing.js.
+const chargeExtraOrders = () => {
+  if (!BACKGROUND_JOBS_DISABLED && STRIPE_SECRET_KEY) billing.run(stripeCall).catch(err => console.error('Extra order charges error:', err.message || err));
+};
+setInterval(chargeExtraOrders, 3600_000).unref();
+setTimeout(chargeExtraOrders, 60_000).unref();
 
 let emailSendSchedulerRunning = false;
 const runEmailSendScheduler = async () => {

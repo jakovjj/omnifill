@@ -1,4 +1,5 @@
 const { useState, useEffect, useRef, useCallback, useMemo } = React;
+// Omnifill's own icons, from assets/omnifill-icons.js. The name is from the library used before.
 const LucideIcons = typeof window !== 'undefined' && window.LucideReact ? window.LucideReact : {};
 const {
   Package = () => null, Download = () => null,
@@ -18,7 +19,7 @@ const {
   Image: ImageIcon = () => null, Clock3 = () => null, UserCircle = () => null,
   ShieldCheck = () => null, CircleCheck = () => null, Users = () => null,
   Send = () => null, Mail = () => null, ExternalLink = () => null, Sparkles = () => null,
-  EllipsisVertical = () => null, FileText = () => null,
+  Store = () => null, Code = () => null, EllipsisVertical = () => null, FileText = () => null,
 } = LucideIcons;
 
 // One-shot "open this item" note for the next screen, e.g. a product the Ops Agent linked to.
@@ -47,28 +48,8 @@ const OpsAgentLogo = ({ size = 18, className = '', style = {} }) => (
     style={{ width: size, height: size, objectFit: 'contain', display: 'block', flexShrink: 0, ...style }}
   />
 );
-// Outline version for menus and rows, next to the other line icons.
-const OpsAgentIcon = ({ size = 16, strokeWidth = 1.8, className = '', style = {} }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-    className={className}
-    style={{ display: 'block', flexShrink: 0, ...style }}
-  >
-    <path d="M4.8 8V7.5A4.5 4.5 0 0 1 9.3 3h5.4a4.5 4.5 0 0 1 4.5 4.5V8"/>
-    <path d="M4.8 16.5a4.5 4.5 0 0 0 4.5 4.5h5.4a4.5 4.5 0 0 0 4.5-4.5"/>
-    <path d="M5.2 8h13.6a2.7 2.7 0 0 1 2.7 2.7v3.1a2.7 2.7 0 0 1-2.7 2.7H5.2a2.7 2.7 0 0 1-2.7-2.7v-3.1A2.7 2.7 0 0 1 5.2 8Z"/>
-    <path d="M9 11.4v1.7"/>
-    <path d="M15 11.4v1.7"/>
-  </svg>
-);
+// One-color version for menus and rows. Drawn in assets/omnifill-icons.js with the other icons.
+const OpsAgentIcon = LucideIcons.OpsAgent || (() => null);
 const PilotLogo = OpsAgentLogo;
 
 // ─── TWEAKS PANEL ──────────────────────────────────────────────
@@ -190,12 +171,7 @@ const consumePendingAccountSwitch = () => {
   }
 };
 
-const SmartCsvIcon = ({ size = 24, color = '#111827', strokeWidth = 2.1 }) => (
-  <span style={{ position:'relative', width:size, height:size, display:'inline-flex', alignItems:'center', justifyContent:'center' }}>
-    <FileSpreadsheet size={size} color={color} strokeWidth={strokeWidth}/>
-    <Sparkles size={Math.max(10, Math.round(size * 0.42))} color="#006FDD" strokeWidth={2.4} style={{ position:'absolute', right:-3, top:-4, background:'#fff', borderRadius:4 }}/>
-  </span>
-);
+const SmartCsvIcon = LucideIcons.SmartSheet || (() => null);
 
 // ─── PLATFORM CONFIG ───────────────────────────────────────────
 const PLATFORM_CFG = {
@@ -894,7 +870,7 @@ const TwoFactorSettingsPanel = ({ user, onUserChange, apiClient = api }) => {
     setMessage(null);
     const { ok, data } = await apiClient('POST', `/api/auth/2fa/${path}`, body);
     setBusy(false);
-    if (!ok) setMessage({ ok:false, text:data?.error || 'This did not work. Try again.' });
+    if (!ok) setMessage({ ok:false, text:data?.error || 'That did not work. Try again.' });
     return ok ? data || {} : null;
   };
   const close = () => {
@@ -956,21 +932,22 @@ const TwoFactorSettingsPanel = ({ user, onUserChange, apiClient = api }) => {
   return (
     <div className="of-setup">
       <div className="of-row">
+        <ShieldCheck size={20} strokeWidth={1.8}/>
         <div className="of-row-text">
           <div className="of-strong">Two-step sign-in</div>
           <p>{status.enabled ? `On. ${status.recoveryCodesRemaining ?? 0} recovery codes left.` : 'Asks for a code from your phone after the password.'}</p>
         </div>
         {status.enabled && <span className="of-ok">On</span>}
-        <button type="button" className={status.enabled ? 'of-link' : 'of-btn'} disabled={busy} onClick={open ? close : status.enabled ? () => { setMessage(null); setOpen(true); } : begin}>
-          {open ? 'Close' : status.enabled ? 'Change' : 'Turn on'}
-        </button>
+        {open || status.enabled
+          ? <OfLink disabled={busy} onClick={open ? close : () => { setMessage(null); setOpen(true); }}>{open ? 'Close' : 'Change'}</OfLink>
+          : <OfButton disabled={busy} onClick={begin}>Turn on</OfButton>}
       </div>
       {message && <p className={message.ok ? 'of-ok' : 'of-bad'} role={message.ok ? 'status' : 'alert'}>{message.text}</p>}
       {open && recoveryCodes.length > 0 && (
         <div className="of-setup-body">
           <p>Save these recovery codes somewhere safe. Each one signs you in once if you lose your phone. They are shown only now.</p>
           <pre className="of-code">{recoveryCodes.join('\n')}</pre>
-          <div><button type="button" className="of-btn is-primary" onClick={close}>I saved them</button></div>
+          <div><OfButton primary onClick={close}>I saved them</OfButton></div>
         </div>
       )}
       {open && setup && (
@@ -979,15 +956,15 @@ const TwoFactorSettingsPanel = ({ user, onUserChange, apiClient = api }) => {
           {qr && <img src={qr} width="180" height="180" alt="Code to scan with your authenticator app"/>}
           <p className="of-muted">Cannot scan? Type this key into the app: <code className="of-code">{setup.secret}</code></p>
           {codeField('Code from the app', false)}
-          <div><button type="submit" className="of-btn is-primary" disabled={busy || code.length !== 6}>Turn on</button></div>
+          <div><OfButton primary type="submit" disabled={busy || code.length !== 6}>Turn on</OfButton></div>
         </form>
       )}
       {open && status.enabled && !recoveryCodes.length && !setup && (
         <div className="of-setup-body">
           {codeField(useRecovery ? 'Recovery code' : 'Code from your app', useRecovery)}
           <div className="of-inline is-wide">
-            <button type="button" className="of-btn" disabled={busy || !codeReady} onClick={newCodes}>Get new recovery codes</button>
-            <button type="button" className="of-btn is-danger" disabled={busy || !codeReady} onClick={turnOff}>Turn off</button>
+            <OfButton disabled={busy || !codeReady} onClick={newCodes}>Get new recovery codes</OfButton>
+            <OfButton danger disabled={busy || !codeReady} onClick={turnOff}>Turn off</OfButton>
             <button type="button" className="of-link" onClick={() => { setUseRecovery(!useRecovery); setCode(''); }}>{useRecovery ? 'Use the app instead' : 'Use a recovery code'}</button>
           </div>
         </div>
