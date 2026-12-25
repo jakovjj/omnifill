@@ -20,10 +20,6 @@ button,a,input{-webkit-tap-highlight-color:transparent}
 
 .hero{position:relative;overflow:hidden;background:#06111F;color:#fff;text-align:center;padding:132px 20px 250px}
 .hero>*{position:relative}
-.hero .orb{position:absolute;border-radius:50%;background:var(--orb);transition:background .4s}
-.hero .o1{width:420px;height:420px;left:-150px;top:120px}
-.hero .o2{width:300px;height:300px;right:-70px;top:60px;background:var(--orb2)}
-.hero .o3{width:120px;height:120px;right:12%;top:470px}
 .hero h1{font-size:clamp(40px,5.6vw,68px);line-height:1.04;font-weight:900;letter-spacing:-.035em;margin:30px 0 0;text-wrap:balance}
 .hero h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;display:inline-block;padding-bottom:.08em}
 
@@ -41,8 +37,6 @@ button,a,input{-webkit-tap-highlight-color:transparent}
 .vol input::-moz-range-progress{height:12px;border-radius:99px;background:var(--a)}
 .vol input::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;margin-top:-11px;border-radius:50%;background:#fff;border:9px solid var(--a);box-shadow:0 2px 8px rgba(0,0,0,.4)}
 .vol input::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:9px solid var(--a)}
-.tk{display:flex;justify-content:space-between;margin:8px 0 0;padding:0 2px;font-size:13px;font-weight:600;color:rgba(239,246,255,.62);font-variant-numeric:tabular-nums}
-.tk span{width:30px;text-align:center}.tk .on{color:#fff}
 
 .plans{position:relative;z-index:2;width:min(1120px,calc(100vw - 40px));margin:-190px auto 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:stretch}
 .wh .plans{width:min(860px,calc(100vw - 40px));grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -69,15 +63,8 @@ button,a,input{-webkit-tap-highlight-color:transparent}
 
 
 .more{position:relative;overflow:hidden;padding:100px 20px 110px}
-.more .orb{position:absolute;border-radius:50%;background:var(--low);transition:background .4s}
-.faq{position:relative;width:min(1120px,100%);margin:auto;display:grid;grid-template-columns:300px 1fr;gap:60px}
-.faq h2{font-size:40px;line-height:1.05;font-weight:900;letter-spacing:-.03em;margin:12px 0 0}
-.faq details{border-bottom:1px solid #DFE4EA}
-.faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:21px 0;font-size:18px;font-weight:800}
-.faq summary::-webkit-details-marker{display:none}.faq summary svg{color:var(--a-ink);flex:none;transition:transform .2s}.faq details[open] svg{transform:rotate(45deg)}
-.faq details p{color:#4B5563;font-size:16px;line-height:1.65;margin:0;padding:0 0 22px;max-width:640px}
-@media(max-width:900px){.hero{padding:104px 20px 200px}.plans{margin-top:-160px}.plans,.wh .plans{grid-template-columns:minmax(0,1fr);width:min(520px,calc(100vw - 32px))}.card{padding:26px}.card.on{transform:none}.price{margin-top:20px;font-size:54px}.how{min-height:0}.faq{grid-template-columns:1fr;gap:16px}.more{padding:70px 20px 80px}.vol{margin-top:30px}.hero .o1{width:260px;height:260px}.hero .o2{width:190px;height:190px}.hero .o3{display:none}}
-@media(max-width:480px){.tk{font-size:11.5px}.tk span{width:26px}.sw button{padding:0 18px}.vol label{font-size:16px}}
+@media(max-width:900px){.hero{padding:104px 20px 200px}.plans{margin-top:-160px}.plans,.wh .plans{grid-template-columns:minmax(0,1fr);width:min(520px,calc(100vw - 32px))}.card{padding:26px}.card.on{transform:none}.price{margin-top:20px;font-size:54px}.how{min-height:0}.more{padding:70px 20px 80px}.vol{margin-top:30px}}
+@media(max-width:480px){.sw button{padding:0 18px}.vol label{font-size:16px}}
 @media(min-width:901px) and (max-width:1180px){.card{padding:26px}.price{font-size:44px}.price .mo{font-size:18px}}
 /* phones: one stack, only the chosen plan is open, the others are a line with their price */
 @media(max-width:600px){
@@ -95,40 +82,115 @@ button,a,input{-webkit-tap-highlight-color:transparent}
 .card:not(.open) :is(.how,ul,.btn,.fit){display:none}
 .card:not(.open) .pick{display:block;position:absolute;inset:0;width:100%;border:0;border-radius:inherit;background:none;cursor:pointer}
 .card:focus{outline:none}
-.more{padding:56px 20px 60px}.faq h2{font-size:32px;margin:0}.faq summary{font-size:17px;padding:18px 0}
+.more{padding:56px 20px 60px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .sub a{color:inherit;font-weight:700;text-underline-offset:4px}
+/* 25 Dec 2026: box slider, pallets and drawn answers, in the style of /warehouses */
+.wrap{position:relative;width:min(1360px,calc(100vw - 80px));margin:0 auto}
+.hero{text-align:left;padding:104px 0 236px}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1fr);gap:20px 40px;align-items:center}
+.hero h1{font-size:clamp(34px,3.75vw,55px);white-space:nowrap}
+.sub{min-height:57px;margin:14px 0 0;max-width:520px;text-wrap:pretty}
+.sw{padding:4px;border-radius:8px}.sw button{border-radius:6px}
+.vol{width:100%;margin:26px 0 0}
+.vol input{--p:0%;height:44px;background:linear-gradient(var(--a),var(--a)) 0 50%/var(--p) 8px no-repeat,linear-gradient(#24405F,#24405F) 0 50%/100% 8px no-repeat}
+.vol input::-webkit-slider-runnable-track{height:44px;border-radius:0;background:none}
+.vol input::-moz-range-track,.vol input::-moz-range-progress{background:none}
+.vol input::-webkit-slider-thumb{width:44px;height:44px;margin:0;border:0;border-radius:6px;box-shadow:none;background:var(--thumb) center/44px 44px no-repeat}
+.vol input::-moz-range-thumb{width:44px;height:44px;border:0;border-radius:6px;background:var(--thumb) center/44px 44px no-repeat}
+body{--thumb:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 2 37 11 20 20 3 11Z' fill='%23DDB585'/%3E%3Cpath d='M3 11 20 20V38L3 29Z' fill='%23C1935F'/%3E%3Cpath d='M37 11 20 20V38L37 29Z' fill='%23A87A49'/%3E%3Cpath d='M9.6 7.5 26.6 16.5 30.4 14.5 13.4 5.5Z' fill='%2373D04B'/%3E%3C/svg%3E")}
+body.wh{--thumb:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 2 37 11 20 20 3 11Z' fill='%23DDB585'/%3E%3Cpath d='M3 11 20 20V38L3 29Z' fill='%23C1935F'/%3E%3Cpath d='M37 11 20 20V38L37 29Z' fill='%23A87A49'/%3E%3Cpath d='M9.6 7.5 26.6 16.5 30.4 14.5 13.4 5.5Z' fill='%233B9BFF'/%3E%3C/svg%3E")}
+.sum{font-size:20px;line-height:1.5;margin:8px 0 0;min-height:60px;color:rgba(239,246,255,.88);font-variant-numeric:tabular-nums}.sum b{font-weight:800;color:#fff}
+#pallets{display:block;width:100%;height:470px;pointer-events:none}
+#pallets,.shot,.sw,.top,.price{-webkit-user-select:none;user-select:none}
+.plans,.wh .plans{width:min(1360px,calc(100vw - 80px))}
+body{background:#EDF7E8}body.wh{background:#E3EEFB}.fit{border-radius:6px}.card{border-radius:10px}.btn{border-radius:6px}
+
+/* Answers: each one is drawn */
+.more{background:#EDF7E8;padding:92px 0 100px;transition:background .3s}.wh .more{background:#E3EEFB}
+.more h2{font-size:clamp(32px,3.6vw,52px);line-height:1.1;font-weight:900;letter-spacing:-.03em;margin:0 0 40px}.more h2 span{color:var(--a-ink)}
+.qa{display:grid;grid-template-columns:minmax(0,460px) minmax(0,1fr);grid-template-rows:repeat(5,auto) 1fr;column-gap:110px}.qa[hidden]{display:none}
+.ask{grid-column:1;display:flex;align-items:center;gap:14px;min-height:68px;padding:12px 0;border:0;border-bottom:1px solid rgba(17,24,39,.13);background:none;font:700 19px/1.3 Inter,sans-serif;letter-spacing:-.01em;color:#4B5563;text-align:left;cursor:pointer;transition:color .15s}
+.ask svg{flex:none;width:25px;height:25px;color:#8A96A5;transition:color .15s}.ask:hover{color:#111827}.ask[aria-expanded=true]{color:#111827;font-weight:900}.ask[aria-expanded=true] svg{color:var(--a-ink)}
+.q{grid-column:2;grid-row:1/-1;min-width:0;visibility:hidden;opacity:0}.q.on{visibility:visible;opacity:1;transition:opacity .25s}
+.q>p{font-size:21px;line-height:1.5;color:#111827;margin:12px 0 40px;max-width:640px;text-wrap:pretty}
+.shot{font-size:16px;font-weight:700}
+.shot svg{display:block}
+/* who pays */
+.flow{display:grid;grid-template-columns:150px 90px minmax(0,1fr);align-items:center;height:196px}
+.flow .from{text-align:center;font-weight:800}.flow .from svg{width:92px;height:92px;margin:0 auto 8px}
+.flow .wire{width:100%;height:196px}
+.flow .to{display:grid;gap:16px}.flow .to div{display:grid;gap:3px;height:90px;align-content:center;padding:0 22px;border-radius:8px}
+.flow .to b{font-size:19px;font-weight:900}.flow .to span{font-weight:600;font-size:15.5px}
+.is-blue{background:#006FDD;color:#fff}.is-green{background:#73D04B;color:#0D2A06}
+/* rows with a symbol */
+.rows{list-style:none;margin:0;padding:0}.rows li{display:flex;align-items:center;gap:13px;min-height:55px;border-top:1px solid rgba(17,24,39,.13);font-weight:600}.rows li svg{flex:none;width:23px;height:23px;color:#8A96A5}
+.rows li b{white-space:nowrap;margin-left:auto;font-weight:800;text-align:right}.rows .hit svg,.rows .hit b{color:var(--a-ink)}
+/* boxes */
+.crate{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:5px 4px}.crate svg{width:100%;height:auto}
+.key{display:flex;justify-content:space-between;gap:16px;margin-top:16px}.key span{color:#5B6675;font-weight:600;text-align:right}
+/* a bar of orders */
+.bar{display:flex;gap:4px;height:62px}.bar div{display:flex;align-items:center;padding:0 16px;border-radius:6px;font-weight:800;white-space:nowrap;min-width:0;overflow:hidden}
+.bar .soft{background:#C3E9B0;color:#0D2A06}.bar .main{background:var(--a-ink);color:#fff}.bar .pale{background:#C4E0FF;color:#052448}.bar .rest{background:#fff;color:#5B6675}
+.bill{display:flex;justify-content:space-between;gap:12px;padding-top:14px;margin-top:14px;border-top:1px solid rgba(17,24,39,.13);font-weight:600}.bill b{font-weight:800}.bar+.bill{border:0;margin-top:4px}
+/* two months */
+.months{display:grid;grid-template-columns:1fr 1fr;font-size:15px;color:#5B6675;font-weight:600;padding-bottom:10px}.months+*{position:relative}
+.line{position:relative;display:grid;gap:14px}.line:after{content:"";position:absolute;left:50%;top:-30px;bottom:-4px;border-left:2px dashed #B9C4D0}
+.line .bar{height:58px;gap:0}.line .bar div{border-radius:0}.line .bar div:first-child{border-radius:6px 0 0 6px}.line .bar div:last-child{border-radius:0 6px 6px 0}
+.rows li:first-child{border-top:0}
+
+@media(min-width:1021px){html body .omnifill-site-header.omnifill-site-header{padding-left:max(40px,calc((100vw - 1360px)/2))!important;padding-right:max(40px,calc((100vw - 1360px)/2))!important}}
+@media(max-width:860px){html body .omnifill-site-header.omnifill-site-header{gap:14px!important}html body .omnifill-site-header .omnifill-site-nav{gap:16px!important}}
+@media(max-width:1100px){.bar div{padding:0 10px}.qa{column-gap:60px;grid-template-columns:minmax(0,360px) minmax(0,1fr)}.ask{font-size:17px}.q>p{font-size:18px}.flow{grid-template-columns:104px 44px minmax(0,1fr)}.flow .to div{padding:0 16px}.flow .to b{font-size:17px}}
+@media(max-width:900px){.hero{padding:96px 0 190px}.sub{min-height:0}.wrap{width:min(620px,calc(100vw - 40px))}.hero .wrap{grid-template-columns:minmax(0,1fr)}#pallets{height:340px}.plans,.wh .plans{width:min(620px,calc(100vw - 40px));margin-top:-150px}.qa{display:block}.qa[hidden]{display:none}.ask{width:100%;font-size:18px}.q{display:none}.q.on{display:block;padding:4px 0 34px;border-bottom:1px solid rgba(17,24,39,.13)}.ask[aria-expanded=true]{border-bottom:0}.q>p{margin:4px 0 26px}.more{padding:70px 0 80px}}
+@media(max-width:600px){.hero{padding:84px 0 166px}.sw{display:flex}.sw button{flex:1;padding:0 8px}.vol{margin-top:16px}.sum{font-size:18px;min-height:54px}.hero h1{font-size:min(38px,8.7vw)}.sub{min-height:0}#pallets{height:236px}.plans,.wh .plans{width:calc(100vw - 24px);margin-top:-148px}body{background:#EDF7E8}body.wh{background:#E3EEFB}.fit{border-radius:6px}.card{border-radius:10px}.wrap{width:calc(100vw - 40px)}.more h2{margin:0 0 16px;font-size:32px}.ask{font-size:17px}.q>p{font-size:16px;margin-bottom:22px}.crate{grid-template-columns:repeat(10,minmax(0,1fr))}.flow{grid-template-columns:84px 30px minmax(0,1fr)}.flow .from{font-size:14px}.flow .from svg{width:64px;height:64px}.flow .to div{padding:0 14px}.rows li{font-size:15px}.bar div{padding:0 6px;font-size:12.5px}.shot{font-size:15px}}
 </style>
 </head>
 <body>
 <div data-public-header></div>
 <section class="hero wh-photo-hero">
-<i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i>
+<div class="wrap"><div>
 <div class="sw" role="group" aria-label="Who the plans are for"><button type="button" data-v="seller" aria-pressed="true">For sellers</button><button type="button" data-v="warehouse" aria-pressed="false">For warehouses</button></div>
 <h1>Plans for <span>sellers</span></h1>
 <p class="sub"></p>
-<div class="vol"><label for="pr-n"><span id="l1">I ship</span> <output id="pr-o" for="pr-n">500</output> <span id="l2">orders a month</span></label>
-<input id="pr-n" type="range" min="0" max="8" step="1" value="3"><div class="tk" aria-hidden="true"></div></div>
+<div class="vol"><input id="pr-n" type="range" min="0" max="26" step="1" value="6" aria-label="Orders a month"></div>
+<p class="sum" id="pr-sum" aria-live="polite"></p>
+</div><canvas id="pallets" aria-hidden="true"></canvas></div>
 </section>
 <main>
 <section class="plans" aria-label="Plans"></section>
-<section class="more"><i class="orb" style="width:280px;height:280px;left:-120px;bottom:-40px"></i><i class="orb" style="width:180px;height:180px;right:-50px;top:70px"></i>
-<div class="faq"><h2>Good to know</h2><div>
-<details><summary>What counts as an order?<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 3.6H13.4V20.4H10.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3.6 10.6H8.8V13.4H3.6ZM15.2 10.6H20.4V13.4H15.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg></summary><p>An order you send to a warehouse. It counts once, in the month you send it, however often you edit it or send it again. Orders you never send cost nothing, such as refunded, ignored or old ones.</p></details>
-<details><summary>What happens after 50 orders on the free plan?<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 3.6H13.4V20.4H10.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3.6 10.6H8.8V13.4H3.6ZM15.2 10.6H20.4V13.4H15.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg></summary><p>Orders keep coming in, but the ones over 50 wait to be sent until the next month starts or you move to Business. Orders to a warehouse on a Partner plan always go out.</p></details>
-<details><summary>How do extra orders work?<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 3.6H13.4V20.4H10.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3.6 10.6H8.8V13.4H3.6ZM15.2 10.6H20.4V13.4H15.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg></summary><p>Your plan includes a number of orders each month. If you send more, we count the extra ones and charge them on the 3rd of the next month, to the same card. For example, 600 orders in May on Business are 100 extra: $29 for the plan, then $5 on 3 June. If you stay within your plan, there is no extra charge.</p></details>
-<details><summary>Can I switch plans?<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 3.6H13.4V20.4H10.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3.6 10.6H8.8V13.4H3.6ZM15.2 10.6H20.4V13.4H15.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg></summary><p>Yes, any time, under Settings, Plan. A larger plan starts right away and you pay the difference for the rest of the month. A smaller one, or Free, starts when the month you paid for ends.</p></details>
-<details><summary>Who pays, the seller or the warehouse?<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 3.6H13.4V20.4H10.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3.6 10.6H8.8V13.4H3.6ZM15.2 10.6H20.4V13.4H15.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg></summary><p>Whoever the order is sent to. If the warehouse has a Partner plan, it pays, and the order is free for the seller. If the order goes anywhere else, it counts on the seller’s own plan. When an order is split, each part counts where it goes.</p></details>
-<details><summary>What if my warehouse stops its plan?<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 3.6H13.4V20.4H10.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3.6 10.6H8.8V13.4H3.6ZM15.2 10.6H20.4V13.4H15.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg></summary><p>We email you, and nothing changes for 14 days. After that, you can still download the file and send it to the warehouse yourself. Those orders count on your own plan.</p></details>
-
+<section class="more" aria-labelledby="qa-t"><svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="bx-g" viewBox="0 0 40 40"><path d="M20 2 37 11 20 20 3 11Z" fill="#DDB585"/><path d="M3 11 20 20V38L3 29Z" fill="#C1935F"/><path d="M37 11 20 20V38L37 29Z" fill="#A87A49"/><path d="M9.6 7.5 26.6 16.5 30.4 14.5 13.4 5.5Z" fill="#73D04B"/></symbol><symbol id="bx-b" viewBox="0 0 40 40"><path d="M20 2 37 11 20 20 3 11Z" fill="#DDB585"/><path d="M3 11 20 20V38L3 29Z" fill="#C1935F"/><path d="M37 11 20 20V38L37 29Z" fill="#A87A49"/><path d="M9.6 7.5 26.6 16.5 30.4 14.5 13.4 5.5Z" fill="#3B9BFF"/></symbol><symbol id="bx-w" viewBox="0 0 40 40"><path d="M20 2 37 11 20 20 3 11Z" fill="#E9EEF3"/><path d="M3 11 20 20V38L3 29Z" fill="#D6DEE7"/><path d="M37 11 20 20V38L37 29Z" fill="#C3CDD8"/><path d="M9.6 7.5 26.6 16.5 30.4 14.5 13.4 5.5Z" fill="#F6F8FA"/></symbol></svg><div class="wrap"><h2 id="qa-t">How billing <span>works</span></h2>
+<div class="qa" data-for="seller">
+<button type="button" class="ask" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 10.2H20.4V13.6H3.6ZM3.6 16.8H20.4V20.2H3.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3.6 3.6H20.4V7H3.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>Who pays for an order?</button>
+<div class="q"><p>Whoever it is sent to. When an order is split, each part counts where it goes.</p><div class="shot flow"><div class="from"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg>Your order</div><svg class="wire" viewBox="0 0 90 196" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke-width="3"><path d="M0 98C50 98 40 45 90 45" stroke="#006FDD"/><path d="M0 98C50 98 40 151 90 151" stroke="#73D04B"/></svg><div class="to"><div class="is-blue"><span>To a warehouse on a Partner plan</span><b>The warehouse pays</b></div><div class="is-green"><span>To any other warehouse</span><b>It counts on your plan</b></div></div></div></div>
+<button type="button" class="ask" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 9 11 13.1V21.4L3.2 17.3ZM20.8 9 13 13.1V21.4L20.8 17.3Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M12 2.6 20.2 6.9 12 11.2 3.8 6.9Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>What counts as an order?</button>
+<div class="q"><p>An order you send to a warehouse. It counts once, in the month you send it.</p><ul class="shot rows"><li class=hit><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.6 3 2.6 9.4 7.8 12.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M9.6 14.4 21.2 3 14.6 21.2 11.8 16.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>Sent to a warehouse<b>Counts once</b></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.1 5.7 18.3 9.9 8.2 20 3.2 20.8 4 15.8Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M15.9 3.9 17.5 2.3 21.7 6.5 20.1 8.1Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>Edited or sent again<b>No extra</b></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.4 2.6V13.9L2.8 8.25Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M11.6 6.7H14A7 7 0 0 1 14 20.7H7.6V17.6H14A3.9 3.9 0 0 0 14 9.8H11.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>Never sent or ignored<b>Free</b></li></ul></div>
+<button type="button" class="ask" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.9 7.4H13.1V11.6L15.9 13.9 14.5 15.5 10.9 12.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M12 2.6A9.4 9.4 0 1 1 12 21.4 9.4 9.4 0 1 1 12 2.6ZM12 5.4A6.6 6.6 0 1 0 12 18.6 6.6 6.6 0 1 0 12 5.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>What happens after 50 orders on Free?</button>
+<div class="q"><p>Orders keep coming in. The ones over 50 wait until next month, or until you move to Business.</p><div class="shot"><div class="crate"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-g"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-w"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-w"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-w"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-w"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-w"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-w"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-w"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-w"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-w"/></svg><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-w"/></svg></div><div class="key">50 sent<span>The rest wait</span></div></div></div>
+<button type="button" class="ask" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.6 10.8H21.4V19.2H2.6ZM5.6 14.2V16.6H11V14.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M2.6 5H21.4V8.2H2.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>How do extra orders work?</button>
+<div class="q"><p>We count what you send above your plan and charge it on the 3rd of the next month, to the same card. Here is a May with 600 orders on Business.</p><div class="shot"><div class="bar"><div class="soft" style="flex:5 0 0">500 in your plan</div><div class="main" style="flex:1.35 0 0">100 extra</div></div><div class="bill"><span>Business</span><b>$29</b></div><div class="bill"><span>100 extra orders, charged on 3 June</span><b>$5</b></div></div></div>
+<button type="button" class="ask" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.1 10.4A9 9 0 0 1 18.2 5.5L16.2 7.7A6 6 0 0 0 6.2 10.4ZM21 3V9.8H14.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M20.9 13.6A9 9 0 0 1 5.8 18.5L7.8 16.3A6 6 0 0 0 17.8 13.6ZM3 21V14.2H9.8Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>Can I switch plans?</button>
+<div class="q"><p>Yes, any time, under Settings, Plan. For a larger plan you pay the difference for the rest of the month.</p><div class="shot"><div class="months"><span>This month</span><span style="padding-left:14px">Next month</span></div><div class="line"><div class="bar"><div class="soft" style="flex:4 0 0">Business</div><div class="main" style="flex:16 0 0">Scale now</div></div><div class="bar"><div class="main" style="flex:10 0 0">Still Scale</div><div class="soft" style="flex:10 0 0">Business</div></div></div></div></div>
+</div>
+<div class="qa" data-for="warehouse" hidden>
+<button type="button" class="ask" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 10.2H20.4V13.6H3.6ZM3.6 16.8H20.4V20.2H3.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3.6 3.6H20.4V7H3.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>Do our clients pay?</button>
+<div class="q"><p>Not for the orders they send you. Orders they send anywhere else count on their own plan.</p><div class="shot flow"><div class="from"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#bx-b"/></svg>Client’s order</div><svg class="wire" viewBox="0 0 90 196" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke-width="3"><path d="M0 98C50 98 40 45 90 45" stroke="#006FDD"/><path d="M0 98C50 98 40 151 90 151" stroke="#73D04B"/></svg><div class="to"><div class="is-blue"><span>Sent to you</span><b>It counts on your plan</b></div><div class="is-green"><span>Sent to another warehouse</span><b>Not on your plan</b></div></div></div></div>
+<button type="button" class="ask" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 9 11 13.1V21.4L3.2 17.3ZM20.8 9 13 13.1V21.4L20.8 17.3Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M12 2.6 20.2 6.9 12 11.2 3.8 6.9Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>What counts as an order?</button>
+<div class="q"><p>An order a client sends you. It counts once, in the month it is sent.</p><ul class="shot rows"><li class=hit><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.6 12.4H7.6L8.8 15H15.2L16.4 12.4H21.4V21H2.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M7 3H17V10.2H15.2L14 12.6H10L8.8 10.2H7Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>Sent to you<b>Counts once</b></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.4 2.6V13.9L2.8 8.25Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M11.6 6.7H14A7 7 0 0 1 14 20.7H7.6V17.6H14A3.9 3.9 0 0 0 14 9.8H11.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>Sent back, then sent again<b>No extra</b></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1.8 12C4.2 7.4 7.8 5.2 12 5.2S19.8 7.4 22.2 12C19.8 16.6 16.2 18.8 12 18.8S4.2 16.6 1.8 12ZM12 7.3A4.7 4.7 0 1 0 12 16.7 4.7 4.7 0 1 0 12 7.3Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M12 10A2 2 0 1 1 12 14 2 2 0 1 1 12 10Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>Coming in, but never sent<b>Free</b></li></ul></div>
+<button type="button" class="ask" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.8 11.4H19L10.2 21.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M13.8 2.6 5 12.4H11.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>Can we try it before we pay?</button>
+<div class="q"><p>You can set up your warehouse and invite clients without a plan. You need one to receive orders.</p><ul class="shot rows"><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 2.6H13V9.4H19.8V21.4H4.2ZM7 11.8V14.1H11.2V11.8ZM12.8 11.8V14.1H17V11.8ZM7 16.1V18.4H11.2V16.1ZM12.8 16.1V18.4H17V16.1Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M15.2 2.6 19.8 7.2H15.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>Set up your import format<b>Free</b></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.6 8.3 12 15.5 21.4 8.3V19.2H2.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M2.6 5H21.4L12 12.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>Invite your clients<b>Free</b></li><li class=hit><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.2 5H13.6V16.2H2.2ZM6.6 17.6A2 2 0 1 0 6.6 21.6 2 2 0 1 0 6.6 17.6ZM17.4 17.6A2 2 0 1 0 17.4 21.6 2 2 0 1 0 17.4 17.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M15.8 8.4H19L21.8 12V16.2H15.8Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>Receive their orders<b>Partner plan</b></li></ul></div>
+<button type="button" class="ask" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 3.4A3.7 3.7 0 1 1 8.6 10.8 3.7 3.7 0 1 1 8.6 3.4ZM2 21V18.8A5.8 5.8 0 0 1 7.8 13H9.4A5.8 5.8 0 0 1 15.2 18.8V21Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M16.8 4.6A3 3 0 1 1 16.8 10.6 3 3 0 1 1 16.8 4.6ZM17.2 13A4.8 4.8 0 0 1 22 17.8V19H17.4V17.8A7 7 0 0 0 15.8 13.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>Do we pay for each client?</button>
+<div class="q"><p>No. Add as many as you want. Their orders are counted together, and Partner includes 2,000 a month.</p><div class="shot"><div class="bar"><div class="main" style="flex:8 0 0">Wick &amp; Wax, 800</div><div class="pale" style="flex:7 0 0">Brewmates, 700</div><div class="rest" style="flex:5 0 0">500 left</div></div><div class="bill"><span>1,500 orders from two clients on Partner</span><b>$99</b></div></div></div>
+<button type="button" class="ask" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.6 10.8H21.4V19.2H2.6ZM5.6 14.2V16.6H11V14.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M2.6 5H21.4V8.2H2.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>How do extra orders work?</button>
+<div class="q"><p>We count what you receive above your plan and charge it on the 3rd of the next month, to the same card. Here is a May with 2,500 orders on Partner.</p><div class="shot"><div class="bar"><div class="pale" style="flex:4 0 0">2,000 in your plan</div><div class="main" style="flex:1.35 0 0">500 extra</div></div><div class="bill"><span>Partner</span><b>$99</b></div><div class="bill"><span>500 extra orders, charged on 3 June</span><b>$20</b></div></div></div>
 </div></div></section>
 </main>
 <div data-public-footer></div>
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],num=n=>n.toLocaleString('en-US');
-const STEPS=[50,100,250,500,1000,2000,5000,10000,20000],SHORT=['50','100','250','500','1k','2k','5k','10k','20k'];
+const STEPS=[50,100,150,200,300,400,500,750,1000,1500,2000,2500,3000,4000,5000,6000,7000,8000,9000,10000,11000,12000,13000,14000,16000,18000,20000];
 // base price, included orders and price per extra order in cents
 const PLANS=[
 {id:'free',who:'seller',tone:'g1',name:'Free',range:'Up to 50 orders a month',cta:'Get started free',href:'https://dashboard.omnifill.net',list:['50 orders included every month','100 Ops Agent messages a month']},
@@ -138,21 +200,69 @@ const PLANS=[
 {id:'went',who:'warehouse',tone:'b2',name:'Partner Enterprise',range:'More than 10,000 orders a month',custom:1,cta:'Talk to us',href:'/enterprise?for=warehouse',list:['Price based on your volume','As many clients as you want','Help with your import format and first clients'],note:'Agreed with you'}];
 const tick='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.8 14.2 19 4.4 21.4 6.8 9.8 19.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M5 10.6 8 13.6V18.8L2.6 13.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>';
 $('.plans').innerHTML=PLANS.map(p=>`<article class="card ${p.tone}" data-id="${p.id}" tabindex="-1"><button type="button" class="pick" aria-label="Show ${p.name}"></button><div class="top"><h2>${p.name}</h2><span class="fit">Best fit</span></div><p class="for">${p.range}</p><div class="price"></div><p class="how"></p><ul>${p.list.map(x=>`<li>${tick}<span>${x}</span></li>`).join('')}</ul><a class="btn" href="${p.href}">${p.cta}</a></article>`).join('');
-$('.tk').innerHTML=SHORT.map(x=>`<span>${x}</span>`).join('');
+// One answer at a time. On a phone it opens under its question, which stays where it was tapped.
+$$('.qa').forEach(box=>{const asks=[...box.querySelectorAll('.ask')],pick=b=>{const y=b.getBoundingClientRect().top;asks.forEach(a=>{const on=a===b;a.setAttribute('aria-expanded',on);a.nextElementSibling.classList.toggle('on',on)});const d=b.getBoundingClientRect().top-y;if(d)scrollBy({top:d,behavior:'instant'})};asks.forEach(a=>a.addEventListener('click',()=>pick(a)));pick(asks[0])});
+// The boxes: more orders, more boxes. Sellers fill pallets of their own, warehouses one pallet for each client.
+const KRAFT=['#DDB585','#C1935F','#A87A49'];
+function Iso(canvas) {
+  var ctx = canvas.getContext('2d'), me = { ctx: ctx, w: 0, h: 0, s: 40, ox: 0, oy: 0 };
+  me.fit = function () {
+    var ratio = Math.min(2, window.devicePixelRatio || 1), box = canvas.getBoundingClientRect();
+    me.w = box.width; me.h = box.height;
+    canvas.width = Math.round(me.w * ratio); canvas.height = Math.round(me.h * ratio);
+    me.ratio = ratio;
+  };
+  me.at = function (x, y, z) { return [me.ox + (x - y) * 0.866 * me.s, me.oy + (x + y) * 0.5 * me.s - (z || 0) * me.s]; };
+  me.face = function (color, points) {
+    ctx.beginPath();
+    points.forEach(function (p, n) { var q = me.at(p[0], p[1], p[2]); if (n) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); });
+    ctx.closePath(); ctx.fillStyle = color; ctx.fill(); ctx.strokeStyle = color; ctx.lineWidth = 0.7; ctx.stroke();
+  };
+  me.box = function (x, y, z, w, d, h, c) {
+    var X = x + w, Y = y + d, Z = z + h;
+    me.face(c[1], [[x, Y, z], [X, Y, z], [X, Y, Z], [x, Y, Z]]);
+    me.face(c[2], [[X, y, z], [X, Y, z], [X, Y, Z], [X, y, Z]]);
+    me.face(c[0], [[x, y, Z], [X, y, Z], [X, Y, Z], [x, Y, Z]]);
+  };
+  me.parcel = function (x, y, z, size, tape, high) {
+    var h = high || size * 0.8, a = y + size * 0.4, b = y + size * 0.6, Z = z + h, X = x + size, Y = y + size;
+    me.box(x, y, z, size, size, h, KRAFT);
+    me.face(tape, [[x, a, Z], [X, a, Z], [X, b, Z], [x, b, Z]]);
+    me.face(tape, [[X, a, Z], [X, b, Z], [X, b, Z - h * 0.36], [X, a, Z - h * 0.36]]);
+    me.face('#FFFFFF', [[x + size * 0.18, Y, z + h * 0.2], [x + size * 0.6, Y, z + h * 0.2], [x + size * 0.6, Y, z + h * 0.62], [x + size * 0.18, Y, z + h * 0.62]]);
+  };
+  me.pallet = function (x, y, w, d) {
+    [0, 0.42, 0.84].forEach(function (k) { me.box(x, y + d * k, 0, w, d * 0.16, 0.12, ['#8A6440', '#6E4E31', '#5B4027']); });
+    me.box(x, y, 0.12, w, d, 0.07, ['#B58A5C', '#8A6440', '#76552F']);
+  };
+  return me;
+}
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches,iso=Iso($('#pallets'));let shown=0,want=0,frame=0;
+const paint=()=>{frame=0;shown=still?want:shown+Math.sign(want-shown)*Math.min(Math.abs(want-shown),Math.max(1,Math.round(Math.abs(want-shown)/9)));
+ const c=iso.ctx;c.setTransform(iso.ratio,0,0,iso.ratio,0,0);c.clearRect(0,0,iso.w,iso.h);
+ iso.face('#0E2440',[[-.9,-.9,0],[8.3,-.9,0],[8.3,8.3,0],[-.9,8.3,0]]);
+ const tapes=who==='seller'?['#73D04B','#73D04B','#73D04B','#73D04B']:['#3B9BFF','#73D04B','#E4577E','#F4F7FB'];
+ for(let p=0;p<4;p++){const x=(p>>1)*4.3,y=p%2*4.3,here=Math.floor((shown+3-p)/4);iso.pallet(x,y,3.1,3.1);
+  for(let n=0;n<here;n++){const at=n%9;iso.parcel(x+.05+at%3*1.01,y+.05+Math.floor(at/3)*1.01,.19+Math.floor(n/9)*.8,.98,tapes[p],.78)}}
+ if(shown!==want)frame=requestAnimationFrame(paint)};
+const redraw=()=>{if(!frame)frame=requestAnimationFrame(paint)};
+const stack=n=>{want=Math.round(Math.sqrt(n));redraw()};
+const size=()=>{iso.fit();iso.s=Math.min(iso.w/16.2,iso.h/12.4);iso.ox=iso.w/2;iso.oy=iso.h-iso.s*8.6;redraw()};
+addEventListener('resize',size);size();
 const range=$('#pr-n');let who='seller';
 const cost=(p,n)=>!p.base?0:p.base+Math.max(0,n-p.inc)*p.per/100;
 const best=n=>who==='seller'?(n<=50?'free':n<=8000?'business':'scale'):(n<=10000?'warehouse':'went');
 const open=id=>$$('.card').forEach(c=>c.classList.toggle('open',c.dataset.id===id));
 const draw=()=>{const n=STEPS[range.value],fit=best(n);
- $('#pr-o').textContent=num(n);range.style.setProperty('--p',range.value/8*100+'%');range.setAttribute('aria-valuetext',num(n)+' orders');
- $$('.tk span').forEach((s,i)=>s.classList.toggle('on',i==range.value));
- open(fit);
+ const plan=PLANS.find(p=>p.id===fit);range.style.setProperty('--p',range.value/(STEPS.length-1)*100+'%');
+ $('#pr-sum').innerHTML=(who==='seller'?`<b>${num(n)} orders</b> a month cost you `:`<b>${num(n)} orders</b> a month cost you `)+(plan.custom?`a price we agree on together, on the <b>${plan.name}</b> plan.`:`<b>$${num(cost(plan,n))}</b> on the ${plan.name} plan.`);range.setAttribute('aria-valuetext',num(n)+' orders');
+ open(fit);stack(n);
  for(const p of PLANS){const c=$(`[data-id=${p.id}]`),v=cost(p,n),extra=p.base?Math.max(0,n-p.inc):0;
   c.hidden=p.who!==who;c.classList.toggle('on',p.id===fit);
   c.querySelector('.price').innerHTML=p.custom?'Custom':v?`$${num(v)}<span class="mo">/month</span>`:'$0<span class="mo">/month</span>';
   c.querySelector('.how').textContent=p.id==='free'?'Every month, no card needed':extra&&v?`$${p.base} plus ${num(extra)} extra orders at ${p.per}¢`:p.note;}
 };
-const show=w=>{who=w;document.body.classList.toggle('wh',w==='warehouse');$$('.sw button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===w));$('h1 span').textContent=w==='seller'?'sellers':'warehouses';$('.sub').innerHTML=w==='seller'?'You pay monthly, based on how many orders you ship.':'You pay monthly for all your clients together. They pay nothing for the orders they send you. <a href="/warehouses">How it works</a>';$('#l1').textContent=w==='seller'?'I ship':'My clients send';draw()};
+const show=w=>{who=w;document.body.classList.toggle('wh',w==='warehouse');$$('.sw button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===w));$('h1 span').textContent=w==='seller'?'sellers':'warehouses';$('.sub').innerHTML=w==='seller'?'You pay monthly, based on how many orders you ship.':'You pay monthly for all your clients together. They pay nothing for the orders they send you. <a href="/warehouses">How it works</a>';$$('.qa').forEach(q=>{q.hidden=q.dataset.for!==w});draw()};
 range.addEventListener('input',draw);$$('.pick').forEach(b=>b.addEventListener('click',()=>{const c=b.parentNode;open(c.dataset.id);c.focus({preventScroll:true});c.scrollIntoView({block:'nearest',behavior:'smooth'})}));$$('.sw button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.v)));show(new URLSearchParams(location.search).get('for')==='warehouse'?'warehouse':'seller');
 }
 </script>

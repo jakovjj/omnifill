@@ -31,6 +31,15 @@ test('known dashboard routes resolve to the right scope', () => {
   assert.equal(resolveAgentRoute('POST', '/api/orders/X/resend-confirmation-email').scope, 'emails.send');
 });
 
+test('ShipBob is not offered to agents, but still works where it is connected', () => {
+  const said = JSON.stringify([AGENT_SCOPE_CATALOG, AGENT_TOOLS, listAgentRoutes()]);
+  assert.doesNotMatch(said, /shipbob/i);
+  assert.equal(listAgentRoutes(null, { showHidden: true }).filter(route => route.path.includes('/shipbob')).length, 6);
+  const send = AGENT_TOOLS.find(tool => tool.name === 'omnifill_send_to_fulfillment');
+  assert.equal(send.build({ ruleId: 7, provider: 'shipbob' }).path, '/api/export-rules/7/shipbob/send');
+  assert.throws(() => send.build({ ruleId: 7, provider: 'fax' }), /sftp, partner$/);
+});
+
 test('bulk resend is classified as sending email, other bulk actions as order edits', () => {
   assert.equal(resolveAgentRoute('POST', '/api/orders/bulk-action', { action: 'resend_confirmation_email' }).scope, 'emails.send');
   assert.equal(resolveAgentRoute('POST', '/api/orders/bulk-action', { action: 'RESEND_CONFIRMATION_EMAIL ' }).scope, 'emails.send');
@@ -44,6 +53,7 @@ test('owner-only areas are blocked with a reason', () => {
     ['POST', '/api/auth/2fa/disable'],
     ['POST', '/api/keys'],
     ['PATCH', '/api/agent-interface/settings'],
+    ['GET', '/api/agent-interface/pending'],
     ['POST', '/api/agent-interface/requests/1/review'],
     ['PATCH', '/api/assistant/settings'],
     ['POST', '/api/billing/checkout'],

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createShopifyAccess, findShopifyShop, findWooCommerceStore } from '../shop-connectors.js';
+import { SHOPIFY_DETAILS_HIDDEN, createShopifyAccess, findShopifyShop, findWooCommerceStore, looksLikeHiddenShopifyDetails, shopifyDetailsProblem, shopifyProblem } from '../shop-connectors.js';
 import { normalizeAdobeCommerceOrder, pollAdobeCommerceOrders } from '../adobe-commerce.js';
 import { ordersFromFile } from '../order-file-import.js';
 
@@ -76,4 +76,37 @@ test('the dates in an Etsy file say what is paid and what was shipped', () => {
     columns: { order_number: 'Order ID', full_name: 'Ship Name', address_line1: 'Ship Address1', city: 'Ship City', postal_code: 'Ship Zipcode', country: 'Ship Country', product: 'Item Name', quantity: 'Quantity', item_price: 'Price', currency: 'Currency', date: 'Sale Date' },
   }, { normalizeStatus: value => ({ canonical: value, known: true }), isStated: () => false, statedText: '' });
   assert.deepEqual(orders.map(order => [order.status, order.items.length]), [['paid', 2], ['fulfilled', 1], ['unpaid', 1]]);
+});
+
+test('a seller\u2019s own Shopify app gets new access with its keys, and wrong keys are explained', async () => {
+  let stored = { shop: 'a.myshopify.com', accessToken: 'old', ownId: 'id', ownSecret: 'secret', expiresAt: new Date(0).toISOString() };
+  let answer = { status: 200, data: { access_token: 'new', scope: 'read_orders', expires_in: 86399 } };
+  const posts = [];
+  const access = createShopifyAccess({
+    load: () => stored,
+    save: (id, tokens) => { stored = { ...stored, ...tokens }; },
+    post: async (shop, body) => { posts.push(body); return answer; },
+  });
+  assert.equal(await access.call(1, async token => ({ status: 200, token })).then(result => result.token), 'new');
+  assert.deepEqual(posts, [{ client_id: 'id', client_secret: 'secret', grant_type: 'client_credentials' }]);
+  answer = { status: 200, data: { access_token: 'new', scope: 'read_products', expires_in: 86399 } };
+  await assert.rejects(access.exchangeKeys('a.myshopify.com', 'id', 'secret'), /read_orders/);
+  answer = { status: 400, data: { error: 'app_not_installed' } };
+  await assert.rejects(access.exchangeKeys('a.myshopify.com', 'id', 'secret'), /Install app/);
+  answer = { status: 400, data: { error: 'invalid_request', error_description: 'Missing or invalid client secret' } };
+  await assert.rejects(access.exchangeKeys('a.myshopify.com', 'id', 'secret'), /Copy it again/);
+  answer = { status: 404, data: {} };
+  await assert.rejects(access.exchangeKeys('a.myshopify.com', 'id', 'secret'), /no shop at this address/);
+  answer = { status: 400, data: { error: 'shop_not_permitted' } };
+  await assert.rejects(access.exchangeKeys('a.myshopify.com', 'id', 'secret'), /another account/);
+});
+
+test('hidden names and addresses are noticed, digital orders are not mistaken for them', () => {
+  const box = { line_items: [{ requires_shipping: true }] };
+  assert.equal(looksLikeHiddenShopifyDetails([{ ...box, shipping_address: { country: 'Croatia' } }]), true);
+  assert.equal(looksLikeHiddenShopifyDetails([{ ...box, shipping_address: { address1: 'Example 1' } }, box]), false);
+  assert.equal(looksLikeHiddenShopifyDetails([{ line_items: [{ requires_shipping: false }] }]), false);
+  assert.equal(shopifyDetailsProblem({ status: 200, data: { errors: [{ message: 'This app is not approved to use the address1 field.' }] } }), SHOPIFY_DETAILS_HIDDEN);
+  assert.equal(shopifyDetailsProblem({ status: 200, data: { data: { orders: { nodes: [] } } } }), '');
+  assert.equal(shopifyProblem('[API] This app is not approved to access REST endpoints with protected customer data.'), SHOPIFY_DETAILS_HIDDEN);
 });

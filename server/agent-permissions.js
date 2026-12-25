@@ -16,8 +16,8 @@ const AGENT_SCOPE_CATALOG = [
   { id: 'sources.read', access: 'read', riskLevel: 'low', label: 'See sources', detail: 'Which shops, payment accounts and mailboxes are connected.' },
   { id: 'sources.sync', access: 'write', riskLevel: 'medium', label: 'Sync sources', detail: 'Bring in new orders now and change how often that happens.' },
   { id: 'fulfillment.export', access: 'write', riskLevel: 'high', label: 'Create files', detail: 'Warehouse files and invoices. Orders in a warehouse file count as sent.' },
-  { id: 'fulfillment.send', access: 'write', riskLevel: 'high', label: 'Send to warehouses', detail: 'Send batches by SFTP, ShipBob or email, turn automatic sending on or off, undo a batch.' },
-  { id: 'emails.send', access: 'write', riskLevel: 'high', label: 'Email buyers', detail: 'Send order confirmations again.' },
+  { id: 'fulfillment.send', access: 'write', riskLevel: 'high', label: 'Send to warehouses', detail: 'Send batches to a warehouse’s workspace, by SFTP or by email, turn automatic sending on or off, undo a batch.' },
+  { id: 'emails.send', access: 'write', riskLevel: 'high', label: 'Email buyers', detail: 'Send order confirmations again, and tracking numbers.' },
   { id: 'integrations.manage', access: 'write', riskLevel: 'high', label: 'Manage connections', detail: 'Add, test and disconnect shops and warehouses, including their passwords.' },
   { id: 'settings.write', access: 'write', riskLevel: 'medium', label: 'Edit settings', detail: 'Currency, address checks and order columns.' },
   { id: 'support.read', access: 'read', riskLevel: 'low', label: 'See help messages', detail: 'What you and Omnifill wrote to each other.' },
@@ -52,7 +52,7 @@ const AGENT_ROUTE_POLICIES = [
   route('GET', '/api/address/autocomplete', 'orders.read', 'Address autocomplete suggestions (query: input)'),
   route('GET', '/api/address/place/:placeId', 'orders.read', 'Address details for an autocomplete place'),
   route('GET', '/api/maps-config', 'orders.read', 'Maps configuration'),
-  route('PATCH', '/api/orders/:id', 'orders.write', 'Edit order fields: first_name, last_name, email, phone, address_line1, city, state, postal_code, country, product, qty, amount, currency, status (paid|routed|problem|ignored), date'),
+  route('PATCH', '/api/orders/:id', 'orders.write', 'Edit order fields: first_name, last_name, company, email, phone, address_line1, city, state, postal_code, country, product, qty, amount, currency, status (paid|routed|problem|ignored), date'),
   route('POST', '/api/orders/:id/product', 'orders.write', 'Map an order to a product (body: productId)'),
   route('POST', '/api/order-items/:id/product', 'orders.write', 'Map an order item to a product (body: productId)'),
   route('PATCH', '/api/order-items/:id', 'orders.write', 'Edit an order item'),
@@ -67,6 +67,9 @@ const AGENT_ROUTE_POLICIES = [
   route('POST', '/api/orders/unroute', 'fulfillment.send', 'Set every routed order back to paid'),
   route('POST', '/api/orders/bulk-action', 'orders.write', 'Change several orders (body: orderIds, action: mark_exported|mark_sent|resend_confirmation_email, note)', {
     scopeForBody: body => String(body?.action || '').trim().toLowerCase() === 'resend_confirmation_email' ? 'emails.send' : 'orders.write',
+  }),
+  route('POST', '/api/orders/tracking', 'orders.write', 'Add tracking numbers to orders that were sent (body: orders: [{ id, tracking, carrier }], ruleId when an order went to several warehouses, markSent: true to also mark open ones as sent). An empty tracking removes it. Orders of a warehouse connected in Omnifill are skipped, it adds its own. emailBuyers: true also emails the buyers their number, when that is on in Settings', {
+    scopeForBody: body => body?.emailBuyers === true ? 'emails.send' : 'orders.write',
   }),
   route('POST', '/api/orders/:id/resend-confirmation-email', 'emails.send', 'Send the order confirmation email to the customer now'),
   route('DELETE', '/api/orders/:id', 'orders.delete', 'Mark an order as ignored'),
@@ -84,7 +87,7 @@ const AGENT_ROUTE_POLICIES = [
   route('GET', '/api/export-rules', 'routing.read', 'Export rules with criteria, mapping, and delivery settings'),
   route('GET', '/api/csv-export-formats', 'routing.read', 'Saved CSV export formats'),
   route('GET', '/api/export-rules/:id/sftp', 'routing.read', 'SFTP delivery settings for a rule'),
-  route('GET', '/api/export-rules/:id/shipbob', 'routing.read', 'ShipBob delivery settings for a rule'),
+  route('GET', '/api/export-rules/:id/shipbob', 'routing.read', 'ShipBob delivery settings for a rule', { hidden: true }),
   route('GET', '/api/export-rules/:id/invoices/preview', 'routing.read', 'Preview invoices for a rule'),
   route('GET', '/api/export-rules/:id/preview', 'routing.read', 'Which orders a rule would export right now, without changing anything (query: includeSent=1, table=1 for the file rows)'),
   route('GET', '/api/export-rules/:id/batches', 'routing.read', 'Files this warehouse already got, and files not marked as sent yet'),
@@ -105,21 +108,21 @@ const AGENT_ROUTE_POLICIES = [
   // confirms the recipient every time, whatever the workspace policy says.
   route('POST', '/api/export-rules/:id/email', 'fulfillment.send', 'Email the warehouse CSV for a rule (body: recipients, orderIds from the preview route, subject, message, markRouted default true, includeSent)', { alwaysApprove: true }),
   route('POST', '/api/export-rules/:id/sftp/send', 'fulfillment.send', 'Send matching orders over SFTP'),
-  route('POST', '/api/export-rules/:id/shipbob/send', 'fulfillment.send', 'Send matching orders to ShipBob'),
+  route('POST', '/api/export-rules/:id/shipbob/send', 'fulfillment.send', 'Send matching orders to ShipBob', { hidden: true }),
   route('POST', '/api/export-rules/:id/partner/send', 'fulfillment.send', 'Send the ready orders to the connected warehouse in Omnifill'),
   route('POST', '/api/export-rules/:id/sftp/auto-push', 'fulfillment.send', 'Toggle SFTP auto-send'),
-  route('POST', '/api/export-rules/:id/shipbob/auto-push', 'fulfillment.send', 'Toggle ShipBob auto-send'),
+  route('POST', '/api/export-rules/:id/shipbob/auto-push', 'fulfillment.send', 'Toggle ShipBob auto-send', { hidden: true }),
   route('POST', '/api/export-rules/:id/partner/auto-push', 'fulfillment.send', 'Toggle automatic sending to the connected warehouse in Omnifill. Turning it on sends the ready orders right away'),
   route('PUT', '/api/gmail/export-schedule', 'fulfillment.send', 'Configure the Gmail export schedule', { alwaysApprove: true }),
   route('POST', '/api/gmail/export-schedule/send-now', 'fulfillment.send', 'Send the Gmail export now'),
 
   // Integrations
   route('PUT', '/api/export-rules/:id/sftp', 'integrations.manage', 'Save SFTP credentials and settings for a rule'),
-  route('PUT', '/api/export-rules/:id/shipbob', 'integrations.manage', 'Save ShipBob credentials and settings for a rule'),
+  route('PUT', '/api/export-rules/:id/shipbob', 'integrations.manage', 'Save ShipBob credentials and settings for a rule', { hidden: true }),
   route('POST', '/api/export-rules/:id/sftp/test', 'integrations.manage', 'Test SFTP (writes a harmless test file)'),
   route('POST', '/api/export-rules/:id/sftp/ping', 'integrations.manage', 'Check SFTP connectivity'),
-  route('POST', '/api/export-rules/:id/shipbob/test', 'integrations.manage', 'Test ShipBob credentials'),
-  route('POST', '/api/export-rules/:id/shipbob/ping', 'integrations.manage', 'Check ShipBob connectivity'),
+  route('POST', '/api/export-rules/:id/shipbob/test', 'integrations.manage', 'Test ShipBob credentials', { hidden: true }),
+  route('POST', '/api/export-rules/:id/shipbob/ping', 'integrations.manage', 'Check ShipBob connectivity', { hidden: true }),
   route('PUT', '/api/brevo/connection', 'integrations.manage', 'Save the Brevo connection'),
   route('POST', '/api/brevo/connection/test', 'integrations.manage', 'Validate the Brevo API key (sends nothing)'),
   route('DELETE', '/api/brevo/connection', 'integrations.manage', 'Disconnect Brevo'),
@@ -157,7 +160,9 @@ const AGENT_ROUTE_POLICIES = [
   route('PATCH', '/api/source-sync/settings', 'sources.sync', 'Change automatic source sync settings'),
 
   // Settings
-  route('PATCH', '/api/settings', 'settings.write', 'Account preferences: preferredAnalyticsCurrency, convertedRevenueMixing, emailConfirmationSendAllSkus, emailConfirmationBccSelf'),
+  route('PATCH', '/api/settings', 'settings.write', 'Account preferences: preferredAnalyticsCurrency, convertedRevenueMixing, emailConfirmationSendAllSkus, emailConfirmationBccSelf, trackingEmail (true emails buyers their tracking number), trackingEmailTemplateId', {
+    scopeForBody: body => body && ('trackingEmail' in body || 'trackingEmailTemplateId' in body) ? 'emails.send' : 'settings.write',
+  }),
   route('PATCH', '/api/order-table-settings', 'settings.write', 'Order table column settings'),
 
   // Support
@@ -288,10 +293,11 @@ const decideAgentAccess = ({ resolved, tokenScopes, workspaceScopes, scopePolici
   return { allowed: true, mode: policies[resolved.scope] === 'auto' ? 'auto' : 'approve' };
 };
 
-const listAgentRoutes = (scopes = null) => {
+// Hidden routes work, but are only listed for accounts that see ShipBob.
+const listAgentRoutes = (scopes = null, { showHidden = false } = {}) => {
   const allowed = scopes ? new Set(normalizeScopeList(scopes)) : null;
   return AGENT_ROUTE_POLICIES
-    .filter(policy => !allowed || allowed.has(policy.scope))
+    .filter(policy => (showHidden || !policy.hidden) && (!allowed || allowed.has(policy.scope)))
     .map(policy => ({
       method: policy.method,
       path: policy.pattern,

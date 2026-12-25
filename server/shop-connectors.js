@@ -83,7 +83,39 @@ export const findShopifyShop = async (value, { request = safeRequestText } = {})
   throw new ShopAddressError(`the Shopify name of ${url.hostname} was not found. Use the address ending in .myshopify.com, it is in Shopify under Settings, Domains`);
 };
 
-// Shopify access lasts an hour. Two refreshes at once would cancel each other, so every
+// Shopify answers with codes. These say what the seller has to do about it.
+const SHOPIFY_KEY_PROBLEMS = {
+  shop_not_permitted:'This Shopify app belongs to another account than your shop. Create it with the login you use for this shop',
+  application_cannot_be_found:'Shopify does not know this Client ID. Copy it again from the app\u2019s Settings',
+  app_not_installed:'The app is not installed on this shop yet. In the Dev Dashboard, open it and choose Install app',
+  invalid_client:'Shopify did not accept the Client secret. Copy it again from the app\u2019s Settings',
+};
+export const SHOPIFY_DETAILS_HIDDEN = 'Shopify is hiding your customers\u2019 names and addresses from Omnifill. In the Shopify Dev Dashboard, open your app, then Settings. Next to Protected customer data, choose Manage. Select customer data, name, email, phone and address, and save. Then try again.';
+const SHOPIFY_ORDERS_DENIED = 'The Shopify app may not read orders. In the Dev Dashboard, release a version with the scope read_orders and install it again.';
+
+export const shopifyProblem = reason => {
+  const text = String(reason || '');
+  if (/protected customer data|not approved to (access|use)/i.test(text)) return SHOPIFY_DETAILS_HIDDEN;
+  if (/read_orders|merchant approval/i.test(text)) return SHOPIFY_ORDERS_DENIED;
+  return '';
+};
+
+// Without approval for the single fields, Shopify still sends the orders, just without them.
+export const looksLikeHiddenShopifyDetails = orders => {
+  const shipped = orders.filter(order => (order.line_items || []).some(line => line.requires_shipping !== false));
+  return shipped.length > 0 && !shipped.some(order => order.shipping_address?.address1 || order.billing_address?.address1);
+};
+
+export const SHOPIFY_DETAILS_QUERY = '{ orders(first: 1) { nodes { email phone shippingAddress { name address1 phone } } } }';
+export const shopifyDetailsProblem = ({ status, data }) => {
+  const errors = Array.isArray(data?.errors) ? data.errors : data?.errors ? [data.errors] : [];
+  const found = errors.map(error => shopifyProblem(typeof error === 'string' ? error : error?.message)).find(Boolean);
+  if (found) return found;
+  return errors.some(error => error?.extensions?.code === 'ACCESS_DENIED') ? SHOPIFY_DETAILS_HIDDEN
+    : status === 200 ? '' : `Shopify did not answer the check (error ${status}). Try again`;
+};
+
+// Shopify access lasts an hour, or a day with a seller's own app. Two refreshes at once would cancel each other, so every
 // caller of the same shop waits for the same one.
 export const createShopifyAccess = ({ load, save, post, clientId, clientSecret, now = () => Date.now() }) => {
   const running = new Map();
@@ -96,7 +128,23 @@ export const createShopifyAccess = ({ load, save, post, clientId, clientSecret, 
   });
   const lost = () => Object.assign(new Error('Shopify no longer accepts this connection. Disconnect Shopify and connect it again.'), { needsReconnect:true });
 
-  const refresh = async (userId, { shop, refreshToken }) => {
+  // A seller's own app gets new access with its keys alone.
+  const keysToken = async (shop, id, secret) => {
+    const { status, data } = await post(shop, { client_id:id, client_secret:secret, grant_type:'client_credentials' });
+    if (status === 200 && data.access_token) return { ...tokensFrom(data), scope:String(data.scope || '') };
+    const problem = SHOPIFY_KEY_PROBLEMS[data?.error]
+      || (/client secret/i.test(`${data?.error} ${data?.error_description}`) ? SHOPIFY_KEY_PROBLEMS.invalid_client : '')
+      || (status === 404 ? 'Shopify has no shop at this address. Copy it from Settings, Domains in Shopify: it ends in .myshopify.com' : '');
+    if (problem || (status >= 400 && status < 500)) throw new ShopAddressError(problem || data?.error_description || data?.error || `Shopify did not accept these keys (error ${status})`);
+    throw new Error(`Shopify did not answer (error ${status}). Try again in a minute.`);
+  };
+
+  const refresh = async (userId, { shop, refreshToken, ownId, ownSecret }) => {
+    if (ownId) {
+      const tokens = await keysToken(shop, ownId, ownSecret);
+      save(userId, tokens);
+      return tokens.accessToken;
+    }
     const { status, data } = await post(shop, { client_id:clientId, client_secret:clientSecret, grant_type:'refresh_token', refresh_token:refreshToken });
     if (status === 200 && data.access_token) {
       const tokens = tokensFrom(data);
@@ -113,13 +161,19 @@ export const createShopifyAccess = ({ load, save, post, clientId, clientSecret, 
     if (!stored?.accessToken || !stored.shop) return Promise.resolve('');
     const expired = stored.expiresAt && new Date(stored.expiresAt).getTime() - EARLY_MS <= now();
     if (!force && !expired) return Promise.resolve(stored.accessToken);
-    if (!stored.refreshToken) return Promise.reject(lost());
+    if (!stored.refreshToken && !stored.ownId) return Promise.reject(lost());
     const run = refresh(userId, stored).finally(() => running.delete(userId));
     running.set(userId, run);
     return run;
   };
 
   return {
+    // The access for a seller's own app, once it may really read orders.
+    exchangeKeys:async (shop, id, secret) => {
+      const tokens = await keysToken(shop, id, secret);
+      if (!/\b(read|write)_orders\b/.test(tokens.scope)) throw new ShopAddressError(SHOPIFY_ORDERS_DENIED);
+      return tokens;
+    },
     exchangeCode:async (shop, code) => {
       const { status, data } = await post(shop, { client_id:clientId, client_secret:clientSecret, code, expiring:'1' });
       if (status !== 200 || !data.access_token) throw new Error(data?.error_description || data?.error || `shopify_${status}`);

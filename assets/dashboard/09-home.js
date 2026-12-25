@@ -72,6 +72,7 @@ const useHomeSources = (user, onDone) => {
       id: 'shopify',
       connected: rawSourceHealth.shopify?.connected ?? !!user?.hasShopifyConnected,
       lastSyncedAt: rawSourceHealth.shopify?.lastSyncedAt,
+      lastError: rawSourceHealth.shopify?.lastError,
       syncPath: '/api/shopify/sync',
       syncBody: {},
     },

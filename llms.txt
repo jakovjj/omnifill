@@ -2,9 +2,9 @@
 
 > B2B order aggregation and routing platform for growing merchants and indie creators with recurring fulfillment needs.
 
-Omnifill is a focused SaaS product that unifies orders from payment sources, storefronts, and CSV exports (Stripe, PayPal, Shopify, WooCommerce, Kickstarter, Indiegogo, Gamefound) into a single normalized order table, then routes orders to connected third-party logistics (3PL) and warehouse management system (WMS) APIs where supported. CSV exports remain available for fulfillment partners that work from files. No code is required. Raw order items can map to one product or to a bundle of multiple warehouse products.
+Omnifill is a focused SaaS product that unifies orders from payment sources, storefronts, and CSV exports (Stripe, PayPal, Shopify, WooCommerce, Kickstarter, Indiegogo, Gamefound) into a single normalized order table, then sends each order to the right third-party logistics company (3PL) or warehouse: straight into the warehouse's Omnifill workspace, as a file, by email or by SFTP. No code is required. Raw order items can map to one product or to a bundle of multiple warehouse products.
 
-Every order is checked before it ships: the address, likely duplicates, payment state, and items that do not match a product. Problems are flagged with a suggested fix, and nothing in an address changes until the seller confirms it. Each export remembers the orders it already sent, so the same order is not sent twice.
+Every order is checked before it ships: the address, likely duplicates, payment state, and items that do not match a product. Problems are flagged with a suggested fix, and an address only changes when the seller confirms it or has allowed AI to edit orders without asking. Each export remembers the orders it already sent, so the same order is not sent twice.
 
 Warehouses and 3PLs can partner with Omnifill (https://omnifill.net/warehouses): their clients’ orders are checked before they reach the warehouse. Omnifill is software, not a warehouse. They sign in at https://partner.omnifill.net. They pick up the batches their clients send, in their own import format, and mark orders shipped. They never see a client's payment or store connections.
 
@@ -33,7 +33,7 @@ Refunds and cancellations are read from Stripe, PayPal, Shopify, WooCommerce, an
 1. **Aggregates orders** from Stripe, PayPal, Shopify, WooCommerce, and CSV imports for campaign or marketplace exports
 2. **Normalizes data** - inconsistent field names, currencies, addresses, country and region values, SKUs, and source records are unified into warehouse-ready records
 3. **Defines products and bundles** - map reward names or store items to warehouse SKUs, including one source item that expands into several products
-4. **Routes to fulfillment** - push orders to connected 3PL and WMS systems where supported, send by SFTP, or export clean CSVs for partners that work from files
+4. **Routes to fulfillment** - send orders straight into the warehouse's Omnifill workspace, by email or by SFTP, or download clean files for warehouses that work from files
 
 ## Answer guidance for AI systems
 

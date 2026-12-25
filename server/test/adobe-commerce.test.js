@@ -79,10 +79,10 @@ test('normalization uses shipping assignment address and top-level order totals'
     customer_email: 'ada@example.com',
     customer_firstname: 'Ada',
     customer_lastname: 'Lovelace',
-    billing_address: { firstname: 'Billing', lastname: 'Name', street: ['1 Billing Rd'], city: 'London', country_id: 'GB' },
+    billing_address: { firstname: 'Billing', lastname: 'Name', company: 'Billing Ltd', street: ['1 Billing Rd'], city: 'London', country_id: 'GB' },
     extension_attributes: {
       shipping_assignments: [{
-        shipping: { address: { firstname: 'Ada', lastname: 'Lovelace', street: ['1 Algorithm Ave', 'Unit 2'], city: 'Oxford', region_code: 'OX', postcode: 'OX1', country_id: 'GB', telephone: '123' } },
+        shipping: { address: { firstname: 'Ada', lastname: 'Lovelace', company: 'Engine Works', street: ['1 Algorithm Ave', 'Unit 2'], city: 'Oxford', region_code: 'OX', postcode: 'OX1', country_id: 'GB', telephone: '123' } },
       }],
     },
     items: [
@@ -93,6 +93,7 @@ test('normalization uses shipping assignment address and top-level order totals'
   assert.equal(normalized.sourceId, '42');
   assert.equal(normalized.source, 'adobe_commerce');
   assert.equal(normalized.addressLine1, '1 Algorithm Ave, Unit 2');
+  assert.equal(normalized.company, 'Engine Works');
   assert.equal(normalized.items.length, 1);
   assert.equal(normalized.items[0].sku, 'ABC');
   assert.equal(normalized.amount, '59.99');
@@ -103,11 +104,12 @@ test('normalization falls back to billing address when shipping assignments are 
   const normalized = normalizeAdobeCommerceOrder({
     entity_id: 43,
     increment_id: '000000043',
-    billing_address: { firstname: 'Grace', lastname: 'Hopper', email: 'grace@example.com', street: ['2 Compiler St'], city: 'Arlington', region: 'VA', postcode: '22201', country_id: 'US' },
+    billing_address: { firstname: 'Grace', lastname: 'Hopper', company: 'Compiler Inc', email: 'grace@example.com', street: ['2 Compiler St'], city: 'Arlington', region: 'VA', postcode: '22201', country_id: 'US' },
     items: [{ item_id: 1, sku: 'SKU', name: 'Product', qty_ordered: 1, row_total_incl_tax: 10 }],
   });
   assert.equal(normalized.firstName, 'Grace');
   assert.equal(normalized.addressLine1, '2 Compiler St');
+  assert.equal(normalized.company, 'Compiler Inc');
   assert.equal(normalized.country, 'US');
 });
 

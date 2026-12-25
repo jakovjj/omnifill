@@ -129,7 +129,7 @@ const OfOrderStatus = ({ order }) => {
   return <span className={`of-status is-${state}`}>{word}</span>;
 };
 
-const ofOrderName = order => [order.first_name, order.last_name].filter(Boolean).join(' ') || order.email || 'No name';
+const ofOrderName = order => [order.first_name, order.last_name].filter(Boolean).join(' ') || order.company || order.email || 'No name';
 
 const ofOrderItems = order => {
   const items = orderItemsForDisplay(order);

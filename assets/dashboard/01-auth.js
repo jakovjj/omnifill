@@ -10,7 +10,7 @@ const useAuth = () => {
     const timeout = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
     try {
       const { ok, data } = await api('GET', '/api/auth/me', undefined, { signal: controller?.signal });
-      if (ok) { setUser(data); return data; }
+      if (ok) { setShipBobVisible(data.shipbobVisible); setUser(data); return data; }
       return null;
     } catch {
       return null;

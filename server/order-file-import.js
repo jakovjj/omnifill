@@ -8,7 +8,7 @@ const FULL_TABLE_ROWS = 50;
 const SAMPLE_ROWS = 15;
 
 const MAPPING_FIELDS = [
-  'order_number', 'date', 'first_name', 'last_name', 'full_name', 'email', 'phone',
+  'order_number', 'date', 'first_name', 'last_name', 'full_name', 'company', 'email', 'phone',
   'address_line1', 'address_line2', 'city', 'state', 'postal_code', 'country',
   'product', 'sku', 'quantity', 'order_total', 'item_price', 'currency', 'status',
 ];
@@ -163,12 +163,26 @@ const hash = value => {
 
 const list = values => values.map(value => `"${value}"`).join(', ');
 
+// Etsy has two order files. Both have these columns, only Order Items says what was bought.
+const isEtsyFile = headers => ['Sale Date', 'Order ID', 'Ship Name', 'Ship Zipcode'].every(header => headers.includes(header));
+const ETSY_SIGNS = { quot: '"', '#39': "'", '#039': "'", apos: "'", lt: '<', gt: '>', amp: '&' };
+const etsyText = value => value.replace(/&(quot|#0?39|apos|lt|gt|amp);/g, (match, sign) => ETSY_SIGNS[sign]);
+const readEtsyRow = row => {
+  const plain = Object.fromEntries(Object.entries(row).map(([header, value]) => [header, etsyText(value)]));
+  if (plain['Item Name'] && plain.Variations) plain['Item Name'] += ` (${plain.Variations})`;
+  return plain;
+};
+
 // options.normalizeStatus(value) returns { canonical, known }.
 // options.isStated(quote) says whether the user or a file really wrote those words.
 const ordersFromFile = (file, args = {}, { normalizeStatus, isStated, statedText = '' }) => {
   const table = parseTable(file?.content, Math.max(1, Number(args.header_row) || 1));
   if (!table) throw new Error('This file has no table that can be read. Ask the user for a CSV with one header row.');
   const { headers } = table;
+  const fromEtsy = isEtsyFile(headers);
+  if (fromEtsy && !headers.includes('Item Name')) {
+    throw new Error('This Etsy file does not say what was bought. Ask the user to download it again in Etsy with Order Items as the CSV type, under Shop Manager, Settings, Options, Download Data.');
+  }
 
   const columns = {};
   for (const [field, header] of Object.entries(args.columns && typeof args.columns === 'object' ? args.columns : {})) {
@@ -184,7 +198,7 @@ const ordersFromFile = (file, args = {}, { normalizeStatus, isStated, statedText
   if (!columns.product && !columns.sku && !itemColumns.length) throw new Error('Match the column with the item name or SKU first. If the file has none, ask the user what these orders contain.');
 
   const cell = (row, field) => (columns[field] ? row[columns[field]] : '');
-  let rows = table.rows;
+  let rows = fromEtsy ? table.rows.map(readEtsyRow) : table.rows;
   if (args.only?.column) {
     if (!headers.includes(args.only.column)) throw new Error(`There is no column "${args.only.column}". The columns are: ${list(headers)}.`);
     const wanted = new Set((Array.isArray(args.only.values) ? args.only.values : []).map(value => String(value).trim().toLowerCase()));
@@ -203,7 +217,7 @@ const ordersFromFile = (file, args = {}, { normalizeStatus, isStated, statedText
   // Everything only the user can answer is collected, so they get one question and not three.
   const questions = [];
   // Etsy's Order Items file says it with dates: paid on, shipped on.
-  const etsyDates = !columns.status && args.source === 'etsy' && headers.includes('Date Paid') && headers.includes('Date Shipped');
+  const etsyDates = !columns.status && fromEtsy && headers.includes('Date Paid') && headers.includes('Date Shipped');
   const etsyStatus = row => (row['Date Shipped'] ? 'fulfilled' : row['Date Paid'] ? 'paid' : 'unpaid');
   if (!columns.status && !etsyDates && !isStated(args.payment_quote)) questions.push('whether these orders are paid (there is no payment status column)');
   const statusOf = value => {
@@ -216,7 +230,7 @@ const ordersFromFile = (file, args = {}, { normalizeStatus, isStated, statedText
   // Dates
   const dates = rows.map(row => cell(row, 'date').match(NUMERIC_DATE_RE)).filter(Boolean);
   const dayFirst = dates.some(match => Number(match[1]) > 12) || cell(rows[0], 'date').includes('.');
-  const monthFirst = dates.some(match => Number(match[2]) > 12);
+  const monthFirst = fromEtsy || dates.some(match => Number(match[2]) > 12);
   if (dates.length && !dayFirst && !monthFirst && !['day', 'month'].includes(args.date_starts_with)) {
     questions.push(`whether dates like "${dates[0][0]}" start with the day or the month (set date_starts_with yourself if the file makes it clear)`);
   }
@@ -244,7 +258,7 @@ const ordersFromFile = (file, args = {}, { normalizeStatus, isStated, statedText
     && (new RegExp(`\\b${givenCurrency}\\b`, 'i').test(statedText) || CURRENCY_SIGNS.some(([pattern, code]) => code === givenCurrency && pattern.test(statedText)) || (givenCurrency === 'EUR' && /\beuros?\b/i.test(statedText)) || (givenCurrency === 'USD' && /\bdollars?\b/i.test(statedText)))
     ? givenCurrency : '';
 
-  const source = SOURCES.includes(args.source) ? args.source : 'manual';
+  const source = fromEtsy ? 'etsy' : SOURCES.includes(args.source) ? args.source : 'manual';
   const prefix = ID_PREFIXES[source] || source;
   const seenRows = new Map();
   const groups = new Map();
@@ -291,6 +305,7 @@ const ordersFromFile = (file, args = {}, { normalizeStatus, isStated, statedText
         source_id: sourceId, source, date,
         firstName: cell(row, 'first_name') || firstWord,
         lastName: cell(row, 'last_name') || otherWords.join(' '),
+        company: cell(row, 'company') || null,
         email: cell(row, 'email') || null,
         phone: cell(row, 'phone') || null,
         addressLine1: cell(row, 'address_line1') || null,
@@ -406,7 +421,7 @@ const ORDER_FILE_TOOL = {
       columns: {
         type: 'object',
         additionalProperties: false,
-        description: 'Exact column name for each field the file has. Prefer shipping columns over billing. For Kickstarter, order_number is Backer UID, else Pledge ID, else Backer Number. order_total is for the whole order, item_price for one piece of one item.',
+        description: 'Exact column name for each field the file has. Prefer shipping columns over billing. company is the business the parcel goes to, never the carrier. For Kickstarter, order_number is Backer UID, else Pledge ID, else Backer Number. order_total is for the whole order, item_price for one piece of one item.',
         properties: Object.fromEntries(MAPPING_FIELDS.map(field => [field, { type: 'string' }])),
       },
       item_columns: { type: 'array', items: { type: 'string' }, description: 'Only when each product has its own column holding a quantity' },

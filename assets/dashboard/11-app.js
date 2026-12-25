@@ -53,6 +53,7 @@ const OpenCheckout = ({ plan, onStop }) => {
 const DASHBOARD_FEATURE_CHUNKS = [
   '00-ui.js',
   '00b-file-format.js',
+  '00c-tracking.js',
   '00-plan.js',
   '02-sidebar.js',
   '03-sources.js',
@@ -61,6 +62,7 @@ const DASHBOARD_FEATURE_CHUNKS = [
   '06-export.js',
   '06a-export-rules.js',
   '07-settings.js',
+  '07b-approvals.js',
   '08-analytics.js',
   '09-home.js',
   '09b-welcome.js',
@@ -140,7 +142,7 @@ const useDashboardFeatureChunks = enabled => {
   };
 };
 
-const VALID_SCREENS = ['home', 'orders', 'warehouses', 'analytics', 'ops-agent', 'products', 'sources', 'help', 'settings', 'adobe-commerce-setup', 'adobe-commerce-identity'];
+const VALID_SCREENS = ['home', 'orders', 'warehouses', 'analytics', 'ops-agent', 'approvals', 'products', 'sources', 'help', 'settings', 'adobe-commerce-setup', 'adobe-commerce-identity'];
 
 // Old names, still used by bookmarks, emails and the Ops Agent's links.
 const SCREEN_ALIASES = { export:'warehouses', support:'help', reports:'analytics', setup:'home' };
@@ -163,7 +165,7 @@ const ONBOARDING_FOCUS_TARGETS = {
   'new-product': ['Product'],
   'map-products': ['Define', 'Assign', 'Aliases'],
   'new-rule': ['New rule'],
-  'send-batch': ['Download CSV and mark Routed', 'Set up ShipBob', 'Set up SFTP'],
+  'send-batch': ['Download CSV and mark Routed', 'Set up SFTP'],
   'view-activity': ['View activity'],
   'connect-gmail': ['Connect Gmail'],
 };
@@ -191,6 +193,27 @@ const isVisibleOnboardingTarget = element => {
   if (!element || element.disabled || element.getAttribute('aria-disabled') === 'true') return false;
   const rect = element.getBoundingClientRect();
   return rect.width > 0 && rect.height > 0;
+};
+
+// How many changes wait for a yes. Read again now and then, because AI apps can ask at any time.
+const usePendingApprovals = () => {
+  const [count, setCount] = useState(0);
+  const load = useCallback(() => {
+    if (document.hidden) return;
+    api('GET', '/api/agent-interface/pending').then(({ ok, data }) => { if (ok) setCount(data.count); }).catch(() => {});
+  }, []);
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, 30 * 1000);
+    window.addEventListener('focus', load);
+    window.addEventListener('omnifill:approvals', load);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', load);
+      window.removeEventListener('omnifill:approvals', load);
+    };
+  }, []);
+  return [count, setCount];
 };
 
 const DEFAULT_SOURCE_SYNC_SETTINGS = { enabled:true, intervalMinutes:10 };
@@ -240,8 +263,9 @@ const Dashboard = ({ tweaks, setTweak, user, notice, onLogout, onUserChange }) =
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [mobileNavOpen]);
 
+  const [approvalCount, setApprovalCount] = usePendingApprovals();
   const [syncing, setSyncing] = useState(false);
-  const productScreens = ['home', 'orders', 'products', 'warehouses', 'help'];
+  const productScreens = ['home', 'orders', 'approvals', 'products', 'warehouses', 'help'];
 
   const fetchOrders = useCallback(async () => {
     const requestId = ordersRequestIdRef.current + 1;
@@ -515,6 +539,7 @@ const Dashboard = ({ tweaks, setTweak, user, notice, onLogout, onUserChange }) =
     analytics: <AnalyticsScreen orders={ordersWithProductImages} products={products} ordersLoading={loadingOrders} onNavigate={setScreen}/>,
     help:      <SupportScreen user={user} screen={screen} orders={ordersWithProductImages} products={products}/>,
     settings:  <SettingsScreen user={user} onUserChange={onUserChange} onNavigate={setScreen}/>,
+    approvals: <ApprovalsScreen products={products} rules={exportRules} onNavigate={setScreen} onCount={setApprovalCount} onDataChanged={refreshFulfillmentSetup}/>,
     'adobe-commerce-setup': <AdobeCommerceSetupScreen onNavigate={setScreen}/>,
     'adobe-commerce-identity': <AdobeCommerceIdentityScreen onNavigate={setScreen}/>,
   };
@@ -536,10 +561,11 @@ const Dashboard = ({ tweaks, setTweak, user, notice, onLogout, onUserChange }) =
         </button>
         {[...CLIENT_NAV_GROUPS.flat(), ...CLIENT_NAV_FOOT].find(item => item.id === screen)?.label || 'Omnifill'}
       </div>
-      <Sidebar active={screen} onNavigate={navigateFromSidebar} user={user} onLogout={onLogout} reviewCount={reviewCount} mobileOpen={mobileNavOpen}/>
+      <Sidebar active={screen} onNavigate={navigateFromSidebar} user={user} onLogout={onLogout} reviewCount={reviewCount} approvalCount={approvalCount} mobileOpen={mobileNavOpen}/>
       {leaving && <OfLeavePopup onStay={() => setLeaving(null)} onLeave={() => { setLeaving(null); leaving(); }}/>}
       <div className="dashboard-main">
         <OfTopBar>
+          {approvalCount > 0 && <button type="button" className="is-waiting" onClick={() => setScreen('approvals')}>{ofPlural(approvalCount, 'pending approval')}</button>}
           {usage && <button type="button" onClick={() => setScreen('settings', 'tab=billing')}>{usage.used} of {usage.limit} free orders sent this month</button>}
           {!loadingOrders && activeOrderCount > 0 && <span>{ofPlural(activeOrderCount, 'order')}</span>}
         </OfTopBar>

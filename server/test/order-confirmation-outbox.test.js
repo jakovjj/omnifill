@@ -188,3 +188,27 @@ test('recordBounce and recordSpamComplaint enforce userId tenant scoping when pr
   assert.equal(db.prepare(`SELECT status FROM orders WHERE id = 'ORD-1'`).get().status, 'problem');
   assert.equal(db.prepare(`SELECT COUNT(*) AS count FROM email_suppressions WHERE user_id = 1`).get().count, 1);
 });
+
+test('a blocked email waits without using attempts, is released, and is given up after 3 days', () => {
+  const db = makeDb();
+  const outbox = createOrderConfirmationOutbox(db);
+  const args = { userId: 1, orderId: 'ORD-1', recipient: 'a@b.com', templateId: 1, payload: { x: 1 } };
+  outbox.queueConfirmationEmail(args);
+  const [row] = outbox.claimDueBatch();
+  for (let i = 0; i < 10; i++) assert.equal(outbox.markBlocked(row.id, { error: 'blocked' }).status, 'pending');
+  assert.equal(db.prepare(`SELECT attempts FROM email_sends`).get().attempts, 0);
+  assert.equal(outbox.claimDueBatch().length, 0);
+  assert.equal(outbox.countBlocked(1, 'blocked'), 1);
+  assert.equal(outbox.countBlocked(2, 'blocked'), 0);
+  assert.equal(outbox.releaseBlocked(2, 'blocked'), 0);
+  assert.equal(outbox.releaseBlocked(1, 'blocked'), 1);
+  assert.equal(outbox.claimDueBatch().length, 1);
+
+  db.exec(`UPDATE email_sends SET created_at = datetime('now', '-4 days')`);
+  assert.equal(outbox.markBlocked(row.id, { error: 'blocked' }).status, 'failed');
+  assert.equal(outbox.claimDueBatch().length, 0);
+
+  // Sending again starts a new waiting period.
+  const again = outbox.requeueConfirmationEmail(args);
+  assert.equal(outbox.markBlocked(again.id, { error: 'blocked' }).status, 'pending');
+});

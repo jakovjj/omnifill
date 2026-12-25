@@ -5,6 +5,9 @@
 export const MAX_ATTEMPTS = 5;
 const BASE_BACKOFF_SECONDS = 30;
 const MAX_BACKOFF_SECONDS = 30 * 60;
+const BLOCKED_RETRY_SECONDS = 15 * 60;
+// A confirmation that arrives later than this confuses the buyer more than it helps.
+export const MAX_BLOCKED_DAYS = 3;
 
 export const computeBackoffSeconds = attempts =>
   Math.min(MAX_BACKOFF_SECONDS, BASE_BACKOFF_SECONDS * 2 ** Math.max(0, attempts - 1));
@@ -35,7 +38,8 @@ export const createOrderConfirmationOutbox = db => {
         last_error = NULL,
         next_attempt_at = NULL,
         message_id = NULL,
-        sent_at = NULL
+        sent_at = NULL,
+        created_at = datetime('now')
     `).run(userId, orderId, emailType, recipient, templateId, JSON.stringify(payload));
     return db.prepare(`SELECT * FROM email_sends WHERE user_id = ? AND order_id = ? AND email_type = ?`).get(userId, orderId, emailType);
   };
@@ -74,6 +78,28 @@ export const createOrderConfirmationOutbox = db => {
     return { status: 'pending', attempts, backoffSeconds };
   };
 
+  // The seller's Brevo account refuses our address. That is no fault of the
+  // email, so it uses up no attempts and goes out once the seller fixes it.
+  const markBlocked = (id, { error } = {}) => {
+    const message = String(error || '').slice(0, 2000);
+    const waiting = db.prepare(`
+      UPDATE email_sends SET last_error = ?, next_attempt_at = datetime('now', ?)
+      WHERE id = ? AND created_at > datetime('now', ?)
+    `).run(message, `+${BLOCKED_RETRY_SECONDS} seconds`, id, `-${MAX_BLOCKED_DAYS} days`);
+    if (waiting.changes > 0) return { status: 'pending' };
+    db.prepare(`UPDATE email_sends SET status = 'failed', last_error = ? WHERE id = ?`).run(message, id);
+    return { status: 'failed' };
+  };
+
+  const countBlocked = (userId, error) => db.prepare(`
+    SELECT COUNT(*) AS count FROM email_sends WHERE user_id = ? AND status = 'pending' AND last_error = ?
+  `).get(userId, error).count;
+
+  // Tries waiting emails again now, instead of at their next turn.
+  const releaseBlocked = (userId, error) => db.prepare(`
+    UPDATE email_sends SET next_attempt_at = NULL WHERE user_id = ? AND status = 'pending' AND last_error = ?
+  `).run(userId, error).changes;
+
   const findSendRow = (messageId, userId) => (
     Number.isInteger(userId)
       ? db.prepare(`SELECT * FROM email_sends WHERE message_id = ? AND user_id = ?`).get(messageId, userId)
@@ -102,5 +128,5 @@ export const createOrderConfirmationOutbox = db => {
     return true;
   };
 
-  return { queueConfirmationEmail, requeueConfirmationEmail, claimDueBatch, markSent, markFailed, recordBounce, recordSpamComplaint };
+  return { queueConfirmationEmail, requeueConfirmationEmail, claimDueBatch, markSent, markFailed, markBlocked, countBlocked, releaseBlocked, recordBounce, recordSpamComplaint };
 };

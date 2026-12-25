@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrevoClient, verifyBrevoApiKey, BrevoApiError } from '../brevo-client.js';
+import { createBrevoClient, verifyBrevoApiKey, BrevoApiError, isBrevoAddressBlock } from '../brevo-client.js';
 
 const jsonResponse = (status, body) => ({
   ok: status >= 200 && status < 300,
@@ -145,4 +145,12 @@ test('request logging omits the recipient email at the default (non-debug) log l
     console.log = originalLog;
   }
   assert.ok(!logged.some(line => line.includes('secret-recipient@example.com')));
+});
+
+test('only a refused address counts as an address block, not a wrong key', () => {
+  const refused = 'We have detected you are using an unrecognised IP address 192.0.2.1. Add it here: https://app.brevo.com/security/authorised_ips';
+  assert.equal(isBrevoAddressBlock(new BrevoApiError(401, { code: 'unauthorized', message: refused })), true);
+  assert.equal(isBrevoAddressBlock(new BrevoApiError(401, { code: 'unauthorized', message: 'Key not found' })), false);
+  assert.equal(isBrevoAddressBlock(new BrevoApiError(400, { message: refused })), false);
+  assert.equal(isBrevoAddressBlock(new BrevoApiError(401, null)), false);
 });

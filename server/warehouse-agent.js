@@ -150,7 +150,7 @@ export const createWarehouseAgent = ({ db, fields, warehouse }) => {
         if (args.batch_id && order.batchId !== Number(args.batch_id)) return false;
         if (args.sent_after && String(order.sentAt || '') < args.sent_after) return false;
         if (args.shipped_after && String(order.shippedAt || '') < args.shipped_after) return false;
-        const all = [order.id, order.sourceId, order.first_name, order.last_name, order.email, order.address_line1, order.city, order.postal_code, order.tracking, order.client, ...order.items.flatMap(item => [item.name, item.sku])].join(' ').toLowerCase();
+        const all = [order.id, order.sourceId, order.first_name, order.last_name, order.company, order.email, order.address_line1, order.city, order.postal_code, order.tracking, order.client, ...order.items.flatMap(item => [item.name, item.sku])].join(' ').toLowerCase();
         return words.every(word => all.includes(word));
       });
       const items = order => order.items.map(item => `${item.quantity} x ${item.sku || item.name}`).join(', ');
@@ -165,7 +165,7 @@ export const createWarehouseAgent = ({ db, fields, warehouse }) => {
             state:STATES[order.shipState], batch:order.batchId, sent:String(order.sentAt).slice(0, 10),
             ...(order.shippedAt ? { shipped:order.shippedAt.slice(0, 10), carrier:order.carrier, tracking:order.tracking } : {}),
             ...(order.problem ? { problem:order.problem } : {}), ...(order.fixed ? { note:'The client fixed it after it was reported' } : {}),
-            ...(args.addresses ? { address:[order.address_line1, order.address_line2, order.postal_code, order.city, order.state, order.country].filter(Boolean).join(', '), phone:order.phone, clientsNumber:order.sourceId } : {}),
+            ...(args.addresses ? { company:order.company || '', address:[order.address_line1, order.address_line2, order.postal_code, order.city, order.state, order.country].filter(Boolean).join(', '), phone:order.phone, clientsNumber:order.sourceId } : {}),
           })),
         ...(matches.length > MAX_LISTED ? { note:`Only the first ${MAX_LISTED} are listed. The counts are of all ${matches.length}.` } : {}),
       };
@@ -192,7 +192,10 @@ export const createWarehouseAgent = ({ db, fields, warehouse }) => {
       const blocked = [];
       const add = (order, tracking = '', carrier = '') => {
         if (!state.includes(order.shipState)) { blocked.push(order.id); return; }
-        picked.set(`${order.clientUserId}:${order.id}`, { clientUserId:order.clientUserId, id:order.id, tracking:String(tracking || '').trim(), carrier:String(carrier || args.carrier || '').trim() });
+        const key = `${order.clientUserId}:${order.id}`;
+        // An order with several parcels has a line, and a number, for each.
+        const numbers = [picked.get(key)?.tracking, String(tracking || '').trim()].flatMap(value => (value ? value.split(', ') : []));
+        picked.set(key, { clientUserId:order.clientUserId, id:order.id, tracking:[...new Set(numbers)].join(', '), carrier:String(carrier || args.carrier || picked.get(key)?.carrier || '').trim() });
       };
       if (args.file || args.order_column) {
         const file = pickTable(args.file);

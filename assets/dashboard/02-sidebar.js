@@ -6,6 +6,7 @@ const CLIENT_NAV_GROUPS = [
     { id:'warehouses', label:'Warehouses', Icon:Warehouse },
     { id:'analytics', label:'Analytics', Icon:BarChart2 },
     { id:'ops-agent', label:'Ops Agent', Icon:OpsAgentIcon },
+    { id:'approvals', label:'Approvals', Icon:ShieldCheck },
   ],
   [
     { id:'products', label:'Products', Icon:Tag },
@@ -42,7 +43,7 @@ const useAppVersion = () => {
   return version;
 };
 
-const Sidebar = ({ active, onNavigate, user, onLogout, reviewCount = 0, mobileOpen = false }) => {
+const Sidebar = ({ active, onNavigate, user, onLogout, reviewCount = 0, approvalCount = 0, mobileOpen = false }) => {
   const appVersion = useAppVersion();
   const newVersion = useNewVersion();
   const [accountOpen, setAccountOpen] = useState(false);
@@ -67,6 +68,7 @@ const Sidebar = ({ active, onNavigate, user, onLogout, reviewCount = 0, mobileOp
       <Icon size={18} strokeWidth={1.8}/>
       <span>{label}</span>
       {id === 'orders' && reviewCount > 0 && <em title={ofPlural(reviewCount, 'order needs a fix', 'orders need a fix')}>{reviewCount}</em>}
+      {id === 'approvals' && approvalCount > 0 && <em title={ofPlural(approvalCount, 'pending approval')}>{approvalCount}</em>}
     </button>
   );
 

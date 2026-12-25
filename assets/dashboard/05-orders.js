@@ -8,6 +8,7 @@ const ORDER_TABLE_CORE_COLUMNS = [
   { id:'amount', label:'Amount' },
   { id:'email', label:'Email' },
   { id:'phone', label:'Phone' },
+  { id:'tracking', label:'Tracking number' },
 ];
 
 const DEFAULT_ORDER_TABLE_SETTINGS = {
@@ -64,7 +65,7 @@ const csvEscapeOrders = value => {
 };
 
 const ORDERS_BULK_EXPORT_FIELDS = [
-  'order_id', 'source_id', 'source', 'order_date', 'full_name', 'email', 'phone',
+  'order_id', 'source_id', 'source', 'order_date', 'full_name', 'company', 'email', 'phone',
   'address_line1', 'city', 'state', 'postal_code', 'country', 'sku',
   'product_name', 'quantity', 'amount', 'currency', 'status',
 ];
@@ -79,8 +80,9 @@ const exportOrdersCsv = orders => {
     product_name:item.product_name || item.display_name,
     product_sku:item.product_sku || item.display_sku || '',
   })));
-  const header = ORDERS_BULK_EXPORT_FIELDS.map(field => csvEscapeOrders(fieldDefs[field]?.label || field)).join(',');
-  const body = rows.map(row => ORDERS_BULK_EXPORT_FIELDS.map(field => csvEscapeOrders(fieldDefs[field]?.value(row) ?? '')).join(','));
+  const shipped = (row, key) => [...new Set(ofTrackingOf(row).map(shipment => shipment[key]).filter(Boolean))].join(', ');
+  const header = [...ORDERS_BULK_EXPORT_FIELDS.map(field => csvEscapeOrders(fieldDefs[field]?.label || field)), 'Carrier', 'Tracking number'].join(',');
+  const body = rows.map(row => [...ORDERS_BULK_EXPORT_FIELDS.map(field => fieldDefs[field]?.value(row) ?? ''), shipped(row, 'carrier'), shipped(row, 'tracking')].map(csvEscapeOrders).join(','));
   const blob = new Blob([`\uFEFF${[header, ...body].join('\n')}`], { type:'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -166,6 +168,7 @@ const OrderAddress = ({ order, held, onEdit, onUpdate, onChanged, onFixed, child
         <div>
           <h3>{held || suggestion ? 'What the customer typed' : 'Ships to'}</h3>
           {ofOrderName(order)}
+          {order.company && <div>{order.company}</div>}
           <OrderAddressLines address={order} against={suggestion} mark="mark"/>
           {!held && [order.email, order.phone].filter(Boolean).map(line => <div key={line} className="of-muted of-break">{line}</div>)}
         </div>
@@ -173,6 +176,7 @@ const OrderAddress = ({ order, held, onEdit, onUpdate, onChanged, onFixed, child
           <div>
             <h3>Suggested</h3>
             {ofOrderName(order)}
+            {order.company && <div>{order.company}</div>}
             <OrderAddressLines address={suggestion} against={order} mark="ins"/>
           </div>
         )}
@@ -205,7 +209,7 @@ const OrderAddress = ({ order, held, onEdit, onUpdate, onChanged, onFixed, child
 };
 
 const ORDER_EDIT_FIELDS = [
-  ['first_name', 'First name'], ['last_name', 'Last name'], ['email', 'Email'], ['phone', 'Phone'],
+  ['first_name', 'First name'], ['last_name', 'Last name'], ['company', 'Company'], ['email', 'Email'], ['phone', 'Phone'],
   ['address_line1', 'Street and number'], ['address_line2', 'Address line 2'], ['postal_code', 'Postal code'], ['city', 'City'],
   ['state', 'State or province'], ['country', 'Country'], ['date', 'Order date'], ['amount', 'Amount'], ['currency', 'Currency'],
 ];
@@ -306,6 +310,7 @@ const orderActions = order => {
     state === 'ignored'
       ? { id:'restore', label:'Restore', Icon:Eye, status:'paid', text:'Order restored' }
       : { id:'ignore', label:'Ignore', Icon:EyeOff, status:'ignored', text:'Order ignored' },
+    ofCanAddTracking(order) && { id:'tracking', label:(order.shipments || []).some(shipment => !shipment.byWarehouse && shipment.tracking) ? 'Change tracking number' : 'Add tracking number', Icon:Truck },
     { id:'invoice', label:'Customs invoice', Icon:FileText },
     { id:'email', label:'Resend confirmation email', Icon:Mail, text:'Confirmation email sent' },
   ].filter(Boolean);
@@ -360,7 +365,7 @@ const OrderDetails = ({ order, products = [], dateFormat, guardRef, start = '', 
   const setStatus = (status, text) => run(status, () => api('PATCH', path, { status }), text);
 
   const act = async action => {
-    if (['edit', 'invoice'].includes(action.id)) { setPanel(action.id); return; }
+    if (['edit', 'invoice', 'tracking'].includes(action.id)) { setPanel(action.id); return; }
     setWorking(action.id);
     setError('');
     setNotice('');
@@ -378,7 +383,9 @@ const OrderDetails = ({ order, products = [], dateFormat, guardRef, start = '', 
     ...(isEditedOrder(order) ? [['', 'Edited by hand']] : []),
     ...(order.sent_to || []).map(sent => [sent.sentAt, <>Sent to <OfWarehouse name={sent.name} logo={sent.logo}/></>]),
     ...(order.refund?.history || []).map(item => [item.at, item.text]),
-    ...(order.shipments || []).map(shipment => [shipment.shippedAt, <>Shipped by <OfWarehouse name={shipment.name} logo={shipment.logo}/>{shipment.carrier && ` with ${shipment.carrier}`}{shipment.tracking && `, tracking ${shipment.tracking}`}</>]),
+    ...(order.shipments || []).map(shipment => [shipment.shippedAt, shipment.byWarehouse
+      ? <>Shipped by <OfWarehouse name={shipment.name} logo={shipment.logo}/>{shipment.carrier && ` with ${shipment.carrier}`}{shipment.tracking && <>, tracking <span className="of-break">{shipment.tracking}</span></>}</>
+      : <>Tracking number added{shipment.name && ` for ${shipment.name}`}: {shipment.carrier && `${shipment.carrier} `}<span className="of-break">{shipment.tracking}</span></>]),
   ];
 
   if (panel === 'edit') {
@@ -454,6 +461,7 @@ const OrderDetails = ({ order, products = [], dateFormat, guardRef, start = '', 
           }}
         />
       )}
+      {panel === 'tracking' && <OrderTrackingForm order={order} onCancel={() => setPanel('')} onSaved={text => { setPanel(''); setNotice(text); onChanged?.(); }}/>}
       {panel === 'invoice' && <OrderInvoice order={order} onClose={() => setPanel('')} onNavigate={onNavigate}/>}
 
       {(order.review_notes || []).map(note => <p key={note.type} className="of-muted"><b>{note.label}.</b> {note.detail}</p>)}
@@ -483,6 +491,7 @@ const MANUAL_ORDER_INITIAL = {
   date: new Date().toISOString().slice(0, 10),
   first_name: '',
   last_name: '',
+  company: '',
   email: '',
   phone: '',
   address_line1: '',
@@ -695,7 +704,7 @@ const ManualOrder = ({ products = [], onClose, onAdded, onProductsChanged }) => 
         )}
       </div>
       <div className="of-fields">
-        {[['first_name', 'First name'], ['last_name', 'Last name'], ['email', 'Email', 'email'], ['phone', 'Phone']].map(field)}
+        {[['first_name', 'First name'], ['last_name', 'Last name'], ['company', 'Company'], ['email', 'Email', 'email'], ['phone', 'Phone']].map(field)}
         <div className="of-suggest">
           <OfField label="Street and number">
             <input
@@ -919,6 +928,7 @@ const OrdersScreen = ({ orders, products, ordersLoading = false, ordersError = '
   const [openId, setOpenId] = useState(null);
   const [openPanel, setOpenPanel] = useState('');
   const [manualOpen, setManualOpen] = useState(false);
+  const [trackingOpen, setTrackingOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [target] = useState(() => takeOpenTarget('orders') || {});
   const [search, setSearch] = useState(target.search || '');
@@ -1060,7 +1070,7 @@ const OrdersScreen = ({ orders, products, ordersLoading = false, ordersError = '
     if (only?.from && !(String(order.date || '').slice(0, 10) >= only.from && String(order.date || '').slice(0, 10) <= only.to)) return false;
     if (only?.productId && !orderItemsForDisplay(order).some(item => String(item.product_id) === only.productId)) return false;
     if (only?.paid && !Number(order.amount)) return false;
-    const text = [order.id, order.source_id, order.first_name, order.last_name, order.email].filter(Boolean).join(' ').toLowerCase();
+    const text = [order.id, order.source_id, order.first_name, order.last_name, order.company, order.email, ...ofTrackingOf(order).map(shipment => shipment.tracking)].filter(Boolean).join(' ').toLowerCase();
     return !search.trim() || text.includes(search.trim().toLowerCase());
   };
   const matches = (order, state) => (state === 'all'
@@ -1098,7 +1108,7 @@ const OrdersScreen = ({ orders, products, ordersLoading = false, ordersError = '
   };
   const closeOrder = () => { if (leaveEdits()) { setNotice(null); setOpenId(null); } };
   const runMenuAction = async (order, action) => {
-    if (['edit', 'invoice'].includes(action.id)) { showOrder(order, action.id); return; }
+    if (['edit', 'invoice', 'tracking'].includes(action.id)) { showOrder(order, action.id); return; }
     setNotice(null);
     const result = await runOrderAction(order, action);
     if (!result.ok) { setNotice({ text:`${ofOrderName(order)}: ${result.error}`, warn:true }); return; }
@@ -1240,11 +1250,13 @@ const OrdersScreen = ({ orders, products, ordersLoading = false, ordersError = '
   // a fix shows what is wrong instead of the usual columns.
   const fixing = shown === 'review';
   const has = id => columns.some(column => column.id === id);
+  // The column shows up with the first tracking number in the list, so it is never empty.
+  const anyTracking = filtered.some(order => ofTrackingOf(order).length > 0);
   const numberUnderName = fixing || (has('order_id') && has('name'));
   const phoneUnderEmail = has('email') && has('phone');
   const shownColumns = fixing
     ? [{ id:'name', label:'Name' }, { id:'issue', label:'What to fix' }, { id:'location', label:'Ships to' }, { id:'product', label:'Items' }, { id:'date', label:'Date' }]
-    : columns.filter(column => !(column.id === 'order_id' && numberUnderName) && !(column.id === 'phone' && phoneUnderEmail));
+    : columns.filter(column => !(column.id === 'order_id' && numberUnderName) && !(column.id === 'phone' && phoneUnderEmail) && (column.id !== 'tracking' || anyTracking));
 
   const cell = (column, order) => {
     if (column.custom) {
@@ -1275,6 +1287,11 @@ const OrdersScreen = ({ orders, products, ordersLoading = false, ordersError = '
     }
     if (column.id === 'date') return <td key={column.id} className="of-muted is-line">{ofDate(order.date)}</td>;
     if (column.id === 'amount') return <td key={column.id} className="is-line">{Number(order.amount) ? formatMoneyCompact(Number(order.amount), order.currency) : ''}</td>;
+    if (column.id === 'tracking') {
+      const sent = ofTrackingOf(order);
+      const numbers = sent.map(shipment => shipment.tracking).join(', ');
+      return <td key={column.id} className="is-cut" title={numbers}>{numbers}{sent.length > 0 && <span className="of-under">{[...new Set(sent.map(shipment => shipment.carrier).filter(Boolean))].join(', ')}</span>}</td>;
+    }
     const phone = () => { const { code, rest } = splitPhoneByCountry(order.phone, order.country); return [code, rest].filter(Boolean).join(' '); };
     if (column.id === 'email') return <td key={column.id} className="is-cut" title={order.email}>{order.email}{phoneUnderEmail && <span className="of-under">{phone()}</span>}</td>;
     return <td key={column.id} className="is-line">{phone()}</td>;
@@ -1411,6 +1428,7 @@ const OrdersScreen = ({ orders, products, ordersLoading = false, ordersError = '
           {notice && (
             <p className="of-notice of-inline" role="status">
               <span className={notice.warn ? 'of-warn' : 'of-ok'}>{notice.text}</span>
+              {notice.undo && <OfLink onClick={async () => { const { undo } = notice; const done = await undo(); setNotice(done ? { text:'The tracking numbers are back to how they were.' } : { text:'That did not save. Try again.', warn:true, undo }); onProductsChanged?.(); }}>Undo</OfLink>}
               {notice.next && <OfLink Icon={ArrowRight} onClick={() => showOrder(notice.next)}>Next one: {ofOrderName(notice.next)}</OfLink>}
             </p>
           )}
@@ -1419,6 +1437,16 @@ const OrdersScreen = ({ orders, products, ordersLoading = false, ordersError = '
           )}
           {shown === 'unplaced' && (
             <p className="of-notice of-inline"><span>These match no warehouse, so no file includes them.</span><OfLink onClick={() => onNavigate?.('warehouses')}>Change what a warehouse takes</OfLink><OfLink onClick={() => changeFilter('ready')}>Show all ready</OfLink></p>
+          )}
+          {shown === 'sent' && !trackingOpen && !selectedOrders.length && base.some(ofCanAddTracking) && (
+            <p className="of-notice of-inline"><span className="of-muted">Your warehouse sent you tracking numbers?</span><OfLink Icon={Upload} onClick={() => { setNotice(null); setTrackingOpen(true); }}>Upload tracking file</OfLink></p>
+          )}
+          {shown === 'sent' && trackingOpen && (
+            <div style={{ paddingBottom:24 }}><SellerTrackingUpload
+              orders={orders}
+              onClose={() => setTrackingOpen(false)}
+              onSaved={(text, undo) => { setTrackingOpen(false); setNotice({ text, undo }); onProductsChanged?.(); }}
+            /></div>
           )}
           {selectedOrders.length > 0 && (
             <div className="of-savebar">

@@ -4,6 +4,7 @@ const ASSISTANT_SCREEN_LABELS = {
   'ops-agent': 'Ops Agent',
   orders: 'Orders',
   warehouses: 'Warehouses',
+  approvals: 'Approvals',
   products: 'Products',
   sources: 'Sources',
   analytics: 'Analytics',
@@ -915,6 +916,7 @@ const OpsAgentScreen = ({ rule = null, desk = null, onClose, onNavigate, onDataC
         )));
       }
       setReviewState(prev => ({ ...prev, [requestId]: null }));
+      window.dispatchEvent(new Event('omnifill:approvals'));
       if (remembers) loadThreads();
       if (decision === 'approve') {
         setMood(data?.request?.executionStatus === 'failed' ? 'sorry' : 'happy');

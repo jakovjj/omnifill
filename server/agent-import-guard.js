@@ -18,6 +18,7 @@ const IMPORT_GUARD_ITEM_SCHEMA = {
     payment_quote: { type: 'string', description: 'Exact words from the user, file, or image that say the order is paid or not. Leave empty if none do.' },
     first_name: { type: 'string' },
     last_name: { type: 'string' },
+    company: { type: 'string', description: 'Company at the delivery address, only if one is stated' },
     email: { type: 'string' },
     phone: { type: 'string' },
     address_line1: { type: 'string' },

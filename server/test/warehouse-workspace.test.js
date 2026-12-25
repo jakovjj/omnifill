@@ -526,6 +526,20 @@ test('a warehouse opens its own workspace, and unpaid orders from a file wait un
       const [columns, row] = csv.replace('\uFEFF', '').split(/\r?\n/).map(line => line.split(','));
       const cell = name => row[columns.indexOf(name)];
       assert.deepEqual([columns.length, cell('Address1'), cell('Address2'), cell('State'), cell('Country')], [13, 'Testna 1', 'Flat 4', 'CA', 'US']);
+
+      // The company is stored, kept when a later import has none, editable, undone with the other edits, and goes in the Company column.
+      const company = () => db.prepare(`SELECT id, company FROM orders WHERE source_id = 'f'`).get();
+      const f = { ...order('f', 'paid'), country:'AT', postalCode:'1010', city:'Wien' };
+      await send({ ...f, company:'  Harbor   Games GmbH ' });
+      await send(f);
+      assert.equal(company().company, 'Harbor Games GmbH');
+      const { id } = company();
+      assert.equal((await seller('PATCH', `/api/orders/${id}`, { company:'Pier "7" Games, Ltd' })).data.order.company, 'Pier "7" Games, Ltd');
+      const at = (await seller('POST', '/api/export-rules', { name:'AT', criteria:{ countries:['AT'], requireProduct:false }, mapping:[{ header:'Company', field:'company' }, { header:'Name', field:'full_name' }] })).data.rule;
+      const file = (await seller('POST', `/api/export-rules/${at.id}/csv`, { markRouted:false })).data.csv;
+      assert.match(file, /"Pier ""7"" Games, Ltd",Ana Test/);
+      assert.equal((await seller('POST', `/api/orders/${id}/revert`)).status, 200);
+      assert.equal(company().company, 'Harbor Games GmbH');
     });
     db.close();
   } finally {

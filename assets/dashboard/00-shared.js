@@ -320,9 +320,6 @@ const validateCommercialInvoiceDraft = ({ profile, order, invoiceNumber, invoice
   if (!String(invoiceNumber || '').trim() || !/^\d{4}-\d{2}-\d{2}$/.test(String(invoiceDate || ''))) {
     return { error:'Add a valid invoice number and date.' };
   }
-  if (!profile.eori?.trim()) {
-    return { error:'Add the exporter EORI in Invoice settings first.' };
-  }
   if (!shipment.reasonExport || !shipment.incoterm || !(Number(shipment.packageCount) > 0)) {
     return { error:'Add the export reason, Incoterm, and package count.' };
   }
@@ -523,6 +520,12 @@ const EXPORT_FIELD_DEFS = [
   { key:'status',        label:'Omnifill Status', hint:'Internal order status', value:o => o.status || '' },
   { key:'blank',         label:'Blank Column',   hint:'Empty placeholder column for partner templates', value:() => '' },
 ];
+
+// ShipBob is hidden until the server says to show it (SHIPBOB_VISIBLE in server/index.js).
+let shipBobVisible = false;
+const setShipBobVisible = visible => { shipBobVisible = !!visible; };
+// ShipHero is never offered, only kept in the code.
+const shownExportProfiles = () => EXPORT_PROFILES.filter(profile => profile.id !== 'shiphero_wms_prep' && (shipBobVisible || profile.id !== 'shipbob_api_shape'));
 
 // The first one is what a new warehouse starts with, the same as DEFAULT_FORMAT in server/file-format.js.
 const EXPORT_PROFILES = [

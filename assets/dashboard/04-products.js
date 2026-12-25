@@ -107,7 +107,7 @@ const ProductForm = ({ product, rawName, onSaved, onCancel }) => {
       {sendConfirmationEmail && (
         <OfField label="Brevo template number"><input className="of-field is-medium" type="number" min="1" step="1" value={emailTemplateId} onChange={event => setEmailTemplateId(event.target.value)}/></OfField>
       )}
-      <OfOpen title="Customs details" detail="For invoices on parcels that leave the EU" startOpen={customsFilled}>
+      <OfOpen title="Customs details" detail="For customs invoices" startOpen={customsFilled}>
         <OfField label="Description in English"><input className="of-field" maxLength={240} value={customsDescription} onChange={event => setCustomsDescription(event.target.value)}/></OfField>
         <div className="of-fields">
           <OfField label="HS code"><input className="of-field" inputMode="numeric" value={hsCode} onChange={event => setHsCode(event.target.value.replace(/\D/g, '').slice(0, 12))}/></OfField>

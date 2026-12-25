@@ -12,7 +12,7 @@ const API_KEY_ABILITIES = [['products', 'Products'], ['stock', 'Stock'], ['email
 // Older links and buttons name the pages Settings had before they became tabs.
 const SETTINGS_TAB_FOR_PAGE = {
   security:'account', data:'account', preferences:'workspace', invoices:'documents', integrations:'documents',
-  billing:'plan', assistant:'ai', agent:'ai', auditlog:'ai', apikeys:'api',
+  billing:'plan', assistant:'ai', agent:'ai', auditlog:'ai', permissions:'ai', apikeys:'api',
 };
 const SETTINGS_TABS = [
   { id:'account', label:'Account', Icon:UserCircle },
@@ -53,7 +53,7 @@ const useSettingsAction = () => {
   const note = state.error
     ? <p className="of-bad" role="alert">{state.error}</p>
     : state.done ? <p className="of-ok" role="status">{state.done}</p> : null;
-  return { run, note, busy:state.busy, setError:error => setState({ busy:false, error, done:'' }) };
+  return { run, note, error:state.error, busy:state.busy, setError:error => setState({ busy:false, error, done:'' }) };
 };
 
 // Loads one settings document and hands back a way to replace it.
@@ -302,73 +302,132 @@ const GmailSettings = () => {
   );
 };
 
-const ConfirmationEmailSettings = ({ user, onUserChange }) => {
-  const { data, setData, waiting } = useSettingsData('/api/brevo/status', body => ({ connection:body.connection }));
-  const [form, setForm] = useState(null);
-  const action = useSettingsAction();
-  const options = useSettingsAction();
-  const connection = data?.connection;
-  const change = patch => setForm(current => ({ ...current, ...patch }));
+const BREVO_KEYS_PAGE = 'https://app.brevo.com/settings/keys/api';
+const BREVO_IP_PAGE = 'https://app.brevo.com/security/authorised_ips';
 
-  useEffect(() => {
-    if (!data) return;
-    setForm({
-      apiKey:'',
-      senderName:connection?.senderName || '',
-      senderEmail:connection?.senderEmail || '',
-      fallbackTemplateId:connection?.fallbackTemplateId ? String(connection.fallbackTemplateId) : '',
-    });
-  }, [data]);
-
-  if (waiting || !form) return waiting;
-
+const BrevoForm = ({ connection, action, onSaved, onCancel, onDisconnect }) => {
+  const [form, setForm] = useState({
+    apiKey:'',
+    senderName:connection?.senderName || '',
+    senderEmail:connection?.senderEmail || '',
+    fallbackTemplateId:connection?.fallbackTemplateId ? String(connection.fallbackTemplateId) : '',
+  });
+  const input = (key, label, props) => (
+    <OfField label={label}><input className="of-field" value={form[key]} onChange={event => setForm(current => ({ ...current, [key]:event.target.value }))} {...props}/></OfField>
+  );
   const save = async event => {
     event.preventDefault();
     const { apiKey, ...rest } = form;
     const saved = await action.run(() => api('PUT', '/api/brevo/connection', { ...rest, ...(apiKey.trim() ? { apiKey:apiKey.trim() } : {}) }), 'Saved');
-    if (saved) setData({ connection:saved.connection });
+    if (saved) onSaved(saved.connection);
+  };
+  return (
+    <form className="of-stack of-brevo-form" onSubmit={save}>
+      <div className="of-fields is-two">
+        {input('senderName', 'Sender name', { required:true, placeholder:'Your shop' })}
+        {input('senderEmail', 'Sender email', { type:'email', required:true, placeholder:'orders@yourshop.com' })}
+        {input('apiKey', 'Brevo API key', { type:'password', autoComplete:'off', required:!connection?.hasApiKey, placeholder:connection?.hasApiKey ? 'Saved. Paste a new key to replace it' : 'xkeysib-' })}
+        {input('fallbackTemplateId', 'Default template number', { type:'number', min:'1', placeholder:'Optional' })}
+      </div>
+      <p className="of-muted">Create a key under <a href={BREVO_KEYS_PAGE} target="_blank" rel="noreferrer">API keys in Brevo</a>. The default template is used for products without their own.</p>
+      <div className="of-inline is-wide">
+        <OfButton primary type="submit" disabled={action.busy}>{connection?.active ? 'Save' : 'Connect Brevo'}</OfButton>
+        {onCancel && <OfLink onClick={onCancel}>Cancel</OfLink>}
+        {onDisconnect && <OfConfirm label="Disconnect" question="Buyers will stop getting emails." yes="Disconnect" disabled={action.busy} onConfirm={onDisconnect}/>}
+      </div>
+    </form>
+  );
+};
+
+// Off until the seller turns it on. Works without a template.
+const TrackingEmailSettings = ({ tracking, onSaved }) => {
+  const [template, setTemplate] = useState(tracking.templateId ? String(tracking.templateId) : '');
+  const action = useSettingsAction();
+  const save = async (patch, next, text) => { if (await action.run(() => api('PATCH', '/api/settings', patch), text)) onSaved(next); };
+  const counts = [
+    tracking.sent > 0 && `${ofPlural(tracking.sent, 'order')} emailed, the last one ${settingsDate(tracking.lastAt)}`,
+    tracking.waiting > 0 && `${tracking.waiting} waiting`,
+    tracking.failed > 0 && `${tracking.failed} failed`,
+  ].filter(Boolean).join(', ');
+  return (
+    <>
+      <RulesToggle title="Tracking number" detail={tracking.on ? `Buyers get an email when their order gets a tracking number.${counts ? ` ${counts}.` : ''}` : 'Email buyers when their order gets a tracking number. Leave it off if your shop already does this.'} checked={tracking.on} onChange={value => save({ trackingEmail:value }, { on:value })}/>
+      {tracking.on && (
+        <OfRow title="Tracking number template" detail="The number of a Brevo template. Leave it empty to use Omnifill’s short email in English.">
+          <input className="of-field" style={{ width:110 }} type="number" min="1" step="1" aria-label="Brevo template number for tracking numbers" placeholder="Optional" value={template} onChange={event => setTemplate(event.target.value)}/>
+          {template !== (tracking.templateId ? String(tracking.templateId) : '')
+            ? <OfButton primary disabled={action.busy} onClick={() => save({ trackingEmailTemplateId:template }, { templateId:Number(template) || null }, 'Saved')}>Save</OfButton>
+            : <OfButton disabled={action.busy} onClick={() => action.run(() => api('POST', '/api/brevo/tracking-email/test', {}), 'Sent. Check your inbox.')}>Send me a test</OfButton>}
+        </OfRow>
+      )}
+      {action.note && <div className="of-brevo-note">{action.note}</div>}
+    </>
+  );
+};
+
+const ConfirmationEmailSettings = ({ user, onUserChange, onNavigate }) => {
+  const { data, setData, waiting } = useSettingsData('/api/brevo/status');
+  const [editing, setEditing] = useState(false);
+  const action = useSettingsAction();
+  const options = useSettingsAction();
+  if (waiting) return waiting;
+
+  const { connection, waitingEmails = 0, products = {}, sent = {}, tracking = {} } = data;
+  const showConnection = next => { setData(current => ({ ...current, connection:next })); setEditing(false); };
+  const testConnection = async () => {
+    const works = await action.run(() => api('POST', '/api/brevo/connection/test', {}), waitingEmails ? 'Brevo accepts Omnifill again. The waiting emails are being sent.' : 'Connection verified.');
+    setData(current => ({
+      ...current,
+      waitingEmails:works ? 0 : current.waitingEmails,
+      connection:works ? works.connection : { ...current.connection, lastTestStatus:'error', lastError:null },
+    }));
   };
   const disconnect = async () => {
     const saved = await action.run(() => api('DELETE', '/api/brevo/connection'), 'Brevo is disconnected.');
-    if (saved) setData({ connection:saved.connection });
+    if (saved) showConnection(saved.connection);
   };
   const saveOption = async patch => {
-    const saved = await options.run(() => api('PATCH', '/api/settings', patch), 'Saved');
+    const saved = await options.run(() => api('PATCH', '/api/settings', patch));
     if (saved) await onUserChange?.();
   };
 
+  if (!connection?.active) return (
+    <>
+      <p>Email buyers automatically when their order arrives, and when it gets a tracking number. Emails go out from your own Brevo account, with your sender and your templates. <a href="https://omnifill.net/docs#order-emails" target="_blank" rel="noreferrer">How to set it up</a></p>
+      <BrevoForm connection={connection} action={action} onSaved={showConnection}/>
+      {action.note}
+    </>
+  );
+
+  const failed = connection.lastTestStatus === 'error';
+  const checked = connection.lastTestedAt && !failed ? `. Checked ${settingsDate(connection.lastTestedAt)}` : '';
   return (
-    <div className="of-stack">
-      <p>Buyers get an email when their order is in. It is sent through your own Brevo account, for the products where you turned it on.</p>
-      {connection?.active && (
-        <div className="of-inline is-wide">
-          <span className="of-ok">Connected</span>
-          <OfConfirm label="Disconnect" question="Buyers will stop getting these emails." yes="Disconnect" disabled={action.busy} onConfirm={disconnect}/>
-        </div>
+    <div>
+      <OfRow title="Brevo account" detail={`Sends as ${connection.senderName}, ${connection.senderEmail}${checked}`}>
+        <span className={`of-status ${waitingEmails ? 'is-review' : failed ? 'is-failed' : 'is-ready'}`}>{waitingEmails ? 'Blocked by Brevo' : failed ? 'Not working' : 'Connected'}</span>
+        <OfLink aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? 'Close' : 'Edit'}</OfLink>
+        <OfButton disabled={action.busy} onClick={testConnection}>Test connection</OfButton>
+      </OfRow>
+      {waitingEmails > 0 && action.error.startsWith('Brevo is blocking')
+        ? <p className="of-brevo-note of-bad" role="alert">Brevo is still blocking Omnifill.</p>
+        : action.note && <div className="of-brevo-note">{action.note}</div>}
+      {failed && !waitingEmails && !action.note && connection.lastError && <p className="of-brevo-note of-bad">{connection.lastError}</p>}
+      {waitingEmails > 0 && (
+        <p className="of-brevo-note"><strong>{ofPlural(waitingEmails, 'email')} waiting.</strong> In Brevo, open <a href={BREVO_IP_PAGE} target="_blank" rel="noreferrer">Authorized IPs</a> and turn off blocking for API keys. Then choose Test connection to send them. Emails that wait longer than 3 days are not sent.</p>
       )}
-      {connection?.lastTestStatus === 'error' && connection.lastError && <p className="of-bad">The last check failed: {connection.lastError}</p>}
-      <form className="of-stack" onSubmit={save}>
-        <div className="of-fields">
-          <OfField label="Brevo API key"><input className="of-field" type="password" autoComplete="off" value={form.apiKey} placeholder={connection?.hasApiKey ? 'Saved. Paste a new one to replace it' : 'xkeysib-'} onChange={event => change({ apiKey:event.target.value })}/></OfField>
-          <OfField label="Sender name"><input className="of-field" value={form.senderName} onChange={event => change({ senderName:event.target.value })}/></OfField>
-          <OfField label="Sender email"><input className="of-field" type="email" value={form.senderEmail} onChange={event => change({ senderEmail:event.target.value })}/></OfField>
-          <OfField label="Template number when a product has none"><input className="of-field" type="number" min="1" value={form.fallbackTemplateId} onChange={event => change({ fallbackTemplateId:event.target.value })}/></OfField>
-        </div>
-        <div className="of-inline is-wide">
-          <OfButton primary type="submit" disabled={action.busy}>Save</OfButton>
-          {connection?.hasApiKey && <OfButton disabled={action.busy} onClick={() => action.run(() => api('POST', '/api/brevo/connection/test', {}), 'The key works.')}>Test the key</OfButton>}
-          {action.note}
-        </div>
-      </form>
-      <SettingsCheck checked={user?.emailConfirmationSendAllSkus === true} disabled={options.busy} onChange={value => saveOption({ emailConfirmationSendAllSkus:value })} detail="Otherwise one email goes out, for the most valuable product.">Send one email for each product in the order</SettingsCheck>
-      <SettingsCheck checked={user?.emailConfirmationBccSelf === true} disabled={options.busy} onChange={value => saveOption({ emailConfirmationBccSelf:value })}>Send me a copy of each one</SettingsCheck>
-      {options.note}
-      {connection?.webhookPath && (
-        <div>
-          <h3>Stop writing to addresses that bounce</h3>
-          <p>In Brevo, open Transactional, Settings, Webhooks and add this address.</p>
-          <div className="of-inline is-wide"><code className="of-code">{window.location.origin}{connection.webhookPath}</code><SettingsCopy text={`${window.location.origin}${connection.webhookPath}`}/></div>
-        </div>
+      {editing && <BrevoForm connection={connection} action={action} onSaved={showConnection} onCancel={() => setEditing(false)} onDisconnect={disconnect}/>}
+      <OfRow title="Order confirmations" detail={products.on ? `On for ${products.on} of ${ofPlural(products.total, 'product')}` : 'No product sends a confirmation yet. Turn it on when you edit a product.'}>
+        <OfLink onClick={() => onNavigate?.('products')}>Open Products</OfLink>
+      </OfRow>
+      <OfRow title="Confirmations sent" detail={sent.total ? `${ofPlural(sent.total, 'email')}, last one ${settingsDate(sent.lastAt)}` : 'The first one goes out with your next order.'}/>
+      <RulesToggle title="One email per product" detail="When off, an order gets one email, for its most valuable product." checked={user?.emailConfirmationSendAllSkus === true} onChange={value => saveOption({ emailConfirmationSendAllSkus:value })}/>
+      <RulesToggle title="Send me a copy" detail={`Every confirmation also goes to ${user?.email || 'your account email'}.`} checked={user?.emailConfirmationBccSelf === true} onChange={value => saveOption({ emailConfirmationBccSelf:value })}/>
+      {options.note && <div className="of-brevo-note">{options.note}</div>}
+      <TrackingEmailSettings tracking={tracking} onSaved={patch => setData(current => ({ ...current, tracking:{ ...current.tracking, ...patch } }))}/>
+      {connection.webhookPath && (
+        <OfRow title="Report undelivered emails" detail="In Brevo, open Transactional, Settings, Webhooks and add this address. Orders with a bounced email will then need a fix.">
+          <SettingsCopy text={`${window.location.origin}${connection.webhookPath}`} label="Copy address"/>
+        </OfRow>
       )}
     </div>
   );
@@ -423,12 +482,13 @@ const InvoiceSettings = () => {
   return (
     <form className="of-stack" onSubmit={save}>
       <div className="of-fields">{INVOICE_TEXT_FIELDS.map(([key, label]) => input(key, label, key === 'invoicePrefix' ? { maxLength:24 } : {}))}</div>
+      <p className="of-muted">You need an EORI number when goods leave the EU or the UK. Some carriers also ask for it on parcels sent into the EU.</p>
       {area('address', 'Business address', 'Street, city, postal code, country')}
       <div className="of-inline is-wide">
         <InvoicePicture label="Logo" value={invoice.logoData} onChange={logoData => change({ logoData })} onError={action.setError}/>
         <InvoicePicture label="Signature" format="png" value={invoice.signatureData} onChange={signatureData => change({ signatureData })} onError={action.setError}/>
       </div>
-      <OfOpen title="For parcels that leave the EU" detail="Customs reason, Incoterm and statements">
+      <OfOpen title="Customs details" detail="Reason for export, Incoterm and statements">
         <div className="of-fields">
           <OfField label="Reason for export">
             <select className="of-field" value={invoice.defaultReasonExport} onChange={event => change({ defaultReasonExport:event.target.value })}>
@@ -445,7 +505,7 @@ const InvoiceSettings = () => {
           {input('defaultFreightStatement', 'Freight statement', { placeholder:'Freight included in DDP price' })}
         </div>
         {area('dispatchAddress', 'Goods leave from, if not your business address', 'Warehouse, street, city, postal code, country')}
-        {area('vatStatement', 'VAT statement', 'Export of goods outside the EU, no VAT charged.')}
+        {area('vatStatement', 'VAT statement', 'For example: Export, no VAT charged.')}
       </OfOpen>
       {area('defaultNote', 'Note at the bottom')}
       <div className="of-inline is-wide">
@@ -456,10 +516,10 @@ const InvoiceSettings = () => {
   );
 };
 
-const DocumentSettings = ({ user, onUserChange, startOpen }) => (
+const DocumentSettings = ({ user, onUserChange, onNavigate, startOpen }) => (
   <section className="of-section">
     <OfOpen Icon={Mail} title="Batches by email" detail="Files for a warehouse, sent from your Gmail" startOpen={startOpen === 'integrations'}><GmailSettings/></OfOpen>
-    <OfOpen Icon={Send} title="Order confirmations" detail="Emails to your buyers"><ConfirmationEmailSettings user={user} onUserChange={onUserChange}/></OfOpen>
+    <OfOpen Icon={Send} title="Emails to buyers" detail="Order confirmations and tracking numbers"><ConfirmationEmailSettings user={user} onUserChange={onUserChange} onNavigate={onNavigate}/></OfOpen>
     <OfOpen Icon={FileText} title="Invoices" detail="Your details, logo and customs text" startOpen={startOpen === 'invoices'}><InvoiceSettings/></OfOpen>
   </section>
 );
@@ -686,8 +746,8 @@ const agentDisplayName = name => (name === 'Omnifill Ops Agent' ? 'Ops Agent' : 
 const AuditLogOutcome = ({ done }) => <span className={done ? 'of-ok' : 'of-muted'}>{done ? 'Done' : 'Not done'}</span>;
 
 // The same plain lines the chat shows before an approval. The raw request is one click further.
-const AgentRequestDetails = ({ request }) => {
-  const rows = describeApprovalRequest({ ...request, payload:request.payload || {} }, { products:[], rules:[] });
+const AgentRequestDetails = ({ request, products = [], rules = [] }) => {
+  const rows = describeApprovalRequest({ ...request, payload:request.payload || {} }, { products, rules });
   const hasRaw = Object.keys(request.payload || {}).length > 0 || request.resultPreview;
   return (
     <>
@@ -702,39 +762,6 @@ const AgentRequestDetails = ({ request }) => {
           {request.resultPreview && <pre className="of-code">{request.resultPreview}</pre>}
         </OfOpen>
       )}
-    </>
-  );
-};
-
-const AgentWaiting = ({ agents, setAgents }) => {
-  const action = useSettingsAction();
-  const requests = agents.requests || [];
-  const waiting = requests.filter(request => request.status === 'pending');
-
-  const review = async (id, decision) => {
-    const data = await action.run(() => api('POST', `/api/agent-interface/requests/${id}/review`, { decision }), decision === 'approve' ? 'Done' : 'Declined');
-    if (!data) return;
-    setAgents(data);
-    if (data.execution && !data.execution.ok) action.setError(`You approved it, but it did not work: ${data.execution.error || 'try again'}`);
-  };
-
-  return (
-    <>
-      {waiting.length > 0 && (
-        <section className="of-section">
-          <h2>Waiting for your approval</h2>
-          {waiting.map(request => (
-            <OfOpen key={request.id} title={agentRequestTitle(request)} detail={`${agentDisplayName(request.agentName)}, ${settingsDate(request.requestedAt)}`} startOpen>
-              <AgentRequestDetails request={request}/>
-              <div className="of-inline is-wide">
-                <OfButton primary Icon={Check} disabled={action.busy} onClick={() => review(request.id, 'approve')}>Approve</OfButton>
-                <OfButton Icon={X} disabled={action.busy} onClick={() => review(request.id, 'reject')}>Decline</OfButton>
-              </div>
-            </OfOpen>
-          ))}
-        </section>
-      )}
-      {action.note}
     </>
   );
 };
@@ -880,7 +907,6 @@ const AiSettings = ({ startOpen }) => {
   return (
     <>
       {waiting}
-      {agents && <AgentWaiting agents={agents} setAgents={setAgents}/>}
       <section className="of-section">
         <div className="of-section-head"><h2>Ops Agent</h2>{action.note}</div>
         {settingsWaiting}
@@ -892,7 +918,7 @@ const AiSettings = ({ startOpen }) => {
         <section className="of-section">
           <h2>AI access</h2>
           <OfOpen Icon={Zap} title="Connected AI apps" detail={agents.settings.enabled ? 'On, for Claude, ChatGPT and others' : 'Off'} startOpen={startOpen === 'agent'}><AgentConnections agents={agents} setAgents={setAgents}/></OfOpen>
-          <OfOpen Icon={ShieldCheck} title="Permissions" detail="What AI can do without asking you"><AgentPermissions agents={agents} setAgents={setAgents}/></OfOpen>
+          <OfOpen Icon={ShieldCheck} title="Permissions" detail="What AI can do without asking you" startOpen={startOpen === 'permissions'}><AgentPermissions agents={agents} setAgents={setAgents}/></OfOpen>
           <OfRow Icon={Clock3} title="Audit log" detail="Everything AI changed or asked for"><OfButton aria-label="Open audit log" onClick={() => setShowLog(true)}>Open</OfButton></OfRow>
         </section>
       )}
@@ -961,7 +987,7 @@ const SettingsScreen = ({ user, onUserChange, onNavigate }) => {
       <OfTabs label="Settings" tabs={SETTINGS_TABS} active={tab} onChange={openTab}/>
       {tab === 'account' && <AccountSettings user={user} onUserChange={onUserChange} onNavigate={onNavigate}/>}
       {tab === 'workspace' && <WorkspaceSettings user={user} onUserChange={onUserChange}/>}
-      {tab === 'documents' && <DocumentSettings user={user} onUserChange={onUserChange} startOpen={requested}/>}
+      {tab === 'documents' && <DocumentSettings user={user} onUserChange={onUserChange} onNavigate={onNavigate} startOpen={requested}/>}
       {tab === 'ai' && <AiSettings key={visit} startOpen={requested}/>}
       {tab === 'api' && <ApiSettings/>}
       {tab === 'plan' && <PlanSettings/>}

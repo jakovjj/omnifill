@@ -78,7 +78,7 @@ const AdminDeliveryLogsScreen = () => {
       <OfHead title="Deliveries">
         <select className="of-field is-medium" aria-label="Sent by" value={provider} onChange={event => setProvider(event.target.value)}>
           <option value="">Every way of sending</option>
-          {Object.entries(DELIVERY_WAYS).map(([id, [label]]) => <option key={id} value={id}>{label}</option>)}
+          {Object.entries(DELIVERY_WAYS).filter(([id]) => shipBobVisible || id !== 'shipbob').map(([id, [label]]) => <option key={id} value={id}>{label}</option>)}
         </select>
       </OfHead>
       <OfTabs label="Deliveries" active={status} onChange={setStatus} tabs={[

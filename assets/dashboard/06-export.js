@@ -142,7 +142,7 @@ const ExportFilePreview = ({ ruleId, includeSent, refreshKey, total }) => {
   );
 };
 
-const ExportBatchList = ({ ruleId, shipping, refreshKey, onChanged, onError }) => {
+const ExportBatchList = ({ ruleId, shipping, refreshKey, onChanged, onError, onTracking }) => {
   const [batches, setBatches] = useState([]);
   const [showAll, setShowAll] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -162,14 +162,14 @@ const ExportBatchList = ({ ruleId, shipping, refreshKey, onChanged, onError }) =
   const visible = showAll ? batches : batches.slice(0, 5);
   return (
     <section className="of-section">
-      <h2>{shipping ? 'Sent batches' : 'Earlier files'}</h2>
+      <div className="of-section-head"><h2>{shipping ? 'Sent batches' : 'Earlier files'}</h2>{onTracking && batches.some(batch => batch.sent) && <OfButton Icon={Upload} onClick={onTracking}>Upload tracking file</OfButton>}</div>
       {visible.map(batch => (
         <OfRow
           key={batch.id}
           Icon={FileText}
           title={exportTime(batch.createdAt)}
           detail={<>{ofPlural(batch.orderCount, 'order')}. {batch.sent
-            ? <>{EXPORT_METHOD_LABELS[batch.method] || 'Sent'}{batch.method === 'partner' && (batch.shippedCount ? `, ${batch.shippedCount} shipped` : batch.downloadedAt ? ', picked up by the warehouse' : ', not picked up yet')}</>
+            ? <>{EXPORT_METHOD_LABELS[batch.method] || 'Sent'}{batch.method === 'partner' && (batch.shippedCount ? `, ${batch.shippedCount} shipped` : batch.downloadedAt ? ', picked up by the warehouse' : ', not picked up yet')}{batch.method !== 'partner' && batch.trackedCount > 0 && `, ${batch.trackedCount === batch.orderCount ? 'all' : batch.trackedCount} with a tracking number`}</>
             : <span className="of-warn">Downloaded, {ofPlural(batch.openCount, 'order')} not marked as sent</span>}</>}
         >
           {!batch.sent && <OfButton disabled={busy} onClick={() => run(batch, 'mark-sent', data => onChanged(`${ofPlural(data.orderCount, 'order')} marked as sent.`))}>Mark as sent</OfButton>}
@@ -243,6 +243,7 @@ const ExportInvoiceBatch = ({ rule, onClose, onNavigate, onComplete }) => {
     freightStatement:'',
   });
   const [error, setError] = useState('');
+  const firstSkippedNeedsEori = skipped[0]?.issues.includes('your EORI number');
   const firstSkippedNeedsOrderValue = skipped[0]?.issues?.some(issue => String(issue).includes('positive order value'));
 
   useEffect(() => {
@@ -284,8 +285,8 @@ const ExportInvoiceBatch = ({ rule, onClose, onNavigate, onComplete }) => {
     onNavigate?.('settings');
   };
   const generate = async () => {
-    if (!profile?.businessName?.trim() || !profile?.address?.trim() || !profile?.eori?.trim()) {
-      setError('Complete the seller name, address, and EORI in Invoice settings first.');
+    if (!profile?.businessName?.trim() || !profile?.address?.trim()) {
+      setError('Complete the seller name and address in Invoice settings first.');
       return;
     }
     if (!orders.length) {
@@ -378,7 +379,7 @@ const ExportInvoiceBatch = ({ rule, onClose, onNavigate, onComplete }) => {
                 </div>
               ) : (
                 <div style={{ background:'#FFFBEB', border:'1px solid #FDE68A', borderRadius:8, padding:'10px 12px', display:'flex', alignItems:'center', justifyContent:'space-between', gap:12 }}>
-                  <div style={{ fontSize:12, color:'#92400E' }}>Add the seller name, address, EORI, and optional logo before generating invoices.</div>
+                  <div style={{ fontSize:12, color:'#92400E' }}>Add the seller name and address before generating invoices. Goods that leave the EU or the UK also need your EORI number.</div>
                   <button type="button" onClick={openSettings} style={{ background:'#fff', border:'1px solid #F59E0B', color:'#92400E', borderRadius:8, padding:'7px 9px', fontSize:12, fontWeight:800, cursor:'pointer', whiteSpace:'nowrap' }}>Open settings</button>
                 </div>
               )}
@@ -402,8 +403,8 @@ const ExportInvoiceBatch = ({ rule, onClose, onNavigate, onComplete }) => {
               {!!skipped.length && (
                 <div style={{ border:'1px solid #FDE68A', background:'#FFFBEB', color:'#92400E', borderRadius:8, padding:'9px 11px', fontSize:11, lineHeight:1.45, display:'flex', alignItems:'center', justifyContent:'space-between', gap:12, flexWrap:'wrap' }}>
                   <span>{skipped.length} incomplete order{skipped.length === 1 ? '' : 's'} will be skipped. {skipped[0].orderId} needs {skipped[0].issues.join(', ')}.</span>
-                  <button type="button" onClick={() => { onClose(); onNavigate?.(firstSkippedNeedsOrderValue ? 'orders' : 'products'); }} style={{ background:'#fff', border:'1px solid #F59E0B', color:'#92400E', borderRadius:8, padding:'6px 9px', fontSize:11, fontWeight:900, cursor:'pointer', whiteSpace:'nowrap' }}>
-                    {firstSkippedNeedsOrderValue ? 'Open Orders' : 'Open Products'}
+                  <button type="button" onClick={firstSkippedNeedsEori ? openSettings : () => { onClose(); onNavigate?.(firstSkippedNeedsOrderValue ? 'orders' : 'products'); }} style={{ background:'#fff', border:'1px solid #F59E0B', color:'#92400E', borderRadius:8, padding:'6px 9px', fontSize:11, fontWeight:900, cursor:'pointer', whiteSpace:'nowrap' }}>
+                    {firstSkippedNeedsEori ? 'Open settings' : firstSkippedNeedsOrderValue ? 'Open Orders' : 'Open Products'}
                   </button>
                 </div>
               )}
@@ -465,7 +466,7 @@ const WarehousesOverview = ({ rules, orders, onOpen, onAdd, addDisabled }) => {
             <>
               <OfRow Icon={SlidersHorizontal} title="Choose its orders" detail="By country, product, shop and more"/>
               <OfRow Icon={FileSpreadsheet} title="Set its file format" detail="Pick the columns, or copy them from a file it already takes"/>
-              <OfRow Icon={Zap} title="Send the first batch" detail="Download the file, or connect SFTP, ShipBob or a warehouse that uses Omnifill"/>
+              <OfRow Icon={Zap} title="Send the first batch" detail="Download the file, or connect SFTP or a warehouse that uses Omnifill"/>
               <div style={{ padding:'14px 0 28px' }}><OfButton primary Icon={Plus} onClick={onAdd} disabled={addDisabled}>Add a warehouse</OfButton></div>
             </>
           )}
@@ -538,6 +539,8 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
   const [creating, setCreating] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [message, setMessage] = useState('');
+  const [trackingFor, setTrackingFor] = useState(null);
+  const [trackingUndo, setTrackingUndo] = useState(null);
   const [error, setError] = useState('');
   const [createError, setCreateError] = useState('');
   const [csvFormats, setCsvFormats] = useState([]);
@@ -558,6 +561,7 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
   const [part, setPart] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [partners, setPartners] = useState([]);
+  const [invoicesFromEu, setInvoicesFromEu] = useState(false);
   const [partnerBusy, setPartnerBusy] = useState(false);
 
   const sourceOptions = Array.from(new Set([...SOURCE_TAB_SOURCE_IDS, ...orders.map(o => o.source).filter(Boolean)]));
@@ -607,6 +611,7 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
         const nextRules = data.rules || [];
         setRules(nextRules);
         setPartners(data.partners || []);
+        setInvoicesFromEu(data.invoicesFromEu === true);
         if (data.fields?.length) setFields(data.fields);
         const nextSelected = preferredId ? nextRules.find(rule => rule.id === preferredId) : null;
         if (nextSelected) {
@@ -919,7 +924,7 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
   };
 
   const loadShipbobConfig = useCallback(async (ruleId = selectedId) => {
-    if (!ruleId) return;
+    if (!ruleId || !shipBobVisible) return;
     const { ok, data } = await api('GET', `/api/export-rules/${ruleId}/shipbob`);
     if (!ok) return;
     setShipbobConfig(data);
@@ -1277,7 +1282,7 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
           </div>
         </>
       ))}
-      {partRow('shipbob', 'ShipBob', shipbobConfigured ? `Channel ${shipbobConfig.connection.channelId}` : 'Creates the orders in your ShipBob account', () => (
+      {shipBobVisible && partRow('shipbob', 'ShipBob', shipbobConfigured ? `Channel ${shipbobConfig.connection.channelId}` : 'Creates the orders in your ShipBob account', () => (
         <>
           <div className="of-fields">
             {field('Access token', shipbobForm.token, value => setShipbobForm(f => ({ ...f, token:value })), { type:'password', autoComplete:'new-password', placeholder:shipbobConfig?.connection?.hasToken ? 'Saved, leave empty to keep' : '' })}
@@ -1539,7 +1544,7 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
           <OfLink Icon={ChevronLeft} onClick={() => leaveTo(() => onNavigate?.('warehouses'))}>Warehouses</OfLink>
           <h1><OfWarehouse name={warehouseName(selectedRule)} logo={selectedRule.partnerLogo}/></h1>
         </header>
-        {(error || message) && <p className={error ? 'of-bad' : 'of-ok'} role="status" style={{ paddingTop:16 }}>{error || message}</p>}
+        {(error || message) && <p className={error ? 'of-bad' : 'of-ok'} role="status" style={{ paddingTop:16 }}>{error || message}{!error && trackingUndo?.text === message && <> <OfLink onClick={trackingUndo.run}>Undo</OfLink></>}</p>}
         {saveBar()}
         {ruleNotices(true)}
         {freePartners.map(partner => (
@@ -1583,7 +1588,24 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
           )}
           <ExportFilePreview ruleId={selectedId} includeSent={csvIncludeSent} refreshKey={rules} total={csvExportCount}/>
         </section>
-        <ExportBatchList ruleId={selectedId} shipping={selectedRule.shipping} refreshKey={rules} onChanged={async text => { setError(''); setMessage(text); onOrdersChanged?.(); await loadRules(selectedId, { silent:true, preserveForm:true }); }} onError={setError}/>
+        {trackingFor === selectedId && (
+          <SellerTrackingUpload
+            orders={orders} rule={selectedRule} onClose={() => setTrackingFor(null)}
+            onSaved={async (text, undo) => {
+              setTrackingFor(null);
+              setError('');
+              setMessage(text);
+              setTrackingUndo({ text, run:async () => {
+                setTrackingUndo(null);
+                if (await undo()) { setMessage('The tracking numbers are back to how they were.'); onOrdersChanged?.(); loadRules(selectedId, { silent:true, preserveForm:true }); }
+                else setError('That did not save. Try again.');
+              } });
+              onOrdersChanged?.();
+              await loadRules(selectedId, { silent:true, preserveForm:true });
+            }}
+          />
+        )}
+        <ExportBatchList ruleId={selectedId} shipping={selectedRule.shipping} refreshKey={rules} onTracking={selectedRule.shipping && !partnerReceives && trackingFor !== selectedId ? () => { setMessage(''); setTrackingUndo(null); setTrackingFor(selectedId); } : null} onChanged={async text => { setError(''); setMessage(text); onOrdersChanged?.(); await loadRules(selectedId, { silent:true, preserveForm:true }); }} onError={setError}/>
         <section className="of-section">
           <h2>Setup</h2>
           {setupRow('name', Warehouse, 'Name', form.destination || 'No name', () => field('Name', form.destination, value => setForm(f => ({ ...f, destination:value, name:value })), { placeholder:'For example EU warehouse' }))}
@@ -1602,7 +1624,7 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
             </button>
           </div>
           {selectedRule.criteria?.allOrders !== true && setupRow('sending', Zap, 'Sending', `${methodName}${method === 'none' ? '' : autoSend ? ', by itself' : ', when you press Send'}`, sendingPanel)}
-          {setupRow('paperwork', FileText, 'Customs invoices', countriesOnlyEu ? 'Not needed inside the EU' : exportInvoiceMatchedCount ? `${exportInvoiceReadyCount} ready${exportInvoiceSkippedCount ? `, ${exportInvoiceSkippedCount} missing data` : ''}` : 'No orders to invoice', () => (
+          {setupRow('paperwork', FileText, 'Customs invoices', countriesOnlyEu && invoicesFromEu && !exportInvoiceReadyCount ? 'Optional inside the EU' : exportInvoiceMatchedCount ? `${exportInvoiceReadyCount} ready${exportInvoiceSkippedCount ? `, ${exportInvoiceSkippedCount} missing data` : ''}` : 'No orders to invoice', () => (
             <ExportInvoiceBatch
               key={selectedId}
               rule={selectedRule}

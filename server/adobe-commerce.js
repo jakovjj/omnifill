@@ -2,6 +2,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import { request as httpsRequest } from 'node:https';
 import { request as httpRequest } from 'node:http';
 import { safeRequestOptions } from './safe-network.js';
+import { deliveryCompany } from './source-addresses.js';
 
 export const ADOBE_COMMERCE_PROVIDER = 'adobe_commerce';
 export const ADOBE_COMMERCE_STATES = new Set(['PENDING_SETUP', 'AWAITING_ACTIVATION', 'ACTIVE', 'FAILED']);
@@ -402,6 +403,7 @@ export const normalizeAdobeCommerceOrder = order => {
     date: order?.created_at ? isoFromMagento(order.created_at).slice(0, 10) : null,
     firstName: address.firstname || order?.customer_firstname || billingAddress.firstname || '',
     lastName: address.lastname || order?.customer_lastname || billingAddress.lastname || '',
+    company: deliveryCompany(shippingAddress, billingAddress, value => value.street?.[0]),
     email: order?.customer_email || billingAddress.email || '',
     phone: address.telephone || billingAddress.telephone || '',
     addressLine1: adobeAddressLine(address) || adobeAddressLine(billingAddress),

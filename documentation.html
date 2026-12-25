@@ -97,8 +97,10 @@
     .details-body li + li { margin-top: 7px; }
     .details-body li::marker { color: #64748B; }
 
-    .asks { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 26px; }
-    .asks li { padding: 9px 15px; border-radius: 16px 16px 16px 4px; background: #E6F1FD; color: #0B3A6B; font-size: 15px; font-weight: 550; }
+    .asks { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 0 0 28px; }
+    .asks li { color: #111827; font-weight: 600; }
+    .asks li::before { content: "“"; }
+    .asks li::after { content: "”"; }
 
     code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; }
     code { background: #E9EEF5; color: #1F2937; border-radius: 5px; padding: 2px 6px; font-size: 0.86em; }
@@ -137,6 +139,63 @@
       td + td + td { color: #64748B; font-size: 14px; }
       td code { white-space: normal; overflow-wrap: anywhere; }
     }
+    .details-body [id] { scroll-margin-top: 120px; }
+    .hero-asks, .answer-title, .panel-mark, h2 .nav-icon { display: none; }
+    @media (min-width: 1100px) {
+      html body .omnifill-site-header.omnifill-site-header { padding-left: max(40px, calc((100vw - 1680px) / 2)) !important; padding-right: max(40px, calc((100vw - 1680px) / 2)) !important; }
+      .docs-hero { padding: 136px max(40px, calc((100vw - 1680px) / 2)) 60px; text-align: left; }
+      .docs-hero-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 72px; }
+      .docs-hero-inner { max-width: none; margin: 0; }
+      .docs-hero h1 { font-size: clamp(50px, 4.4vw, 80px); }
+      .docs-hero p { margin: 16px 0 30px; font-size: 20px; }
+      .docs-search { max-width: 640px; margin: 0; }
+      .docs-search input { height: 60px; border-radius: 8px; font-size: 17px; }
+      .docs-search > svg { top: 19px; }
+      .docs-results { top: 68px; border-radius: 8px; }
+      .o1 { left: -190px; top: 170px; }
+      .o3 { right: 46%; bottom: -30px; }
+      .hero-asks { display: grid; grid-template-columns: clamp(130px, 11vw, 200px) minmax(0, 1fr); align-items: center; gap: 34px; }
+      .hero-asks img { width: 100%; height: auto; display: block; }
+      .hero-asks ul { list-style: none; display: grid; gap: 10px; justify-items: start; }
+      .hero-asks a { display: block; padding: 13px 20px; border-radius: 8px 8px 8px 0; background: #FFFFFF; color: #111827; font-size: 17px; font-weight: 700; line-height: 1.35; transition: background 0.14s ease; }
+      .hero-asks a:hover { background: #DDF5CF; }
+      .hero-asks a:focus-visible { outline: 3px solid #73D04B; outline-offset: 2px; }
+
+      .shell { grid-template-columns: 250px minmax(0, 1fr); gap: clamp(36px, 4vw, 72px); max-width: 1760px; padding: 64px 40px 110px; }
+      aside { margin-left: -12px; }
+      aside a { padding: 9px 12px; border-radius: 6px; font-size: 15.5px; }
+      .nav-icon { width: 19px; height: 19px; }
+      main > section { padding-bottom: 92px; }
+      main > section > h2 { display: flex; align-items: center; gap: 16px; font-size: clamp(34px, 2.6vw, 44px); font-weight: 900; letter-spacing: -0.032em; margin-bottom: 10px; }
+      h2 .nav-icon { display: block; font-size: inherit; width: 1em; height: 1em; color: #006FDD; }
+      main p, main li { max-width: 78ch; text-wrap: pretty; }
+      main > section > p { max-width: 96ch; font-size: 18px; margin-bottom: 26px; }
+
+      .steps { gap: 34px 48px; margin: 4px 0 48px; }
+      .steps li { max-width: none; padding-left: 60px; }
+      .steps li::before { left: 0; top: -2px; width: 42px; height: 42px; font-size: 20px; }
+      .steps h3 { font-size: 19px; font-weight: 800; letter-spacing: -0.01em; color: #111827; }
+      .steps p { font-size: 16px; color: #2F3B4C; }
+
+      .qa { position: relative; min-height: var(--qa-height, 0); padding-right: calc(100% - var(--qa-list)); --qa-list: clamp(290px, 31%, 430px); }
+      .qa details, .qa details:last-of-type { border: 0; }
+      .qa details + details { margin-top: 6px; }
+      .qa summary { min-height: 52px; padding: 13px 18px; border-radius: 6px; background: #E9EFF8; font-size: 16px; font-weight: 700; line-height: 1.35; color: #1B2638; transition: background 0.14s ease; }
+      .qa summary::after { display: none; }
+      .qa summary:hover { background: #D5E5F8; color: #111827; }
+      .qa details[open] > summary { background: #006FDD; color: #FFFFFF; border-radius: 6px 0 0 6px; cursor: default; }
+      .qa .details-body { position: absolute; left: var(--qa-list); right: 0; top: 0; min-height: 100%; padding: 32px 40px 40px; background: #FFFFFF; border: 3px solid #006FDD; border-radius: 0 8px 8px 8px; }
+      .qa .answer-title { display: block; margin-bottom: 14px; font-size: 25px; line-height: 1.25; font-weight: 800; letter-spacing: -0.02em; }
+      .qa .answer-title + * { margin-top: 0; }
+      .qa .details-body p, .qa .details-body li { font-size: 17px; }
+      .qa .details-body h4 { margin-top: 28px; font-size: 19px; line-height: 1.35; font-weight: 750; letter-spacing: -0.01em; }
+      .qa .details-body table { font-size: 16px; }
+      .qa .details-body pre { border-radius: 6px; font-size: 14.5px; }
+      .qa .details-body > :not(.panel-mark) { position: relative; z-index: 1; }
+      .qa .panel-mark { display: block; position: absolute; right: 26px; bottom: 22px; width: 150px; height: 150px; margin: 0; color: #006FDD; opacity: 0.09; pointer-events: none; }
+      .qa .panel-mark.is-tight { display: none; }
+    }
+    @media (min-width: 1880px) { .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px; } }
     @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
   </style>
 </head>
@@ -144,6 +203,7 @@
   <div data-public-header></div>
   <section class="docs-hero" aria-label="Omnifill docs">
     <div class="docs-orbs" aria-hidden="true"><i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i></div>
+    <div class="docs-hero-row">
     <div class="docs-hero-inner">
       <h1>How to use <span>Omnifill.</span></h1>
       <p>Set it up once, then send orders in a few clicks.</p>
@@ -151,6 +211,15 @@
         <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.2 2.8A7.4 7.4 0 1 1 10.2 17.6 7.4 7.4 0 1 1 10.2 2.8ZM10.2 6.2A4 4 0 1 0 10.2 14.2 4 4 0 1 0 10.2 6.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M16.2 18 18 16.2 21.6 19.8 19.8 21.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>
         <input id="docs-search" type="search" placeholder="What do you need help with?" aria-label="Search the docs" autocomplete="off" spellcheck="false">
         <div class="docs-results" id="docs-results" aria-live="polite" hidden></div>
+      </div>
+    </div>
+      <div class="hero-asks">
+        <img src="/assets/ops-agent/ops-agent-bot.svg" alt="" width="200" height="200">
+        <ul aria-label="Common questions">
+          <li><a href="#connect-store">How do I connect my shop?</a></li>
+          <li><a href="#needs-a-fix">Why does my order need a fix?</a></li>
+          <li><a href="#send-batch">How do I send a batch?</a></li>
+        </ul>
       </div>
     </div>
   </section>
@@ -161,12 +230,14 @@
       <a href="#connections"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.4 9H19.6V12A6 6 0 0 1 13.6 17.6V21.4H10.4V17.6A6 6 0 0 1 4.4 12Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M7 2.6H9.4V6.8H7ZM14.6 2.6H17V6.8H14.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Stores and files</a>
       <a href="#products"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 8.2H16.8L19 11V21H5V11ZM8 12.4V17.6H16V12.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M8.2 3H15.8V6H8.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Products</a>
       <a href="#orders"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 9 11 13.1V21.4L3.2 17.3ZM20.8 9 13 13.1V21.4L20.8 17.3Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M12 2.6 20.2 6.9 12 11.2 3.8 6.9Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Orders</a>
+      <a href="#warehouses"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 10.4H21.2V21H18.2V13.8H5.8V21H2.8ZM8.4 16.4H15.6V21H8.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M12 3 21.6 8.2H2.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Warehouses</a>
       <a href="#exports"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.2 5H13.6V16.2H2.2ZM6.6 17.6A2 2 0 1 0 6.6 21.6 2 2 0 1 0 6.6 17.6ZM17.4 17.6A2 2 0 1 0 17.4 21.6 2 2 0 1 0 17.4 17.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M15.8 8.4H19L21.8 12V16.2H15.8Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Sending orders</a>
       <a href="#refunds"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.4 2.6V13.9L2.8 8.25Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M11.6 6.7H14A7 7 0 0 1 14 20.7H7.6V17.6H14A3.9 3.9 0 0 0 14 9.8H11.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Refunds</a>
-      <a href="#ops-agent"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 8.9H19.4A2 2 0 0 1 21.4 10.9V13.5A2 2 0 0 1 19.4 15.5H4.6A2 2 0 0 1 2.6 13.5V10.9A2 2 0 0 1 4.6 8.9ZM7.2 10.3V14.1H10V10.3ZM14 10.3V14.1H16.8V10.3Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M5.4 6.7A4.3 4.3 0 0 1 9.7 3H14.3A4.3 4.3 0 0 1 18.6 6.7ZM5.4 17.7A4.3 4.3 0 0 0 9.7 21.2H14.3A4.3 4.3 0 0 0 18.6 17.7Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Ops Agent</a>
       <a href="#order-emails"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.6 8.3 12 15.5 21.4 8.3V19.2H2.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M2.6 5H21.4L12 12.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Emails to buyers</a>
-      <a href="#partner-portal"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 10.4H21.2V21H18.2V13.8H5.8V21H2.8ZM8.4 16.4H15.6V21H8.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M12 3 21.6 8.2H2.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Warehouse Partnerships</a>
-      <a href="#faq"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21.2V19.6A6 6 0 0 1 10 13.6H14A6 6 0 0 1 20 19.6V21.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M12 2.8A4.2 4.2 0 1 1 12 11.2 4.2 4.2 0 1 1 12 2.8Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Account and help</a>
+      <a href="#analytics"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 15.8H7.2V21H3.2ZM10 11.2H14V21H10ZM16.8 6.8H20.8V21H16.8Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3.2 12H7.2V13.4H3.2ZM10 7.4H14V8.8H10ZM16.8 3H20.8V4.4H16.8Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Analytics</a>
+      <a href="#ops-agent"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 8.9H19.4A2 2 0 0 1 21.4 10.9V13.5A2 2 0 0 1 19.4 15.5H4.6A2 2 0 0 1 2.6 13.5V10.9A2 2 0 0 1 4.6 8.9ZM7.2 10.3V14.1H10V10.3ZM14 10.3V14.1H16.8V10.3Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M5.4 6.7A4.3 4.3 0 0 1 9.7 3H14.3A4.3 4.3 0 0 1 18.6 6.7ZM5.4 17.7A4.3 4.3 0 0 0 9.7 21.2H14.3A4.3 4.3 0 0 0 18.6 17.7Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Ops Agent</a>
+      <a href="#faq"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21.2V19.6A6 6 0 0 1 10 13.6H14A6 6 0 0 1 20 19.6V21.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M12 2.8A4.2 4.2 0 1 1 12 11.2 4.2 4.2 0 1 1 12 2.8Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Plans and account</a>
+      <a href="#partner-portal"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 3.4A3.7 3.7 0 1 1 8.6 10.8 3.7 3.7 0 1 1 8.6 3.4ZM2 21V18.8A5.8 5.8 0 0 1 7.8 13H9.4A5.8 5.8 0 0 1 15.2 18.8V21Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M16.8 4.6A3 3 0 1 1 16.8 10.6 3 3 0 1 1 16.8 4.6ZM17.2 13A4.8 4.8 0 0 1 22 17.8V19H17.4V17.8A7 7 0 0 0 15.8 13.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>Warehouse Partnerships</a>
       <a href="#api"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6.4V9.6L4.8 12 7 14.4V17.6L2 12ZM17 6.4V9.6L19.2 12 17 14.4V17.6L22 12Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M13.2 4H15.4L10.8 20H8.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>For developers</a>
       <div class="docs-version" data-app-version>Omnifill</div>
     </aside>
@@ -193,13 +264,6 @@
             <p>Download the file or send it straight from Omnifill. Next time, only new orders go out.</p>
           </li>
         </ol>
-        <details id="welcome-page">
-          <summary>When does the welcome page turn into the normal Home?</summary>
-          <div class="details-body">
-            <p>When your first order arrives, from a connected shop or from an Excel or CSV file. If a shop is connected but has no orders yet, the welcome page stays and tells you so.</p>
-            <p><strong>Your setup</strong> stays at the top of Home until all four steps are done.</p>
-          </div>
-        </details>
         <details id="dashboard">
           <summary>What is on each page of the dashboard?</summary>
           <div class="details-body">
@@ -215,17 +279,11 @@
             </ul>
           </div>
         </details>
-        <details id="analytics">
-          <summary>How are the numbers in Analytics counted?</summary>
+        <details id="welcome-page">
+          <summary>Why does Home still show the welcome page?</summary>
           <div class="details-body">
-            <ul>
-              <li><strong>Orders:</strong> every order in the period, except ignored ones. Today counts as one of the days.</li>
-              <li><strong>Revenue:</strong> what buyers paid, minus refunds.</li>
-              <li><strong>Average order:</strong> revenue divided by orders. Orders at 0, such as free replacements, are left out.</li>
-              <li><strong>Waiting to be sent:</strong> orders that are ready right now, whatever period you pick.</li>
-            </ul>
-            <p>The line under each number compares it with the same number of days before. Click a product, source, or country to see its orders. <strong>Download</strong> saves everything on the page as a CSV file.</p>
-            <p><strong>Advanced settings</strong> at the bottom of the page let you compare with a year earlier, group the chart by day, week, or month, show one source, or leave out orders at 0.</p>
+            <p>Because no order has come in yet. It turns into the normal Home with your first order, from a connected shop or from an Excel or CSV file.</p>
+            <p><strong>Your setup</strong> stays at the top of Home until all four steps are done.</p>
           </div>
         </details>
       </section>
@@ -239,40 +297,41 @@
             <p>Pick it under Sources and approve access. You come right back to Omnifill when you are done.</p>
             <ul>
               <li><strong>Stripe and PayPal:</strong> sign in and approve.</li>
-              <li><strong>Shopify:</strong> type your store name, for example <em>coolbrand</em>, or your shop’s web address, then approve.</li>
+              <li><strong>Shopify:</strong> you make a small app in Shopify first. The steps are below.</li>
               <li><strong>WooCommerce:</strong> paste your shop’s web address, then approve. The shop needs https.</li>
               <li><strong>Adobe Commerce:</strong> this one has a few more steps. Omnifill shows them as you go.</li>
             </ul>
+            <h4 id="connect-shopify">The steps for Shopify</h4>
+            <p>You connect with a small app that belongs to your own shop. You make it once, in about five minutes. The same steps are shown under Sources when you choose <strong>Connect</strong> next to Shopify.</p>
+            <ol>
+              <li>Open the <a href="https://dev.shopify.com/dashboard">Shopify Dev Dashboard</a> with your shop’s login. Choose <strong>Create app</strong> and name it Omnifill.</li>
+              <li>Under <strong>Scopes</strong>, enter <code>read_orders</code>. Leave the rest as it is, then choose <strong>Create app</strong> and <strong>Release</strong>.</li>
+              <li>Open the app’s <strong>Settings</strong>. Next to Protected customer data, choose <strong>Manage</strong>. Select customer data, name, email, phone and address, each with the reason App functionality, and save. Without this, Shopify hides who the order is for.</li>
+              <li>Open <strong>Overview</strong>, choose <strong>Install app</strong> and pick your shop. The page that opens afterwards is only a placeholder, so you can close it.</li>
+              <li>In the app’s <strong>Settings</strong>, copy the Client ID and the Client secret. Paste both into Omnifill with your shop’s address.</li>
+            </ol>
+            <p>Omnifill can only read your orders, and Shopify shares the last 60 days. If something is missing, Omnifill tells you which step to go back to.</p>
           </div>
         </details>
         <details id="smart-csv">
           <summary>How do I upload a file from Kickstarter, Etsy, or Amazon?</summary>
           <div class="details-body">
             <ol>
-              <li>Under Sources, choose <strong>Upload a file</strong>. A chat with Ops Agent opens.</li>
+              <li>Under Sources, next to Smart CSV upload, choose <strong>Upload a file</strong>. A chat with Ops Agent opens.</li>
               <li>Attach your Excel (.xlsx) or CSV file and send the message.</li>
               <li>Check how your columns were read, then approve.</li>
             </ol>
             <p>This works for Kickstarter, Gamefound, Indiegogo, Etsy, Amazon, and your own spreadsheets, up to about 3 MB at a time. If something is unclear, such as the currency, it asks you.</p>
             <p>Rather not use AI? Choose <strong>Match the columns yourself instead</strong>.</p>
-          </div>
-        </details>
-        <details id="etsy">
-          <summary>How do I bring in my Etsy orders?</summary>
-          <div class="details-body">
-            <p>With a file. Etsy does not let new apps like Omnifill connect to sellers’ shops right now.</p>
+            <p id="same-order-twice">Uploading the same file twice is fine. Omnifill recognizes the order numbers and does not add them again.</p>
+            <h4 id="etsy">Getting the file from Etsy</h4>
+            <p>Etsy does not let new apps like Omnifill connect to sellers’ shops right now, so you download your orders there first.</p>
             <ol>
               <li>In Etsy, open <strong>Shop Manager</strong>, <strong>Settings</strong>, <strong>Options</strong>, then <strong>Download Data</strong>.</li>
               <li>Choose <strong>Order Items</strong> as the CSV type, pick the month, and download it. The Orders type does not say what was bought.</li>
-              <li>In Omnifill, open Sources and choose <strong>Add the file</strong> next to Etsy.</li>
+              <li>Upload that file to Omnifill as above.</li>
             </ol>
             <p>Orders you already marked as shipped in Etsy come in as Sent, so they do not go to your warehouse again. Etsy leaves out buyers’ emails and phone numbers.</p>
-          </div>
-        </details>
-        <details id="already-shipped">
-          <summary>What happens to orders my shop already shipped?</summary>
-          <div class="details-body">
-            <p>Orders marked fulfilled in Shopify, or completed in WooCommerce and Adobe Commerce, come in as Sent. Your warehouse does not get them again.</p>
           </div>
         </details>
         <details id="sync-times">
@@ -281,10 +340,10 @@
             <p>About every 10 minutes for connected shops. You can change that. To check right away, open the shop under Sources and choose <strong>Sync now</strong>. For files, upload a newer one whenever you have it.</p>
           </div>
         </details>
-        <details id="same-order-twice">
-          <summary>What if I upload the same file twice?</summary>
+        <details id="already-shipped">
+          <summary>What happens to orders my shop already shipped?</summary>
           <div class="details-body">
-            <p>Nothing bad happens. Omnifill recognizes the order numbers and does not add them again.</p>
+            <p>Orders marked fulfilled in Shopify, or completed in WooCommerce and Adobe Commerce, come in as Sent. Your warehouse does not get them again.</p>
           </div>
         </details>
         <details id="payment-access">
@@ -293,11 +352,30 @@
             <p>No. Omnifill only reads orders from your accounts. Your shop and payment provider keep working as before.</p>
           </div>
         </details>
+        <details id="company-name">
+          <summary>Where does the company name come from?</summary>
+          <div class="details-body">
+            <p>From the delivery address, when the customer typed one. It depends on where the order was made:</p>
+            <ul>
+              <li><strong>Shopify, WooCommerce and Adobe Commerce</strong> send it with the address, if your checkout asks for it.</li>
+              <li><strong>Stripe</strong> only has it for Stripe Checkout and payment links where you turned on business names.</li>
+              <li><strong>PayPal and Etsy</strong> never send one.</li>
+              <li><strong>Files</strong> have it if there is a column for it.</li>
+            </ul>
+            <p>You can also type it yourself with <strong>Edit order</strong>. To send it to your warehouse, add the Company column under File format.</p>
+          </div>
+        </details>
       </section>
 
       <section id="products">
         <h2>Products</h2>
         <p>Your shops may call the same thing by different names. Your warehouse needs one name and one SKU.</p>
+        <details id="add-product">
+          <summary>How do I add a product?</summary>
+          <div class="details-body">
+            <p>Open <strong>Products</strong> and press <strong>Add product</strong>. Enter its name and the SKU your warehouse uses. You can also add a picture, count its stock, and fill in customs details.</p>
+          </div>
+        </details>
         <details id="name-matching">
           <summary>The same product has different names. What do I do?</summary>
           <div class="details-body">
@@ -343,13 +421,20 @@
         <details id="address-changes">
           <summary>Does Omnifill change addresses without asking?</summary>
           <div class="details-body">
-            <p>No. It suggests a correction, and you decide. An order with a wrong postal code waits until you do.</p>
+            <p>Not unless you allow it. Omnifill suggests a correction, and you decide. If you set <strong>Edit orders</strong> to <strong>Allowed without asking</strong> under <strong>Settings</strong>, <strong>AI</strong>, <strong>Permissions</strong>, Ops Agent and your connected AI apps can apply the correction themselves.</p>
           </div>
         </details>
         <details id="duplicate-review">
           <summary>What happens when someone orders twice by accident?</summary>
           <div class="details-body">
             <p>If two orders placed within a week have the same buyer or address and the same items, Omnifill holds the new one and asks you. Choose <strong>Not a duplicate</strong> to send it, or ignore it.</p>
+          </div>
+        </details>
+        <details id="add-order">
+          <summary>Can I add an order by hand?</summary>
+          <div class="details-body">
+            <p>Yes. Open <strong>Orders</strong> and press <strong>Add order</strong>. Choose the products, enter who it goes to, and pick the address from the suggestions as you type.</p>
+            <p>If the order is in an email or a screenshot, give that to <a href="#agent-files">Ops Agent</a> instead.</p>
           </div>
         </details>
         <details id="ship-yourself">
@@ -360,55 +445,51 @@
         </details>
       </section>
 
-      <section id="exports">
-        <h2>Sending orders</h2>
-        <p>Each warehouse has its own page under <strong>Warehouses</strong>.</p>
-        <details id="send-batch">
-          <summary>How do I send a batch?</summary>
+      <section id="warehouses">
+        <h2>Warehouses</h2>
+        <p>Add every place you ship from, and choose which orders it gets and how.</p>
+        <details id="add-warehouse">
+          <summary>How do I add a warehouse?</summary>
           <div class="details-body">
             <ol>
-              <li>Open <strong>Warehouses</strong> and pick one. You see what is ready and what is held back.</li>
-              <li>Download the file, or press send if you connected the warehouse.</li>
-              <li>The batch is saved in the list below, so you can download it again.</li>
+              <li>Open <strong>Warehouses</strong> and press <strong>Add a warehouse</strong>.</li>
+              <li>Under <strong>Export rules</strong>, choose which orders it gets, by country, product, shop and more.</li>
+              <li>Under <strong>File format</strong>, choose the columns it wants in its file.</li>
             </ol>
+            <p>It can be any place you ship from. The warehouse does not need an Omnifill account. If it has one, <a href="#seller-warehouse">connect to it</a> instead.</p>
+          </div>
+        </details>
+        <details id="seller-warehouse">
+          <summary>My warehouse uses Omnifill. How do I connect to it?</summary>
+          <div class="details-body">
+            <p>Ask your warehouse to invite you and press <strong>Accept invitation</strong> in the email. Create your account there, or sign in if you have one. That is all, you are connected.</p>
+            <p>You can connect to several warehouses. If you already have one, it keeps its orders. See <a href="#many-warehouses">using more than one warehouse</a>. Nothing is sent until you press <strong>Send</strong> or turn on automatic sending.</p>
+            <p>To send automatically, open your warehouse under <strong>Warehouses</strong> and tick <strong>Send ready orders automatically</strong>. Orders that are ready then go out within minutes. Orders that need a fix wait for you. If you undo a batch, automatic sending turns off.</p>
+            <p>After each batch you see when it was picked up, how many orders shipped, and their tracking numbers. Before that it sees only a little of your orders: <a href="#warehouse-access">what a warehouse can see</a>.</p>
+          </div>
+        </details>
+        <details id="file-format">
+          <summary>How do I get the file in my warehouse’s format?</summary>
+          <div class="details-body">
+            <p>Open the warehouse, then <strong>File format</strong>. If the warehouse gave you an example file, press <strong>Copy from file</strong> and Ops Agent copies its format. You can also choose the columns, their order, the separator and the date style yourself.</p>
+            <p>Until you change it, the file has one row for each product and these columns: order number, name, email, phone, address line 1 and 2, city, state, postal code, country, SKU, product name and quantity. A field an order does not have stays empty.</p>
           </div>
         </details>
         <details id="ways-to-send">
-          <summary>What if my warehouse only takes CSV files?</summary>
+          <summary>How can orders reach my warehouse?</summary>
           <div class="details-body">
-            <p>That is fine, and it is how most people start. Choose the columns your warehouse wants, their order, the separator and the date style under File format, download the file, and email it to them. If you have a file the warehouse gave you, press Copy from file there and Ops Agent copies its format.</p>
-            <p>Until you change it, the file has one row for each product and these columns: order number, name, email, phone, address line 1 and 2, city, state, postal code, country, SKU, product name and quantity. A field an order does not have stays empty.</p>
-            <p>Omnifill can also send orders for you:</p>
+            <p>You choose this for each warehouse, under <strong>Sending</strong>.</p>
             <ul>
-              <li>straight to a warehouse that uses Omnifill</li>
-              <li>to your warehouse’s SFTP folder</li>
-              <li>to your ShipBob account</li>
-              <li>by email, through your own Gmail</li>
+              <li><strong>As a file:</strong> you download it and pass it on yourself. This works with every warehouse.</li>
+              <li><strong>By email:</strong> Omnifill sends the file from your own Gmail, also on a schedule. <a href="#agent-email">Here is how</a>.</li>
+              <li><strong>Straight into their Omnifill:</strong> if your warehouse uses Omnifill and <a href="#seller-warehouse">you are connected</a>.</li>
+              <li><strong>By SFTP:</strong> Omnifill puts the file into your warehouse’s folder. Ask them for the login.</li>
             </ul>
-          </div>
-        </details>
-        <details id="batch-dates">
-          <summary>What do the dates of a warehouse do?</summary>
-          <div class="details-body">
-            <p>They choose which orders go into the next batch. A new order gets its warehouse as soon as it comes in, whatever the dates are. It shows as Ready with the warehouse’s name and is not sent until a batch takes it.</p>
-            <p>If an order is outside the dates, the warehouse page tells you. Change the dates there, or choose <strong>Any date</strong>.</p>
-          </div>
-        </details>
-        <details id="only-new-orders">
-          <summary>Will the same order go out twice?</summary>
-          <div class="details-body">
-            <p>No. Omnifill remembers what each warehouse already got, and the next file has only new orders.</p>
-            <p>If you do want to send one again, open it and choose <strong>Send again</strong>. To put earlier orders back in a download, tick <strong>Include already sent</strong>.</p>
-          </div>
-        </details>
-        <details id="undo-batch">
-          <summary>I sent a batch by mistake. Can I undo it?</summary>
-          <div class="details-body">
-            <p>Yes, for the last batch. Open the warehouse and choose <strong>Mark as not sent</strong> next to it. Its orders are ready to send again. This does not take back a file, so if the warehouse already has it, tell them too. If your warehouse uses Omnifill, you can do this until it downloads the batch.</p>
+            <p>With SFTP or a connected warehouse, orders can also go out by themselves as soon as they are ready.</p>
           </div>
         </details>
         <details id="export-rule-filters">
-          <summary>What can I filter orders by?</summary>
+          <summary>How do I choose which orders a warehouse gets?</summary>
           <div class="details-body">
             <p>Open a warehouse, then <strong>Export rules</strong>, and press <strong>Add filter</strong>.</p>
             <ul>
@@ -436,14 +517,75 @@
         <details id="hold-incomplete">
           <summary>What happens to incomplete orders?</summary>
           <div class="details-body">
-            <p>A new warehouse does not get them. An order waits under <strong>Needs review</strong> until every item has a product and the order has a name, street, city, postal code and country. Then it goes out with the next orders.</p>
+            <p>A new warehouse does not get them. An order waits under <strong>Needs a fix</strong> until every item has a product and the order has a name, street, city, postal code and country. Then it goes out with the next orders.</p>
             <p>To change this, open the warehouse, then <strong>Export rules</strong> and <strong>Hold incomplete orders</strong>. Warehouses added before 24 December 2026 keep the setting they had.</p>
           </div>
         </details>
-        <details id="customer-lists">
-          <summary>Can I download a customer list without marking orders as sent?</summary>
+      </section>
+
+      <section id="exports">
+        <h2>Sending orders</h2>
+        <p>You send orders in batches, from the page of each warehouse.</p>
+        <details id="send-batch">
+          <summary>How do I send a batch?</summary>
           <div class="details-body">
-            <p>Yes. A file with no street column, such as a list for ads, does not count as shipping.</p>
+            <ol>
+              <li>Open <strong>Warehouses</strong> and pick one. Under <strong>Next batch</strong> you see what is ready and what is held until fixed.</li>
+              <li>Press <strong>Send</strong>. If you pass the file on yourself, the button is <strong>Download and mark as sent</strong>.</li>
+              <li>The batch is now under <strong>Sent batches</strong>, where you can download it again.</li>
+            </ol>
+            <p>Only want to look at the file? <strong>Only download</strong> does not mark anything as sent.</p>
+          </div>
+        </details>
+        <details id="only-new-orders">
+          <summary>Will the same order go out twice?</summary>
+          <div class="details-body">
+            <p>No. Omnifill remembers what each warehouse already got, and the next file has only new orders.</p>
+            <p>If you do want to send one again, open it and choose <strong>Send again</strong>. To put earlier orders back in a download, tick <strong>Include already sent</strong>.</p>
+          </div>
+        </details>
+        <details id="undo-batch">
+          <summary>I sent a batch by mistake. Can I undo it?</summary>
+          <div class="details-body">
+            <p>Yes, for the last batch. Open the warehouse and choose <strong>Mark as not sent</strong> next to it. Its orders are ready to send again. This does not take back a file, so if the warehouse already has it, tell them too. If your warehouse uses Omnifill, you can do this until it downloads the batch.</p>
+          </div>
+        </details>
+        <details id="batch-dates">
+          <summary>Can I send only orders from certain dates?</summary>
+          <div class="details-body">
+            <p>Yes. Open the warehouse, then <strong>Export rules</strong> and <strong>Order dates</strong>. The dates choose which orders go into the next batch. A new order gets its warehouse as soon as it comes in, whatever the dates are. It shows as Ready with the warehouse’s name and is not sent until a batch takes it.</p>
+            <p>If an order is outside the dates, the warehouse page tells you. Change the dates there, or choose <strong>Any date</strong>.</p>
+          </div>
+        </details>
+        <details id="tracking-numbers">
+          <summary>Where do I see tracking numbers?</summary>
+          <div class="details-body">
+            <p>Under <strong>Orders</strong>, in the Tracking number column and inside each order. You can search for a tracking number too. A tracking number is optional, and an order works the same without one.</p>
+            <ul>
+              <li><strong>Your warehouse uses Omnifill and is connected to you:</strong> the numbers appear when the warehouse adds them.</li>
+              <li><strong>Any other warehouse:</strong> upload the file it sends you after shipping. Open the warehouse under <strong>Warehouses</strong> and choose <strong>Upload tracking file</strong> next to Sent batches, or open <strong>Sent</strong> under Orders.</li>
+              <li><strong>One order:</strong> open it and choose <strong>Add tracking number</strong>.</li>
+            </ul>
+            <p>The file can be Excel (.xlsx) or CSV. Omnifill finds the columns by itself, and you can change them. It matches each line by the order number, yours or your shop’s. If the file has no order number, it uses the name and postal code. A line that fits no order, or more than one, is left out. You see all of this before you save, and you can undo it.</p>
+            <p>If an order in the file is not marked as sent yet, Omnifill offers to mark it, so it does not ship twice.</p>
+            <p>Buyers can get the number by email, <a href="#tracking-emails">if you turn it on</a>. Omnifill does not send tracking numbers to your shop.</p>
+          </div>
+        </details>
+        <details id="customs-invoices">
+          <summary>How do I make customs invoices?</summary>
+          <div class="details-body">
+            <ol>
+              <li>Under <strong>Settings</strong>, <strong>Emails and invoices</strong>, open <strong>Invoices</strong> and add your business name and address. End the address with the country. If the goods leave from another place, add that address under <strong>Customs details</strong>.</li>
+              <li>In <strong>Products</strong>, open <strong>Customs details</strong> and add the description, HS code, country of origin and weights.</li>
+              <li>Under <strong>Warehouses</strong>, pick the warehouse and open <strong>Customs invoices</strong> to download one PDF for each order.</li>
+            </ol>
+            <p>You can make them for any country, also inside the EU. Omnifill asks for your <strong>EORI number</strong> when the goods leave the EU or the UK, for example from Germany to the United States. In other cases it is optional, for example from the United States to Germany. Some carriers still ask businesses for one on parcels sent into the EU, so check with yours.</p>
+          </div>
+        </details>
+        <details id="customer-lists">
+          <summary>Can I download orders without marking them as sent?</summary>
+          <div class="details-body">
+            <p>Yes, with <strong>Only download</strong>. A file with no street column, such as a list for ads, does not count as shipping.</p>
           </div>
         </details>
       </section>
@@ -478,6 +620,126 @@
         </details>
       </section>
 
+      <section id="order-emails">
+        <h2>Emails to buyers</h2>
+        <p>Omnifill can email buyers when their order is paid, and again when it gets a tracking number. The emails go out through your own Brevo account.</p>
+        <details id="brevo-setup">
+          <summary>How do I turn it on?</summary>
+          <div class="details-body">
+            <ol>
+              <li>Go to <strong>Settings</strong>, <strong>Emails and invoices</strong>, <strong>Emails to buyers</strong>.</li>
+              <li>Paste your Brevo API key and fill in the sender name and email.</li>
+              <li>Open a product and turn on <strong>Email the buyer when an order has this product</strong>. Add the number of the Brevo template to use.</li>
+            </ol>
+            <p>In the same settings you can get a copy of each email, or send one email per product when an order has several.</p>
+          </div>
+        </details>
+        <details id="tracking-emails">
+          <summary>Can buyers get their tracking number by email?</summary>
+          <div class="details-body">
+            <p>Yes. It is off until you turn on <strong>Tracking number</strong> under <strong>Settings</strong>, <strong>Emails and invoices</strong>, <strong>Emails to buyers</strong>. Leave it off if your shop already emails tracking numbers, so buyers don’t get two emails.</p>
+            <ul>
+              <li><strong>When it goes out:</strong> 15 minutes after a number is added, by you or by a warehouse connected to you. If the number is removed or changed before that, the old one is not sent.</li>
+              <li><strong>Once per number:</strong> a buyer never gets the same number again. If you correct it later, they get the new one.</li>
+              <li><strong>Who gets none:</strong> orders without an email address, refunded, ignored or on hold, orders sent more than 30 days ago, and numbers added before you turned this on.</li>
+              <li><strong>What it says:</strong> a short email in English with the number, the items and, for UPS, USPS, FedEx and DHL, a link to follow the parcel. For your own design or language, enter the number of a Brevo template. <strong>Send me a test</strong> sends it to you first.</li>
+            </ul>
+            <p>When you add numbers yourself, you can untick the email for that upload.</p>
+            <p>Your template can use these, and everything listed for order confirmations below:</p>
+            <div class="table-scroll">
+            <table>
+              <tbody>
+                <tr><td><code>{{ params.tracking_number }}</code></td><td>The number, or several with commas</td></tr>
+                <tr><td><code>{{ params.tracking_url }}</code></td><td>Link to follow the parcel. Empty for other carriers or several parcels</td></tr>
+                <tr><td><code>{{ params.carrier }}</code></td><td>Carrier, if known</td></tr>
+                <tr><td><code>{{ params.parcels }}</code></td><td>For a loop. Each has <code>number</code> and <code>url</code></td></tr>
+                <tr><td><code>{{ params.is_part }}</code></td><td>True when the order goes out from several warehouses</td></tr>
+              </tbody>
+            </table>
+            </div>
+          </div>
+        </details>
+        <details id="brevo-placeholders">
+          <summary>What can I put in my Brevo template?</summary>
+          <div class="details-body">
+            <p>Paste these where you want the details to appear:</p>
+            <div class="table-scroll">
+            <table>
+              <tbody>
+                <tr><td><code>{{ params.first_name }}</code></td><td>First name</td></tr>
+                <tr><td><code>{{ params.order_number }}</code></td><td>Omnifill order number</td></tr>
+                <tr><td><code>{{ params.address }}</code></td><td>Full shipping address, with line breaks</td></tr>
+                <tr><td><code>{{ params.order_total_display }}</code></td><td>Total with currency symbol, such as $19.99</td></tr>
+                <tr><td><code>{{ params.order_total }}</code></td><td>Total without the symbol</td></tr>
+                <tr><td><code>{{ params.currency }}</code></td><td>Currency code, such as USD</td></tr>
+                <tr><td><code>{{ params.currency_symbol }}</code></td><td>Currency symbol, such as $</td></tr>
+              </tbody>
+            </table>
+            </div>
+            <p>To list the items, use a loop. Each item has <code>name</code>, <code>qty</code>, <code>line_total</code>, and <code>line_total_display</code>:</p>
+            <pre><code>{% for item in params.items %}
+  {{ item.qty }} x {{ item.name }}: {{ item.line_total_display }}
+{% endfor %}</code></pre>
+            <p>To style the address line by line, loop over <code>params.address_lines</code> the same way. The first line is the buyer’s name. Any extra values you saved on a product work as placeholders too.</p>
+            <p>Do not type a currency symbol into the template yourself, because orders can come in any currency.</p>
+          </div>
+        </details>
+        <details id="missed-emails">
+          <summary>Do orders from before I connected Brevo get an email?</summary>
+          <div class="details-body">
+            <p>Not by themselves. Open the order, or select several, and choose <strong>Resend confirmation email</strong>.</p>
+          </div>
+        </details>
+        <details id="brevo-blocked">
+          <summary>Why does Brevo block Omnifill?</summary>
+          <div class="details-body">
+            <p>Brevo can refuse requests from an address it hasn't seen before. It turns this on by itself after 30 days, so emails can stop even when nothing changed on your side.</p>
+            <ol>
+              <li>In Brevo, open <strong>Settings</strong>, <strong>Security</strong>, <a href="https://app.brevo.com/security/authorised_ips" target="_blank" rel="noopener">Authorized IPs</a>.</li>
+              <li>Next to <strong>API keys</strong>, choose <strong>Deactivate for API</strong>, then <strong>Deactivate blocking</strong>.</li>
+              <li>In Omnifill, open <strong>Emails to buyers</strong> in Settings and choose <strong>Test connection</strong>.</li>
+            </ol>
+            <p>With blocking off, your key works from any address, so don't share it. Blocked emails wait up to 3 days and go out once Brevo lets them through. After that, use <strong>Resend confirmation email</strong> on the order.</p>
+          </div>
+        </details>
+      </section>
+
+      <section id="analytics">
+        <h2>Analytics</h2>
+        <p>Your orders, revenue and products over time, under <strong>Analytics</strong> in your dashboard.</p>
+        <details id="analytics-numbers">
+          <summary>What does each number mean?</summary>
+          <div class="details-body">
+            <ul>
+              <li><strong>Orders:</strong> every order in the period, except ignored ones. Today counts as one of the days.</li>
+              <li><strong>Revenue:</strong> what buyers paid, minus refunds.</li>
+              <li><strong>Average order:</strong> revenue divided by orders. Orders at 0, such as free replacements, are left out.</li>
+              <li><strong>Waiting to be sent:</strong> orders that are ready right now, whatever period you pick.</li>
+            </ul>
+            <p>The line under each number compares it with the same number of days before.</p>
+          </div>
+        </details>
+        <details id="analytics-settings">
+          <summary>Can I change the dates and the comparison?</summary>
+          <div class="details-body">
+            <p>Yes. Choose the period at the top of the page, and look at one product or at revenue instead of orders.</p>
+            <p><strong>Advanced settings</strong> at the bottom let you compare with a year earlier, group the chart by day, week, or month, show one source, or leave out orders at 0.</p>
+          </div>
+        </details>
+        <details id="analytics-map">
+          <summary>Where do I see where my parcels went?</summary>
+          <div class="details-body">
+            <p>Next to the list of countries, choose <strong>Show on a map</strong>. A heatmap shows where most of your parcels went.</p>
+          </div>
+        </details>
+        <details id="analytics-download">
+          <summary>Can I see or download what is behind a number?</summary>
+          <div class="details-body">
+            <p>Yes. Click a product, source, or country to see its orders. <strong>Download</strong> saves everything on the page as a CSV file.</p>
+          </div>
+        </details>
+      </section>
+
       <section id="ops-agent">
         <h2>Ops Agent</h2>
         <p>Ops Agent is the assistant in your dashboard. Ask it a question or give it a job, in your own words.</p>
@@ -490,15 +752,9 @@
         <details id="agent-approvals">
           <summary>Can it do things without asking me?</summary>
           <div class="details-body">
-            <p>You decide. Under <strong>Settings</strong>, <strong>AI</strong>, open <strong>Permissions</strong> and choose what it can do without asking. For everything else you see a card with exactly what will happen, and nothing runs until you approve.</p>
+            <p>You decide. Under <strong>Settings</strong>, <strong>AI</strong>, open <strong>Permissions</strong> and choose what it can do without asking. For everything else you see exactly what will happen, and nothing runs until you approve.</p>
+            <p>Changes that wait for you are on the <strong>Approvals</strong> page, whether they come from Ops Agent or a connected AI app. The number next to it in the menu shows how many are pending.</p>
             <p>Emailing a file, changing the email schedule, and deleting all orders always need your yes.</p>
-          </div>
-        </details>
-        <details id="agent-status">
-          <summary>How do I know it is working?</summary>
-          <div class="details-body">
-            <p>Look at the bot next to the answer. While it works, it looks up and the text beside it says <strong>Thinking</strong> or names the file it is reading. It smiles when a change went through, and looks down when something failed.</p>
-            <p>If your device is set to show less motion, the bot stays still and the answer appears at once.</p>
           </div>
         </details>
         <details id="agent-files">
@@ -521,7 +777,7 @@
           </div>
         </details>
         <details id="agent-export-rules">
-          <summary>Can it set the export rules of a warehouse?</summary>
+          <summary>Can it set a warehouse’s export rules?</summary>
           <div class="details-body">
             <p>Yes. Open the warehouse, then <strong>Export rules</strong>. A small Ops Agent chat sits beside the rules and already knows which warehouse you mean. Say “only US orders”, “everything outside the EU” or “orders over 100 euros”. It knows every filter on the page. You see the change on a card, and it counts once you approve it. If you let Ops Agent change export rules alone in Settings, it is saved right away.</p>
           </div>
@@ -529,13 +785,8 @@
         <details id="agent-memory">
           <summary>Does it remember what I tell it?</summary>
           <div class="details-body">
-            <p>Yes. Every Ops Agent chat uses the same memory, so what you say on an export rules page also counts in the main chat. It keeps facts about your business, such as which warehouse ships where, and never names, addresses, or orders of customers. See or delete what it remembers under <strong>Settings</strong>, <strong>AI and API</strong>. The chats from export rules pages are also in the list in Ops Agent.</p>
-          </div>
-        </details>
-        <details id="agent-links">
-          <summary>Can I open an order from the chat?</summary>
-          <div class="details-body">
-            <p>Yes. Click any order, customer, product, or warehouse it mentions. Orders open inside the chat, so you can fix one and carry on. The blue buttons after an answer are questions you can ask next.</p>
+            <p>Yes. It keeps facts about your business, such as which warehouse ships where, and never names, addresses, or orders of customers. Every Ops Agent chat uses the same memory, also the ones on export rules pages.</p>
+            <p>You can write facts down yourself under <strong>Settings</strong>, <strong>AI</strong>, <strong>Ops Agent memory</strong>, for example “The Brno warehouse ships everything in the EU.” It also adds what it learns while you talk. In the same place you can see and delete what it remembers, or turn learning off.</p>
           </div>
         </details>
         <details id="agent-privacy">
@@ -544,32 +795,29 @@
             <p>What it needs to answer you, such as the orders you ask about. When you upload a file with more than 50 rows, it sees the column names, the first 15 rows, and the values in short columns such as country or status. It reads more only if your question needs it.</p>
           </div>
         </details>
-        <details id="agent-memory">
-          <summary>Can it remember how my business works?</summary>
-          <div class="details-body">
-            <p>Yes. Write it down under <strong>Settings</strong>, <strong>AI</strong>, <strong>Ops Agent memory</strong>, for example “The Brno warehouse ships everything in the EU.” It uses that in every chat. It also adds facts it learns while you talk. You can turn that off in the same place.</p>
-          </div>
-        </details>
-        <details id="agent-chat-settings">
-          <summary>Can I turn off the suggested questions?</summary>
-          <div class="details-body">
-            <p>Yes. Under <strong>Settings</strong>, <strong>AI</strong>, turn off <strong>Suggest what to ask next</strong>. There you can also hide the steps it took and choose short, normal, or detailed answers.</p>
-          </div>
-        </details>
         <details id="agent-log">
           <summary>Where do I see what AI changed?</summary>
           <div class="details-body">
             <p>Under <strong>Settings</strong>, <strong>AI</strong>, open the <strong>Audit log</strong>. It lists every change Ops Agent and your connected AI apps made or asked for, and when an app was connected or removed. Each one is either done or not done, with the reason next to it.</p>
           </div>
         </details>
+        <details id="agent-chat">
+          <summary>How does the chat work?</summary>
+          <div class="details-body">
+            <p id="agent-status">The bot next to the answer shows what is going on. While it works, it looks up and the text beside it says <strong>Thinking</strong> or names the file it is reading. It smiles when a change went through, and looks down when something failed.</p>
+            <p>If your device is set to show less motion, the bot stays still and the answer appears at once.</p>
+            <p id="agent-links">Click any order, customer, product, or warehouse it mentions. Orders open inside the chat, so you can fix one and carry on. The blue buttons after an answer are questions you can ask next.</p>
+            <p id="agent-chat-settings">To hide those suggestions, turn off <strong>Suggest what to ask next</strong> under <strong>Settings</strong>, <strong>AI</strong>. There you can also hide the steps it took and choose short, normal, or detailed answers.</p>
+          </div>
+        </details>
         <details id="agent-limit">
           <summary>Is there a limit?</summary>
           <div class="details-body">
-            <p>Yes, a weekly one. The chat tells you when most of it is used, and you can see it under <strong>Settings</strong>, <strong>AI</strong>.</p>
+            <p>Yes, two. Your plan includes <a href="#limits">a number of messages each month</a>, and there is a weekly limit on how much AI you can use. The chat tells you when most of the week is used, and you can see it under <strong>Settings</strong>, <strong>AI</strong>.</p>
           </div>
         </details>
         <details id="agent-actions">
-          <summary>Every action, for developers</summary>
+          <summary>What are all its actions? (for developers)</summary>
           <div class="details-body">
             <p>Ops Agent and <a href="#mcp">your own AI apps</a> use the same actions. Your own apps only get the ones you allow.</p>
 <h4>Orders</h4>
@@ -607,7 +855,7 @@
 <tr><td><code>omnifill_generate_export_csv</code></td><td>Create the warehouse CSV.</td></tr>
 <tr><td><code>omnifill_email_export</code></td><td>Email the CSV to the addresses you name.</td></tr>
 <tr><td><code>omnifill_schedule_email_export</code></td><td>Email a CSV on a schedule or when orders arrive.</td></tr>
-<tr><td><code>omnifill_send_to_fulfillment</code></td><td>Send orders by a connected SFTP or ShipBob route.</td></tr>
+<tr><td><code>omnifill_send_to_fulfillment</code></td><td>Send orders by a connected SFTP route.</td></tr>
 <tr><td><code>omnifill_set_auto_send</code></td><td>Turn automatic sending on or off for a rule.</td></tr>
 <tr><td><code>omnifill_list_fulfillment_logs</code></td><td>Show past exports and sends.</td></tr>
 </tbody></table>
@@ -641,138 +889,9 @@
         </details>
       </section>
 
-      <section id="order-emails">
-        <h2>Emails to buyers</h2>
-        <p>Omnifill can email buyers when their order is paid. The emails go out through your own Brevo account.</p>
-        <details id="brevo-setup">
-          <summary>How do I turn it on?</summary>
-          <div class="details-body">
-            <ol>
-              <li>Go to <strong>Settings</strong>, <strong>Emails and invoices</strong>, <strong>Order confirmations</strong>.</li>
-              <li>Paste your Brevo API key and fill in the sender name and email.</li>
-              <li>Open a product and turn on <strong>Email the buyer when an order has this product</strong>. Add the number of the Brevo template to use.</li>
-            </ol>
-            <p>In the same settings you can get a copy of each email, or send one email per product when an order has several.</p>
-          </div>
-        </details>
-        <details id="missed-emails">
-          <summary>Do orders from before I connected Brevo get an email?</summary>
-          <div class="details-body">
-            <p>Not by themselves. Open the order, or select several, and choose <strong>Resend confirmation email</strong>.</p>
-          </div>
-        </details>
-        <details id="brevo-placeholders">
-          <summary>What can I put in my Brevo template?</summary>
-          <div class="details-body">
-            <p>Paste these where you want the details to appear:</p>
-            <div class="table-scroll">
-            <table>
-              <tbody>
-                <tr><td><code>{{ params.first_name }}</code></td><td>First name</td></tr>
-                <tr><td><code>{{ params.order_number }}</code></td><td>Omnifill order number</td></tr>
-                <tr><td><code>{{ params.address }}</code></td><td>Full shipping address, with line breaks</td></tr>
-                <tr><td><code>{{ params.order_total_display }}</code></td><td>Total with currency symbol, such as $19.99</td></tr>
-                <tr><td><code>{{ params.order_total }}</code></td><td>Total without the symbol</td></tr>
-                <tr><td><code>{{ params.currency }}</code></td><td>Currency code, such as USD</td></tr>
-                <tr><td><code>{{ params.currency_symbol }}</code></td><td>Currency symbol, such as $</td></tr>
-              </tbody>
-            </table>
-            </div>
-            <p>To list the items, use a loop. Each item has <code>name</code>, <code>qty</code>, <code>line_total</code>, and <code>line_total_display</code>:</p>
-            <pre><code>{% for item in params.items %}
-  {{ item.qty }} x {{ item.name }}: {{ item.line_total_display }}
-{% endfor %}</code></pre>
-            <p>To style the address line by line, loop over <code>params.address_lines</code> the same way. The first line is the buyer’s name. Any extra values you saved on a product work as placeholders too.</p>
-            <p>Do not type a currency symbol into the template yourself, because orders can come in any currency.</p>
-          </div>
-        </details>
-      </section>
-
-      <section id="partner-portal">
-        <h2>Warehouse Partnerships</h2>
-        <p>Warehouses have their own Omnifill at <a href="https://partner.omnifill.net">partner.omnifill.net</a>. Clients send you batches there, and you tell them what shipped.</p>
-        <details id="warehouse-start">
-          <summary>How does my warehouse get started?</summary>
-          <div class="details-body">
-            <ol>
-              <li>Create an account at <a href="https://partner.omnifill.net/?onboarding=warehouse">partner.omnifill.net</a> and name your warehouse. Your workspace opens right away.</li>
-              <li>Open <strong>Import format</strong> and upload a file you import today. <a href="#warehouse-format">Ops Agent copies its format</a>, and every client’s batch then comes like that.</li>
-              <li>Under <strong>Clients</strong>, press <strong>Invite a client</strong>. You see the email before it goes out and can add a message. They accept from that email and are connected to you. No answer? Use <strong>Send the invite again</strong> in the three dots next to them.</li>
-            </ol>
-            <p>Colleagues can be added under Settings. Everyone gets their own login.</p>
-            <p>Add your logo under <strong>Settings</strong> too. Use only the symbol, without the name. A white background is removed for you. Clients see it next to your name on their orders and warehouses, and when they accept your invite. PNG, JPG, WebP, and SVG files work.</p>
-          </div>
-        </details>
-        <details id="warehouse-format">
-          <summary>How do I get batches in the format of my system?</summary>
-          <div class="details-body">
-            <p>Open <strong>Import format</strong> and press <strong>Copy from file</strong>. Choose a file your system imports today, as CSV or Excel (.xlsx). Ops Agent copies the column names, their order, the separator, the date style, and texts that are the same in every row, such as a sender code. You see your file next to an example from Omnifill, and nothing changes until you press <strong>Save format</strong>.</p>
-            <p>You can also tell it what you want in the chat beside the format, for example “Use semicolons” or “Rename City to Ort”. Or change the columns by hand: drag a row by the dots on its left to move it.</p>
-            <p>Omnifill writes a CSV with the column names on top and one row for each product of an order. It cannot join two fields in one column. A column it has no information for, such as the weight, stays empty.</p>
-            <p>Only an owner or admin of the workspace can change the format. It counts for every download after that.</p>
-          </div>
-        </details>
-        <details id="warehouse-day">
-          <summary>What do we do when a batch arrives?</summary>
-          <div class="details-body">
-            <p>You find it on <strong>Home</strong> and under <strong>Batches</strong>. If a client sends automatically, new orders join the same batch until you download it or the day ends. Download it, pack it, and mark it as shipped. You can mark a whole batch or single orders, add tracking numbers by hand, or upload them as a CSV.</p>
-          </div>
-        </details>
-        <details id="warehouse-incoming">
-          <summary>Can we see orders before they are sent to us?</summary>
-          <div class="details-body">
-            <p>Yes. Open <strong>Orders</strong>, then <strong>Coming in</strong>. New orders from your clients’ stores show up there on their own once they are ready. You see the client, the products, the quantity, and the country.</p>
-            <p>An order that needs a review does not show. It appears once your client has fixed it. Names and addresses come with the batch.</p>
-          </div>
-        </details>
-        <details id="warehouse-problem">
-          <summary>What if something is wrong with an order?</summary>
-          <div class="details-body">
-            <p>Press the three dots next to it and choose <strong>Report a problem</strong>. It goes back to the client, and returns to you when they fix it.</p>
-          </div>
-        </details>
-        <details id="warehouse-agent">
-          <summary>What can Ops Agent do for a warehouse?</summary>
-          <div class="details-body">
-            <p>Open <strong>Ops Agent</strong> and write what you need. It can:</p>
-            <ul>
-              <li>find and count orders and batches, for example “What do we have to ship to Germany?”</li>
-              <li>mark orders or a whole batch as shipped, and undo it</li>
-              <li>add tracking numbers from a file you attach, a CSV or an Excel file</li>
-              <li>send an order with a problem back to the client</li>
-              <li>copy the format of a file from your system, see <a href="#warehouse-format">the import format</a></li>
-            </ul>
-            <p>Changes to orders and to the import format show on a card first, and nothing happens until you approve it. On the <strong>Import format</strong> page the changes appear in the form instead, and count after you press <strong>Save format</strong>. Things you ask it to remember are saved at once.</p>
-            <p>It sees what your warehouse sees: the orders sent to you and the ones coming in. It never sees prices, payment status, or a client’s shops. It cannot invite clients or change your plan or team.</p>
-            <p>What you ask it to remember counts in all your own Ops Agent chats. Colleagues have their own. See and remove it under <strong>Settings</strong>, <strong>Ops Agent</strong>.</p>
-          </div>
-        </details>
-        <details id="warehouse-numbers">
-          <summary>Where do I see how much we ship?</summary>
-          <div class="details-body">
-            <p>Under <strong>Analytics</strong>. It shows orders per day, by client, country, and product, and how long shipping takes.</p>
-          </div>
-        </details>
-        <details id="warehouse-access">
-          <summary>What can a warehouse see?</summary>
-          <div class="details-body">
-            <p>For orders sent to it: name, contact details, address, products, and quantities. For ready orders that are still waiting to go to it: only the products, quantities, country, and order date. It cannot see prices, orders that need a review, orders for other warehouses, or the client’s shops and payment accounts.</p>
-            <p>Either side can disconnect at any time. The warehouse then no longer sees that client’s orders.</p>
-          </div>
-        </details>
-        <details id="seller-warehouse">
-          <summary>I am a seller. How do I connect to my warehouse?</summary>
-          <div class="details-body">
-            <p>Ask your warehouse to invite you and press <strong>Accept invitation</strong> in the email. Create your account there, or sign in if you have one. That is all, you are connected.</p>
-            <p>You can connect to several warehouses. If you already have one, it keeps its orders. See <a href="#many-warehouses">using more than one warehouse</a>. Nothing is sent until you press <strong>Send</strong> or turn on automatic sending.</p>
-            <p>To send automatically, open your warehouse under <strong>Warehouses</strong> and tick <strong>Send ready orders automatically</strong>. Orders that are ready then go out within minutes. Orders that need a review wait for you. If you undo a batch, automatic sending turns off.</p>
-            <p>After each batch you see when it was picked up, how many orders shipped, and their tracking numbers.</p>
-          </div>
-        </details>
-      </section>
-
       <section id="faq">
-        <h2>Account and help</h2>
+        <h2>Plans and account</h2>
+        <p>Your plan and your sign-in are under <strong>Settings</strong> in your dashboard.</p>
         <details id="price">
           <summary>How much does it cost?</summary>
           <div class="details-body">
@@ -787,44 +906,44 @@
             <p>See <a href="/pricing">pricing</a>. To start one, press <strong>Choose Business</strong> or <strong>Choose Scale</strong> on that page and sign in. The payment page opens right after. Your plan, what you used, and what this month costs so far are under <strong>Settings</strong>, <strong>Plan</strong>. Warehouses find it on their own Settings page.</p>
           </div>
         </details>
-        <details id="switch-plan">
-          <summary>How do I switch or cancel my plan?</summary>
+        <details id="limits">
+          <summary>What happens when I reach a limit?</summary>
           <div class="details-body">
-            <p>Open <strong>Settings</strong>, <strong>Plan</strong> and press the plan you want, such as <strong>Switch to Scale</strong> or <strong>Switch to Free</strong>. The next page shows what it costs, and nothing changes until you confirm.</p>
-            <ul>
-              <li><strong>A larger plan</strong> starts right away. You pay the difference for the rest of the month.</li>
-              <li><strong>A smaller plan or Free</strong> starts when the month you paid for ends. Until then you keep everything. If you change your mind, press <strong>Keep Scale</strong> or <strong>Keep Business</strong>.</li>
-              <li><strong>If you have free access</strong> from us or your warehouse, you can still choose a paid plan. When you cancel it, your free access comes back.</li>
-            </ul>
-            <p>Orders over your allowance are still charged on the 3rd of the next month. In the month you move from Scale to Business, the 10,000 orders of Scale count.</p>
-            <p>Warehouses cancel Partner under <strong>Invoices and payment</strong> on their Settings page. To move between Partner and Partner Enterprise, <a href="/enterprise">write to us</a>.</p>
+            <p>On the free plan you can send 50 orders a month. New orders still come in, and the oldest go out first. The rest wait until the next month or until you choose Business. Orders to a warehouse with a Partner plan always go out. A paid plan never stops your orders.</p>
+            <p>Ops Agent answers 100 messages a month for free, and 1,000 on Business. On Scale we agree on the number with you. If a payment fails, your plan keeps working while the card is tried again.</p>
           </div>
         </details>
         <details id="extra-orders">
-          <summary>Who pays for an order, the seller or the warehouse?</summary>
+          <summary>Who pays for an order, me or my warehouse?</summary>
           <div class="details-body">
             <p>Every order is paid once, by whoever it is sent to.</p>
             <ul>
               <li><strong>To a connected warehouse with a Partner plan:</strong> the warehouse pays. The seller pays nothing and can send as many as they like.</li>
               <li><strong>To a connected warehouse without a plan:</strong> it cannot receive orders in Omnifill yet. The seller downloads the file and sends it, and it counts on the seller’s own plan.</li>
-              <li><strong>Anywhere else</strong>, such as a file, an email, SFTP or ShipBob: it counts on the seller’s own plan.</li>
+              <li><strong>Anywhere else</strong>, such as a file, an email or SFTP: it counts on the seller’s own plan.</li>
               <li><strong>Split between warehouses:</strong> each connected warehouse counts the part it gets. Parts that go anywhere else count as one order for the seller.</li>
             </ul>
             <p>An order counts in the month it is first sent, and only once, even if you edit it or send it again. Orders you never send do not count. If you undo a batch, its orders do not count either. An order that is refunded after it was sent still counts.</p>
             <p>Sellers see who pays under <strong>Settings</strong>, <strong>Plan</strong>. Extra orders are charged on the 3rd of the next month, on a separate invoice.</p>
           </div>
         </details>
+        <details id="switch-plan">
+          <summary>How do I switch or cancel my plan?</summary>
+          <div class="details-body">
+            <p>Open <strong>Settings</strong>, <strong>Plan</strong> and press <strong>Switch</strong> under the plan you want. The next page shows what it costs, and nothing changes until you confirm.</p>
+            <ul>
+              <li><strong>A larger plan</strong> starts right away. You pay the difference for the rest of the month.</li>
+              <li><strong>A smaller plan or Free</strong> starts when the month you paid for ends. Until then you keep everything. If you change your mind, press <strong>Keep Scale</strong> or <strong>Keep Business</strong>.</li>
+              <li><strong>If you have free access</strong> from us or your warehouse, you can still choose a paid plan. When you cancel it, your free access comes back.</li>
+            </ul>
+            <p>Orders over your allowance are still charged on the 3rd of the next month. In the month you move from Scale to Business, the 10,000 orders of Scale count.</p>
+            <p>Warehouses cancel Partner under <strong>Settings</strong>, <strong>Plan</strong>, <strong>Invoices and payment</strong>. To move between Partner and Partner Enterprise, <a href="/enterprise">write to us</a>.</p>
+          </div>
+        </details>
         <details id="warehouse-plan-ends">
           <summary>What happens when my warehouse stops its plan?</summary>
           <div class="details-body">
             <p>You get an email with a date. Until then, 14 days after the plan ends, nothing changes. After that the warehouse cannot receive new orders in Omnifill. You can still download the file under <strong>Warehouses</strong> and send it yourself. Those orders count on your own plan. You keep all your orders.</p>
-          </div>
-        </details>
-        <details id="limits">
-          <summary>What happens when I reach a limit?</summary>
-          <div class="details-body">
-            <p>On the free plan you can send 50 orders a month. New orders still come in, and the oldest go out first. The rest wait until the next month or until you choose Business. Orders to a warehouse with a Partner plan always go out. A paid plan never stops your orders.</p>
-            <p>The Ops Agent answers 100 messages a month for free, and 1,000 on Business. On Scale we agree on the number with you. If a payment fails, your plan keeps working while the card is tried again.</p>
           </div>
         </details>
         <details id="two-factor">
@@ -847,11 +966,85 @@
         </details>
       </section>
 
+      <section id="partner-portal">
+        <h2>Warehouse Partnerships</h2>
+        <p>Warehouses have their own Omnifill at <a href="https://partner.omnifill.net">partner.omnifill.net</a>. Clients send you batches there, and you tell them what shipped.</p>
+        <details id="warehouse-start">
+          <summary>How do we get started?</summary>
+          <div class="details-body">
+            <ol>
+              <li>Create an account at <a href="https://partner.omnifill.net/?onboarding=warehouse">partner.omnifill.net</a> and name your warehouse. Your workspace opens right away.</li>
+              <li>Open <strong>Import format</strong> and upload a file you import today. <a href="#warehouse-format">Ops Agent copies its format</a>, and every client’s batch then comes like that.</li>
+              <li>Under <strong>Clients</strong>, press <strong>Invite a client</strong>. You see the email before it goes out and can add a message. They accept from that email and are connected to you. No answer? Use <strong>Send the invite again</strong> in the three dots next to them.</li>
+            </ol>
+            <p>Add colleagues under <strong>Settings</strong>, <strong>Workspace</strong>. They create an Omnifill account with their own email first.</p>
+            <p>Add your logo under <strong>Settings</strong> too. Use only the symbol, without the name. A white background is removed for you. Clients see it next to your name on their orders and warehouses, and when they accept your invite. PNG, JPG, WebP, and SVG files work.</p>
+          </div>
+        </details>
+        <details id="warehouse-format">
+          <summary>How do we get batches in the format of our system?</summary>
+          <div class="details-body">
+            <p>Open <strong>Import format</strong> and press <strong>Copy from file</strong>. Choose a file your system imports today, as CSV or Excel (.xlsx). Ops Agent copies the column names, their order, the separator, the date style, and texts that are the same in every row, such as a sender code. You see your file next to an example from Omnifill, and nothing changes until you press <strong>Save format</strong>.</p>
+            <p>You can also tell it what you want in the chat beside the format, for example “Use semicolons” or “Rename City to Ort”. Or change the columns by hand: drag a row by the dots on its left to move it.</p>
+            <p>Omnifill writes a CSV with the column names on top and one row for each product of an order. It cannot join two fields in one column. A column it has no information for, such as the weight, stays empty.</p>
+            <p>Only an owner or admin of the workspace can change the format. It counts for every download after that.</p>
+          </div>
+        </details>
+        <details id="warehouse-day">
+          <summary>What do we do when a batch arrives?</summary>
+          <div class="details-body">
+            <p>You find it on <strong>Home</strong> and under <strong>Batches</strong>. If a client sends automatically, new orders join the same batch until you download it or the day ends. Download it, pack it, and mark it as shipped. You can mark a whole batch or single orders, add tracking numbers by hand, or upload them as an Excel or CSV file.</p>
+          </div>
+        </details>
+        <details id="warehouse-problem">
+          <summary>What if something is wrong with an order?</summary>
+          <div class="details-body">
+            <p>Press the three dots next to it and choose <strong>Report a problem</strong>. It goes back to the client, and returns to you when they fix it.</p>
+          </div>
+        </details>
+        <details id="warehouse-incoming">
+          <summary>Can we see orders before they are sent to us?</summary>
+          <div class="details-body">
+            <p>Yes. Open <strong>Orders</strong>, then <strong>Coming in</strong>. New orders from your clients’ stores show up there on their own once they are ready. You see the client, the products, the quantity, and the country.</p>
+            <p>An order that needs a fix does not show. It appears once your client has fixed it. Names and addresses come with the batch.</p>
+          </div>
+        </details>
+        <details id="warehouse-access">
+          <summary>What can a warehouse see?</summary>
+          <div class="details-body">
+            <p>For orders sent to it: name, contact details, address, products, and quantities. For ready orders that are still waiting to go to it: only the products, quantities, country, and order date. It cannot see prices, orders that need a fix, orders for other warehouses, or the client’s shops and payment accounts.</p>
+            <p>Either side can disconnect at any time. The warehouse then no longer sees that client’s orders.</p>
+          </div>
+        </details>
+        <details id="warehouse-numbers">
+          <summary>Where do we see how much we ship?</summary>
+          <div class="details-body">
+            <p>Under <strong>Analytics</strong>. It shows orders per day, by client, country, and product, and how long shipping takes.</p>
+          </div>
+        </details>
+        <details id="warehouse-agent">
+          <summary>What can Ops Agent do for us?</summary>
+          <div class="details-body">
+            <p>Open <strong>Ops Agent</strong> and write what you need. It can:</p>
+            <ul>
+              <li>find and count orders and batches, for example “What do we have to ship to Germany?”</li>
+              <li>mark orders or a whole batch as shipped, and undo it</li>
+              <li>add tracking numbers from a file you attach, a CSV or an Excel file</li>
+              <li>send an order with a problem back to the client</li>
+              <li>copy the format of a file from your system, see <a href="#warehouse-format">the import format</a></li>
+            </ul>
+            <p>Changes to orders and to the import format show on a card first, and nothing happens until you approve it. On the <strong>Import format</strong> page the changes appear in the form instead, and count after you press <strong>Save format</strong>. Things you ask it to remember are saved at once.</p>
+            <p>It sees what your warehouse sees: the orders sent to you and the ones coming in. It never sees prices, payment status, or a client’s shops. It cannot invite clients or change your plan or team.</p>
+            <p>What you ask it to remember counts in all your own Ops Agent chats. Colleagues have their own. See and remove it under <strong>Settings</strong>, <strong>Ops Agent</strong>.</p>
+          </div>
+        </details>
+      </section>
+
       <section id="api">
         <h2>For developers</h2>
         <p>You do not need any of this to use Omnifill. It is here if you want to connect your own site, script, or AI app.</p>
         <details id="mcp">
-          <summary>Connect Claude or another AI app</summary>
+          <summary>How do I connect Claude or another AI app?</summary>
           <div class="details-body">
             <p>Add this address in any app that supports MCP, then sign in:</p>
             <pre><code>https://dashboard.omnifill.net/api/mcp</code></pre>
@@ -859,7 +1052,7 @@
           </div>
         </details>
         <details id="api-keys">
-          <summary>Get an API key</summary>
+          <summary>How do I get an API key?</summary>
           <div class="details-body">
             <p>Create one under <strong>Settings</strong>, <strong>API</strong>. Copy it right away, because it is shown only once. Send it with each request:</p>
             <pre><code>Authorization: Bearer your-api-key</code></pre>
@@ -867,7 +1060,7 @@
           </div>
         </details>
         <details id="stock-api">
-          <summary>Show live stock on your site</summary>
+          <summary>How do I show live stock on my site?</summary>
           <div class="details-body">
             <pre><code>curl "https://dashboard.omnifill.net/api/products/stock" \
   -H "Authorization: Bearer your-api-key"</code></pre>
@@ -875,7 +1068,7 @@
           </div>
         </details>
         <details id="email-api">
-          <summary>Check if someone bought from you</summary>
+          <summary>How do I check if someone bought from me?</summary>
           <div class="details-body">
             <pre><code>curl "https://dashboard.omnifill.net/api/validate-email?email=name%40example.com" \
   -H "Authorization: Bearer your-api-key"</code></pre>
@@ -888,7 +1081,7 @@
           </div>
         </details>
         <details id="endpoints">
-          <summary>All endpoints</summary>
+          <summary>Which endpoints are there?</summary>
           <div class="details-body">
             <p>All of these are on <code>https://dashboard.omnifill.net</code>. A session means you signed in with email and password first.</p>
             <div class="table-scroll">
@@ -934,13 +1127,76 @@
     window.addEventListener('resize', markCurrent);
     markCurrent();
 
+    // On a computer the questions sit on the left and the chosen answer beside them.
+    const wide = window.matchMedia('(min-width: 1100px)');
+    const groups = sections.map(section => {
+      const items = Array.from(section.querySelectorAll(':scope > details'));
+      const icon = document.querySelector(`aside a[href="#${section.id}"] svg`);
+      if (icon) section.querySelector('h2').prepend(icon.cloneNode(true));
+      const box = document.createElement('div');
+      box.className = 'qa';
+      items[0].before(box);
+      box.append(...items);
+      for (const item of items) {
+        const body = item.querySelector('.details-body');
+        const title = document.createElement('h3');
+        title.className = 'answer-title';
+        title.textContent = item.querySelector('summary').textContent;
+        body.prepend(title);
+        if (icon) {
+          const mark = icon.cloneNode(true);
+          mark.setAttribute('class', 'panel-mark');
+          body.append(mark);
+        }
+        item.addEventListener('toggle', () => {
+          if (!wide.matches) return;
+          if (item.open) items.forEach(other => { if (other !== item) other.open = false; });
+          fit(box);
+        });
+        item.querySelector('summary').addEventListener('click', event => {
+          if (wide.matches && item.open) event.preventDefault();
+        });
+      }
+      return { box, items };
+    });
+    function fit(box) {
+      const body = box.querySelector('details[open] > .details-body');
+      if (!body) return;
+      box.style.removeProperty('--qa-height');
+      box.style.setProperty('--qa-height', `${body.offsetHeight}px`);
+      // The large symbol only shows where the answer leaves room for it.
+      const mark = body.querySelector('.panel-mark');
+      const last = mark?.previousElementSibling;
+      if (last) mark.classList.toggle('is-tight', body.clientHeight - last.offsetTop - last.offsetHeight < 190);
+    }
+    function arrange() {
+      for (const { box, items } of groups) {
+        if (wide.matches) {
+          const open = items.find(item => item.open) || items[0];
+          items.forEach(item => { item.open = item === open; });
+          fit(box);
+        } else {
+          box.style.removeProperty('--qa-height');
+        }
+      }
+    }
+    wide.addEventListener('change', () => {
+      if (!wide.matches) groups.forEach(({ items }) => items.forEach(item => { item.open = false; }));
+      arrange();
+    });
+    window.addEventListener('resize', () => { if (wide.matches) groups.forEach(({ box }) => fit(box)); });
+    document.fonts?.ready.then(arrange);
+    arrange();
+
     // A link to a closed answer opens it.
     function openLinked(hash) {
       let target = null;
       try { target = document.getElementById(decodeURIComponent(hash.slice(1))); } catch {}
-      if (target?.tagName !== 'DETAILS') return;
-      target.open = true;
-      target.scrollIntoView();
+      const item = target?.closest('details');
+      if (!item) return;
+      item.open = true;
+      if (wide.matches) item.closest('.qa').querySelectorAll('details').forEach(other => { other.open = other === item; });
+      (wide.matches && target === item ? target.closest('section') : target).scrollIntoView();
     }
     window.addEventListener('hashchange', () => openLinked(location.hash));
     document.addEventListener('click', event => {

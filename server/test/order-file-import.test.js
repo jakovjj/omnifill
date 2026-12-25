@@ -26,6 +26,8 @@ test('rows with one order number become one order, and refunds keep their status
   assert.equal(orders[0].amount, '1098.50');
   assert.equal(orders[0].currency, 'EUR');
   assert.equal(orders[0].addressLine1, 'Example 77; floor 9');
+  assert.equal(orders[0].company, null);
+  assert.equal(run('Name,Firm,Item,S\nAna Test,Harbor Games,Box,paid', { columns: { full_name: 'Name', company: 'Firm', product: 'Item', status: 'S' } }).orders[0].company, 'Harbor Games');
   assert.deepEqual([orders[1].firstName, orders[1].lastName, orders[1].status], ['Ben', 'Van Test', 'Refunded']);
   assert.equal(summary.rowsWithoutOrder, 0);
 });
@@ -136,4 +138,22 @@ test('a price column that was not matched stops the import', () => {
   assert.throws(() => run(text, { columns }), /"Paid EUR" looks like one/);
   assert.equal(run(text, { columns, without_prices: true }).orders[0].amount, null);
   assert.equal(run('Name,Item,S\nA B,Box,paid', { columns }).summary.ordersWithoutPrice, 1);
+});
+
+test('an Etsy file keeps its options, dates and source, whatever the model calls it', () => {
+  const text = [
+    'Sale Date,Item Name,Quantity,Price,Currency,Date Paid,Date Shipped,Ship Name,Ship Address1,Ship City,Ship Zipcode,Ship Country,Order ID,Variations',
+    '03/04/26,Test Mug &quot;Big&quot;,2,10.00,EUR,03/04/2026,,Ana Test,Sampleroad 947,Zagreb,10000,Croatia,1,Color:Red',
+    '03/05/26,Test Card,1,5.00,EUR,03/05/2026,03/06/2026,Ben Test,Example 2,Split,21000,Croatia,2,',
+  ].join('\n');
+  const columns = { order_number: 'Order ID', full_name: 'Ship Name', address_line1: 'Ship Address1', city: 'Ship City', postal_code: 'Ship Zipcode', country: 'Ship Country', product: 'Item Name', quantity: 'Quantity', item_price: 'Price', currency: 'Currency', date: 'Sale Date' };
+  const { orders } = ordersFromFile(file(text), { columns }, { normalizeStatus: value => ({ canonical: value, known: true }), isStated: () => false });
+  assert.deepEqual(orders.map(order => [order.source_id, order.source, order.date, order.status, order.items[0].raw_name]), [
+    ['etsy-1', 'etsy', '2026-03-04', 'paid', 'Test Mug "Big" (Color:Red)'],
+    ['etsy-2', 'etsy', '2026-03-05', 'fulfilled', 'Test Card'],
+  ]);
+});
+
+test('the Etsy file without item names is refused with the way to the right one', () => {
+  assert.throws(() => run('Sale Date,Order ID,Ship Name,Ship Zipcode\n03/04/26,1,Ana Test,10000', { columns: { full_name: 'Ship Name' } }), /Order Items/);
 });

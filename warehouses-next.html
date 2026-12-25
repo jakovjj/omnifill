@@ -6,7 +6,7 @@
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://omnifill.net/warehouses">
   <title>Warehouse Partnerships | Omnifill</title>
-  <meta name="description" content="See your clients’ orders come in live from their stores, checked and in the format your warehouse system imports. Sending them to you can be fully automatic.">
+  <meta name="description" content="Orders come from your clients’ stores on their own, already checked, in the file your warehouse system imports. One plan covers all your clients.">
   <script defer fetchpriority="low" src="/assets/cookie-consent.js?v=20261223-icons2"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png">
@@ -14,357 +14,624 @@
   <link rel="preload" as="image" href="/assets/stock/warehouse_2-1800.webp" fetchpriority="high">
   <script defer src="/assets/public-site-home.js?v=20261223-icons2"></script>
   <style>
+    /* Only the answers and the email address can be selected; drawings cannot be dragged out */
+    body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; } .wh-slip, a[href^="mailto:"] { -webkit-user-select: text; user-select: text; } img, svg, canvas { -webkit-user-drag: none; } canvas { pointer-events: none; }
     html { scroll-behavior: smooth; }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: 'Inter', sans-serif; background: #F8F9FA; color: #111827; -webkit-font-smoothing: antialiased; }
     svg { flex: 0 0 auto; }
     :focus-visible { outline: 3px solid #9CC8F7; outline-offset: 3px; }
-
-    .wh-hero { position: relative; isolation: isolate; overflow: hidden; color: #FFFFFF; background: #06111F; min-height: min(700px, calc(100svh - 40px)); display: flex; align-items: center; padding: 140px max(24px, calc((100vw - 1120px) / 2)) 90px; }
-    .wh-hero::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, rgba(3,10,24,0.93) 0%, rgba(3,10,24,0.72) 46%, rgba(3,10,24,0.12) 100%), linear-gradient(180deg, #06111F 0%, rgba(6,17,31,0) 24%); }
-    .wh-slide { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 46%; animation: whFade 18s ease-in-out infinite; }
-    .wh-slide + .wh-slide { object-position: center; animation-delay: -9s; }
-    @keyframes whFade { 0%, 44% { opacity: 1; } 52%, 92% { opacity: 0; } 100% { opacity: 1; } }
-    .wh-hero-text { position: relative; z-index: 2; max-width: 680px; }
-    .wh-name { display: flex; align-items: center; gap: 10px; color: #8CC4FF; font-size: 19px; font-weight: 800; margin-bottom: 20px; }
-    .wh-hero h1 { font-size: clamp(min(42px, 10vw), 5.4vw, 70px); line-height: 1.05; font-weight: 900; letter-spacing: -0.03em; margin-bottom: 24px; }
-    .wh-hero h1 span { display: block; width: max-content; max-width: 100%; padding-bottom: 0.08em; background: linear-gradient(90deg, #FFFFFF, #8CC8FF 40%, #94EE83 80%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-    .wh-hero p { color: rgba(239,246,255,0.9); font-size: 19px; line-height: 1.6; max-width: 560px; margin-bottom: 34px; text-wrap: pretty; }
-    .wh-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 26px; }
-    .wh-glass { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 15px 26px; border-radius: 8px; color: #FFFFFF; background: rgba(0,111,221,0.32); border: 1.5px solid rgba(96,178,255,0.8); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); font-size: 16px; font-weight: 800; text-decoration: none; transition: background 0.2s ease; }
-    .wh-glass:hover { background: rgba(0,111,221,0.56); }
-    .wh-plain { color: #FFFFFF; font-size: 16px; font-weight: 700; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; padding: 12px 0; }
-
-    .wh-page { position: relative; overflow: hidden; }
-    .wh-orb { position: absolute; border-radius: 50%; pointer-events: none; animation: whDrift 40s ease-in-out infinite alternate; }
-    .is-g { background: rgba(115,208,75,0.12); } .is-b { background: rgba(0,111,221,0.09); }
-    @keyframes whDrift { to { transform: translate3d(26px,-30px,0); } }
-    .wh-wrap { position: relative; width: min(1120px, calc(100vw - 40px)); margin: 0 auto; }
-    .wh-section { padding-top: 104px; }
-    h2 { font-size: clamp(28px, 3vw, 38px); line-height: 1.15; font-weight: 900; letter-spacing: -0.025em; text-wrap: balance; }
+    /* One width for the whole page, hero included */
+    .wh-wrap { position: relative; width: min(1360px, calc(100vw - 80px)); margin: 0 auto; }
+    .wh-button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 58px; padding: 14px 22px; border-radius: 6px; background: #006FDD; color: #FFFFFF; font-size: 17px; font-weight: 800; text-decoration: none; white-space: nowrap; transition: background 0.2s ease; }
+    .wh-button:hover { background: #005BB5; }
+    .wh-button.is-light { background: #FFFFFF; color: #06111F; } .wh-button.is-light:hover { background: #DCEBFB; }
+    h2 { font-size: clamp(30px, 3.1vw, 44px); line-height: 1.12; font-weight: 900; letter-spacing: -0.028em; text-wrap: balance; }
     h2 span { color: #006FDD; }
-    .wh-center { text-align: center; }
-    .wh-center + p { text-align: center; color: #4B5563; font-size: 17px; line-height: 1.6; margin: 14px auto 0; max-width: 620px; text-wrap: balance; }
-    .wh-card { background: #FFFFFF; border: 1px solid #E5EAF2; border-radius: 20px; box-shadow: 0 24px 60px rgba(15,23,42,0.07); margin-top: 40px; }
-
-
-    .wh-more { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 34px 40px; margin-top: 42px; }
-    .wh-more h3 { display: flex; align-items: center; gap: 11px; font-size: 17px; font-weight: 800; }
-    .wh-more svg { color: #006FDD; }
-    .wh-more p { color: #4B5563; font-size: 15.5px; line-height: 1.6; margin-top: 8px; }
-
-
-    .wh-faq { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 60px; }
-    .wh-faq details { border-bottom: 1px solid #E5E7EB; }
-    .wh-faq summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 0; font-size: 17px; font-weight: 800; }
-    .wh-faq details:first-child summary { padding-top: 8px; }
-    .wh-faq summary::-webkit-details-marker { display: none; }
-    .wh-faq summary svg { color: #006FDD; transition: transform 0.25s ease; }
-    .wh-faq details[open] summary svg { transform: rotate(45deg); }
-    .wh-faq p { color: #4B5563; font-size: 16px; line-height: 1.65; padding: 0 40px 20px 0; }
-    .wh-faq a, .wh-note a { color: #006FDD; font-weight: 700; }
-
-
-    .wh-more { gap: 34px 48px; }
-
-    /* Every order, what the check found, and whether it reaches the warehouse */
-    .wh-check { padding: 12px 34px 14px; }
-    .wh-line { display: grid; grid-template-columns: 44px minmax(0, 0.95fr) minmax(0, 1.25fr) 176px; gap: 18px; align-items: center; min-height: 84px; padding: 15px 0; border-top: 1px solid #EEF1F5; font-size: 16px; line-height: 1.45; }
-    .wh-line.is-head { min-height: 0; padding: 18px 0 14px; border: 0; color: #6B7280; font-size: 15px; font-weight: 700; }
-    .wh-line img { width: 40px; height: 40px; object-fit: contain; }
-    .wh-line b { display: block; font-weight: 800; }
-    .wh-line small { display: block; color: #6B7280; font-size: 14.5px; margin-top: 2px; }
-    .wh-found b { color: #B45309; } .wh-found.ok b { color: #111827; }
-    .wh-out { display: flex; align-items: center; gap: 9px; font-weight: 800; color: #2F7D1B; }
-    .wh-out.no { color: #6B7280; font-weight: 700; }
-    .wh-line > * { transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.16,1,0.3,1); }
-    .can-move .wh-line:not(.is-head) > * { opacity: 0; transform: translate3d(-14px,0,0); }
-    .can-move.is-shown .wh-line:not(.is-head) > * { opacity: 1; transform: none; transition-delay: calc(var(--n) * 260ms); }
-    .can-move.is-shown .wh-line .wh-found { transition-delay: calc(var(--n) * 260ms + 240ms); }
-    .can-move.is-shown .wh-line .wh-out { transition-delay: calc(var(--n) * 260ms + 480ms); }
-
-    /* Orders moving from the stores to the warehouse */
-    .wh-live { position: relative; display: grid; grid-template-columns: 208px minmax(150px, 1fr) minmax(0, 600px); align-items: center; margin-top: 52px; }
-    .wh-wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-    .wh-wires path { fill: none; stroke: #C5DAF1; stroke-width: 2; }
-    .wh-shops { display: grid; gap: 26px; }
-    .wh-shop { display: flex; align-items: center; gap: 13px; font-size: 15.5px; }
-    .wh-shop { flex-direction: row-reverse; justify-content: flex-start; text-align: right; }
-    .wh-shop b { font-weight: 800; }
-    .wh-shop i, .wh-hub i { position: relative; z-index: 1; display: grid; place-items: center; flex: 0 0 auto; border-radius: 50%; background: #FFFFFF; border: 1px solid #E1E8F1; box-shadow: 0 10px 26px rgba(15,23,42,0.08); }
-    .wh-shop i { width: 66px; height: 66px; } .wh-shop img { width: 34px; height: 34px; object-fit: contain; }
-    .wh-hub { position: relative; justify-self: center; }
-    .wh-hub i { width: 96px; height: 96px; } .wh-hub img { width: 68px; height: 68px; object-fit: contain; }
-    .wh-stop { position: absolute; top: calc(100% + 14px); left: 50%; width: 170px; margin-left: -85px; text-align: center; color: #B45309; font-size: 14.5px; font-weight: 700; line-height: 1.4; opacity: 0; transition: opacity 0.3s ease; }
-    .wh-stop.is-on { opacity: 1; }
-    .wh-screen { position: relative; z-index: 1; background: #FFFFFF; border: 1px solid #E1E8F1; border-radius: 18px; box-shadow: 0 24px 60px rgba(15,23,42,0.09); overflow: hidden; }
-    .wh-screen-head { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 20px 24px 17px; border-bottom: 1px solid #E5EAF2; color: #4B5563; font-size: 15px; }
-    .wh-screen-head b { color: #111827; font-size: 19px; font-weight: 800; letter-spacing: -0.01em; }
-    .wh-screen-head strong { color: #111827; font-weight: 800; font-variant-numeric: tabular-nums; }
-    .wh-rows { height: 370px; overflow: hidden; }
-    .wh-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) 128px 126px; gap: 14px; align-items: center; height: 74px; padding: 0 24px; border-bottom: 1px solid #EEF1F5; font-size: 15px; background: #FFFFFF; }
-    .wh-row img { width: 28px; height: 28px; border-radius: 50%; }
-    .wh-row b, .wh-row small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .wh-row b { font-weight: 800; } .wh-row small { color: #6B7280; font-size: 14px; margin-top: 2px; }
-    .wh-row em { display: flex; align-items: center; justify-content: flex-end; gap: 7px; font-style: normal; font-weight: 700; color: #006FDD; white-space: nowrap; }
-    .wh-row em svg { width: 17px; height: 17px; }
-    .wh-row em.is-in { color: #2F7D1B; }
-
-    /* Three steps on one line */
-    .wh-steps { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 44px; margin-top: 48px; }
-    .wh-steps li { position: relative; padding-top: 38px; }
-    .wh-steps li::after { content: ""; position: absolute; top: 0; left: 0; width: 18px; height: 18px; border-radius: 50%; background: #006FDD; }
-    .wh-steps li:last-child::after { background: #73D04B; }
-    .wh-steps li:not(:last-child)::before { content: ""; position: absolute; top: 8px; left: 18px; right: -44px; height: 2px; background: #BFD7F2; }
-    .wh-steps h3 { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; }
-    .wh-steps p { color: #4B5563; font-size: 16px; line-height: 1.6; margin-top: 8px; }
-    .wh-stores { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
-    .wh-stores img { width: 34px; height: 34px; object-fit: contain; }
-
     /* Editable import format */
-    .wh-format { padding: 30px 32px 28px; }
-    .wh-scroll { overflow-x: auto; padding: 3px; }
-    .wh-scroll table { width: 100%; border-collapse: collapse; font-size: 14.5px; white-space: nowrap; }
-    .wh-scroll th, .wh-scroll td { text-align: left; border: 1px solid #E5EAF2; }
-    .wh-scroll td { padding: 14px; }
-    .wh-scroll th { background: #EAF3FE; padding: 8px; }
-    .wh-scroll input { width: 100%; min-width: 104px; min-height: 40px; padding: 0 10px; border: 1px solid #BCD8F7; border-radius: 7px; background: #FFFFFF; color: #0A4C94; font: 800 14.5px Inter, sans-serif; }
+    .wh-scroll { position: relative; overflow-x: auto; background: #FFFFFF; border: 1px solid #DCE4EE; border-radius: 8px; }
+    .wh-scroll table { width: 100%; border-collapse: collapse; font-size: 16px; white-space: nowrap; }
+    .wh-scroll th, .wh-scroll td { text-align: left; border-left: 1px solid #E5EAF0; border-top: 1px solid #E5EAF0; }
+    .wh-scroll tr > :first-child { border-left: 0; } .wh-scroll thead th { border-top: 0; }
+    .wh-scroll td { padding: 14px 18px; }
+    .wh-scroll th { background: #EAF3FE; padding: 9px 8px; }
     .wh-moves { display: flex; justify-content: space-between; margin-top: 4px; }
-    .wh-moves button { width: 40px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; color: #006FDD; cursor: pointer; border-radius: 7px; }
+    .wh-moves button { width: 40px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; color: #006FDD; cursor: pointer; border-radius: 6px; }
     .wh-moves button:hover { background: #D3E7FD; } .wh-moves button:disabled { color: #B6C6D8; cursor: default; background: none; }
     .wh-moves .is-back svg { transform: rotate(180deg); }
-    .wh-small { color: #4B5563; font-size: 15px; line-height: 1.5; margin-top: 18px; }
-    .wh-reset { border: 0; background: none; color: #006FDD; font: 700 15px Inter, sans-serif; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; min-height: 36px; margin-left: 6px; }
-
-    .wh-end { padding: 120px 0 128px; text-align: center; }
-    .wh-end h2 { font-size: clamp(32px, 4vw, 50px); }
-    .wh-end p { color: #4B5563; font-size: 18px; line-height: 1.6; margin: 16px auto 28px; max-width: 520px; text-wrap: balance; }
-    .wh-button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 15px 28px; border-radius: 8px; background: #006FDD; color: #FFFFFF; font-size: 16px; font-weight: 800; text-decoration: none; }
-    .wh-button:hover { background: #005BB5; }
-
-    @media (max-width: 900px) {
-      .wh-faq { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-      .wh-live { grid-template-columns: minmax(0, 1fr); gap: 46px; margin-top: 36px; }
-      .wh-shops { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: end; }
-      .wh-shop { flex-direction: column-reverse; text-align: center; font-size: 14px; line-height: 1.25; gap: 8px; }
-      .wh-shop { justify-content: flex-end; }
-      .wh-shop i { width: 58px; height: 58px; } .wh-shop img { width: 30px; height: 30px; }
-      .wh-hub i { width: 80px; height: 80px; } .wh-hub img { width: 56px; height: 56px; }
-      .wh-stop { top: 50%; left: calc(100% + 14px); width: 130px; margin: -20px 0 0; text-align: left; font-size: 14px; }
-      .wh-line { grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1fr); gap: 6px 14px; }
-      .wh-line .wh-out { grid-column: 2 / -1; }
-      .wh-line.is-head { display: none; }
-      .wh-line.is-head + .wh-line { border-top: 0; }
+    .wh-reset { border: 0; background: none; color: #006FDD; font: 700 18px Inter, sans-serif; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+    /* Ops Agent */
+    .wh-two { display: grid; grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr); gap: 64px; align-items: center; }
+    .wh-bot { display: flex; align-items: center; gap: 18px; margin-bottom: 16px; } .wh-bot h2 { margin: 0; } .wh-bot img { width: 92px; height: 92px; }
+    .wh-asks { display: grid; }
+    .wh-asks button { min-height: 54px; padding: 12px 0 12px 18px; border: 0; border-left: 3px solid #DCE4EE; background: none; color: #4B5563; font: 600 17px/1.4 Inter, sans-serif; text-align: left; cursor: pointer; }
+    .wh-asks button:hover { color: #006FDD; } .wh-asks button[aria-pressed="true"] { border-left-color: #006FDD; color: #006FDD; font-weight: 800; }
+    .wh-chats { display: grid; background: #FFFFFF; border: 1px solid #DCE4EE; border-radius: 8px; padding: 30px 32px; }
+    .wh-chat { grid-area: 1 / 1; visibility: hidden; opacity: 0; }
+    .wh-chat.is-on { visibility: visible; opacity: 1; transition: opacity 0.3s ease; }
+    .wh-ask { width: fit-content; max-width: 84%; margin: 0 0 22px auto; background: #E3EFFC; border-radius: 8px; padding: 13px 17px; font-size: 17px; font-weight: 600; line-height: 1.45; }
+    .wh-ask small { display: flex; align-items: center; gap: 7px; color: #0A4C94; font-size: 15px; font-weight: 700; margin-top: 6px; }
+    .wh-reply { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; font-size: 17px; line-height: 1.5; } .wh-reply > img { width: 44px; height: 44px; }
+    .wh-reply dl { margin: 12px 0 14px; } .wh-reply dl div { display: flex; justify-content: space-between; gap: 18px; padding: 11px 0; border-top: 1px solid #E5EAF0; font-size: 16px; } .wh-reply dl div:last-child { border-bottom: 1px solid #E5EAF0; }
+    .wh-reply dt { color: #4B5563; } .wh-reply dd { font-weight: 700; text-align: right; }
+    .wh-reply .wh-ok { font-weight: 800; font-size: 16px; }
+    .wh-page { overflow: hidden; }
+    .wh-section { padding: 88px 0; }
+    .wh-name { display: flex; align-items: center; gap: 10px; color: #8CC4FF; font-size: 18px; font-weight: 800; margin-bottom: 18px; }
+    .wh-hero { position: relative; isolation: isolate; overflow: hidden; color: #FFFFFF; background: #06111F; min-height: min(820px, max(640px, 100svh)); display: flex; align-items: center; padding: 110px 0 60px; }
+    #wh-scene { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; }
+    #wh-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .wh-hero-text { max-width: 600px; }
+    .wh-hero h1 { font-size: clamp(40px, 4.4vw, 68px); line-height: 1.05; font-weight: 900; letter-spacing: -0.03em; margin-bottom: 22px; }
+    .wh-hero h1 span { display: block; width: max-content; max-width: 100%; padding-bottom: 0.08em; background: linear-gradient(90deg, #FFFFFF, #8CC8FF 40%, #94EE83 80%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .wh-hero p { color: rgba(239,246,255,0.92); font-size: 20px; line-height: 1.5; max-width: 440px; text-wrap: pretty; }
+    .wh-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 200px)); gap: 14px; margin-top: 30px; }
+    .wh-bar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 18px 40px; margin-bottom: 32px; }
+    .wh-bar p { color: #4B5563; font-size: 18px; }
+    .wh-ok { display: flex; align-items: center; gap: 7px; color: #2F7D1B; }
+    .wh-line { position: relative; background: #DDEBFB; } .wh-line h2 { font-size: clamp(32px, 3.6vw, 52px); }
+    /* The pipeline */
+    .wh-pipe { position: relative; display: grid; grid-template-columns: 250px minmax(0, 1fr) 420px; gap: 0 96px; align-items: stretch; margin-top: 58px; }
+    .wh-part { display: flex; flex-direction: column; } .wh-step { font-size: 19px; font-weight: 800; letter-spacing: -0.01em; color: #0A4C94; margin-bottom: 18px; }
+    .wh-lines-in { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; } .wh-lines-in path { fill: none; stroke: #A9CBEF; stroke-width: 4; stroke-linecap: round; transition: stroke 0.3s ease; } .wh-lines-in path.is-on { stroke: #006FDD; } .wh-lines-in path.is-held { stroke: #A9CBEF; } .wh-lines-in path.is-held.is-on { stroke: #F0A330; }
+    .wh-clients { position: relative; flex: 1; display: grid; gap: 14px; }
+    .wh-client { display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 12px 18px; border-radius: 8px; background: #FFFFFF; font-size: 18px; transition: background 0.3s ease; } .wh-client.is-on { background: #006FDD; color: #FFFFFF; } .wh-client img { width: 38px; height: 38px; border-radius: 8px; object-fit: contain; background: #FFFFFF; padding: 4px; }
+    .wh-check { position: relative; flex: 1; display: flex; flex-direction: column; background: #FFFFFF; color: #111827; border-radius: 10px; overflow: hidden; }
+    .wh-order-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; align-items: baseline; padding: 20px 24px 16px; } .wh-who { font-size: 23px; font-weight: 900; letter-spacing: -0.02em; } .wh-id { color: #4B5563; font-size: 16px; font-weight: 600; } .wh-order-top .wh-what { grid-column: 1 / -1; color: #4B5563; font-size: 17px; max-width: none; }
+    .wh-found { flex: 1; list-style: none; display: grid; } .wh-found li { display: grid; grid-template-columns: 22px 92px minmax(0, 1fr); gap: 12px; align-items: center; min-height: 52px; padding: 8px 24px; border-top: 1px solid #E5EAF0; font-size: 17px; color: #9AA8B8; transition: color 0.2s ease, background 0.2s ease; }
+    .wh-found small { font-size: 16px; } .wh-found span { font-weight: 700; opacity: 0; transition: opacity 0.2s ease; } .wh-found li[class^="is-"] span { opacity: 1; } .wh-found li[class^="is-"] small, .wh-found li[class^="is-"] span { color: #111827; }
+    .wh-found .is-good { color: #3F9A25; } .wh-found .is-fixed { color: #006FDD; background: #EAF3FE; } .wh-found .is-bad { color: #B45309; }
+    .wh-found s { color: #6B7280; font-weight: 600; } .wh-found mark { background: #006FDD; color: #FFFFFF; border-radius: 4px; padding: 2px 7px; }
+    .wh-end { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 10px 24px; background: #F1F5F9; font-size: 18px; } .wh-end svg, .wh-end b { visibility: hidden; } .wh-end svg:nth-child(2), [data-end="held"] .wh-end svg:first-child { display: none; } [data-end="held"] .wh-end svg:nth-child(2) { display: block; }
+    .wh-check:not([data-end=""]) .wh-end svg, .wh-check:not([data-end=""]) .wh-end b { visibility: visible; } [data-end="ready"] .wh-end { background: #73D04B; color: #0E2A05; } [data-end="fixed"] .wh-end { background: #006FDD; color: #FFFFFF; } [data-end="held"] .wh-end { background: #F0A330; color: #2E1B00; }
+    .is-out { gap: 0; } .wh-out { position: relative; background: #FFFFFF; color: #111827; border-radius: 10px; padding: 16px 20px 6px; } .wh-out h4 { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 800; margin-bottom: 10px; color: #0A4C94; } .wh-out.is-held { margin-top: 18px; } .wh-out.is-held h4 svg { color: #E08A00; } .wh-out.is-held li span { color: #B45309; font-weight: 600; }
+    .wh-out:not(.is-held) { flex: 1; }
+    .wh-out ul { list-style: none; overflow: hidden; } .wh-out li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 43px; border-top: 1px solid #E5EAF0; font-size: 16px; white-space: nowrap; } .wh-out i { font-style: normal; color: #4B5563; } .wh-out b { overflow: hidden; text-overflow: ellipsis; } .wh-out li.is-new { animation: wh-in 0.5s ease; }
+    @keyframes wh-in { from { transform: translateY(-43px); background: #D9F5CC; } to { transform: none; background: transparent; } }
+    .wh-box { position: absolute; left: 0; top: 0; width: 38px; height: 38px; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2040%2040%22%3E%3Cpath%20d%3D%22M20%202%2037%2011%2020%2020%203%2011Z%22%20fill%3D%22%23DDB585%22/%3E%3Cpath%20d%3D%22M3%2011%2020%2020V38L3%2029Z%22%20fill%3D%22%23C1935F%22/%3E%3Cpath%20d%3D%22M37%2011%2020%2020V38L37%2029Z%22%20fill%3D%22%23A87A49%22/%3E%3Cpath%20d%3D%22M9.6%207.5%2026.6%2016.5%2030.4%2014.5%2013.4%205.5Z%22%20fill%3D%22%233B9BFF%22/%3E%3C/svg%3E") center / contain no-repeat; opacity: 0; pointer-events: none; } .wh-box.is-on { opacity: 1; }
+    /* What both sides get */
+    .wh-gains { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px; margin: 34px 0 20px; } .wh-gains h3 { font-size: 21px; font-weight: 900; margin-bottom: 8px; } .wh-gains ul { list-style: none; } .wh-gains li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 14px; padding: 15px 0; border-top: 2px solid #2F8AE8; font-size: 17.5px; line-height: 1.42; font-weight: 600; } .wh-gains svg { margin-top: 1px; color: #B8F39F; }
+    .wh-tape { position: absolute; left: 50%; top: 0; bottom: 0; width: 92px; margin-left: -46px; background-color: #EFE4D2; background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2092%20330%22%3E%3Cg%20transform%3D%22translate%2892%29%20rotate%2890%29%22%3E%3Ctext%20x%3D%2222%22%20y%3D%2260%22%20font-family%3D%22Inter%2CArial%2Csans-serif%22%20font-weight%3D%22900%22%20font-size%3D%2242%22%20letter-spacing%3D%22-1.5%22%20fill%3D%22%234FA82C%22%3EOmni%3Ctspan%20fill%3D%22%23006FDD%22%3Efill%3C/tspan%3E%3C/text%3E%3Cpath%20d%3D%22M206%2030h46M196%2045h62M214%2060h38%22%20stroke%3D%22%234FA82C%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M268%2034l18-9%2018%209v22l-18%209-18-9zM268%2034l18%209%2018-9M286%2043v22%22%20fill%3D%22none%22%20stroke%3D%22%23006FDD%22%20stroke-width%3D%224.5%22%20stroke-linejoin%3D%22round%22/%3E%3C/g%3E%3C/svg%3E"); background-size: 92px 330px; background-position: 0 24px; opacity: 0.8; }
+    .is-map > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .is-map > svg { position: absolute; left: 50%; top: 50%; margin: -46px 0 0 -23px; color: #006FDD; } .is-map > b { position: absolute; left: 50%; top: calc(50% + 10px); transform: translateX(-50%); width: max-content; max-width: 92%; background: #FFFFFF; border-radius: 6px; padding: 7px 12px; font-size: 15px; text-align: center; } .is-map > small { position: absolute; right: 0; bottom: 0; background: rgba(255,255,255,0.88); font-size: 12px; padding: 3px 6px; }
+    .is-sent { justify-items: center; gap: 6px; background: #0F72DA; color: #FFFFFF; } .is-sent b { font-size: 23px; font-weight: 800; } .is-sent span { font-size: 18px; font-weight: 600; } .is-sent svg { transform: translateX(-60px); transition: transform 0.9s cubic-bezier(0.16,1,0.3,1) 0.2s; } 
+    /* Screens of the dashboard */
+    .wh-tabs { display: flex; gap: 30px; }
+    .wh-tabs button { display: flex; align-items: center; gap: 9px; min-height: 48px; border: 0; border-bottom: 3px solid transparent; background: none; color: #5B6675; font: 700 18px Inter, sans-serif; cursor: pointer; } .wh-tabs button:hover { color: #111827; } .wh-tabs button[aria-pressed="true"] { color: #006FDD; border-bottom-color: #006FDD; }
+    .wh-shots { display: grid; height: min(800px, 58vw); overflow: hidden; border: 1px solid #DCE4EE; border-bottom: 0; border-radius: 8px 8px 0 0; margin-bottom: -88px; background: #06111F; }
+    .wh-shots picture { grid-area: 1 / 1; opacity: 0; transition: opacity 0.3s ease; } .wh-shots .is-on { opacity: 1; z-index: 1; } .wh-shots img { display: block; width: 100%; height: auto; }
+    /* The strips from the Import format page: name, slanted block, symbol */
+    .wh-head-cell { position: relative; display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: stretch; height: 46px; background: #E6EEF7; border-radius: 6px; overflow: hidden; }
+    .wh-head-cell .wh-kind { display: grid; place-items: center; padding-right: 7px; background: #CBDDF1; color: #0A4C94; clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
+    .wh-head-cell input { width: 100%; border: 0; background: none; color: #06111F; font: 800 16.5px Inter, sans-serif; padding: 0 10px 0 6px; } .wh-head-cell:focus-within { background: #D5E7FB; } .wh-head-cell input:focus { outline: none; }
+    .wh-scroll th { background: #FFFFFF !important; }
+    .wh-scroll th, .wh-scroll td { border-left: 0 !important; }
+    .wh-hint { display: flex; align-items: center; gap: 12px; margin-top: 24px; font-size: 18px; color: #4B5563; }
+    /* The real invitation email, coming out of its envelope */
+    .wh-blue { background: #006FDD; color: #FFFFFF; overflow: hidden; }
+    .wh-invite { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 620px); gap: 70px; align-items: center; }
+    .wh-invite h2 { font-size: clamp(36px, 4vw, 60px); } .wh-invite p { font-size: 20px; line-height: 1.5; margin: 18px 0 30px; max-width: 480px; color: #E4F0FF; }
+    .wh-envelope { position: relative; height: 620px; } .wh-envelope svg { position: absolute; left: 0; width: 100%; height: auto; } .wh-envelope .is-back { bottom: 0; } .wh-envelope .is-front { bottom: 0; }
+    .wh-envelope img { position: absolute; left: 11%; width: 78%; height: auto; top: 250px; border-radius: 8px 8px 0 0; transition: top 0.9s cubic-bezier(0.16,1,0.3,1); } .wh-envelope.is-open img { top: 46px; }
+    .wh-bot { gap: 22px; margin-bottom: 26px; } .wh-bot img { width: 120px; height: 120px; }
+    /* Orders a month, as boxes */
+    .is-plan { background: #EAF2FB; border-top: 0 !important; }
+    .wh-plan { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); gap: 20px; align-items: center; } #wh-pallets { width: 100%; height: 520px; } .is-plan.is-plan { padding: 44px 0; }
+    #wh-orders { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 26px 0 10px; background: linear-gradient(#006FDD, #006FDD) 0 50% / var(--fill, 30%) 8px no-repeat, linear-gradient(#C3D6EB, #C3D6EB) 0 50% / 100% 8px no-repeat; cursor: pointer; }
+    #wh-orders::-webkit-slider-thumb { -webkit-appearance: none; width: 40px; height: 40px; border: 0; border-radius: 6px; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2040%2040%22%3E%3Cpath%20d%3D%22M20%202%2037%2011%2020%2020%203%2011Z%22%20fill%3D%22%23DDB585%22/%3E%3Cpath%20d%3D%22M3%2011%2020%2020V38L3%2029Z%22%20fill%3D%22%23C1935F%22/%3E%3Cpath%20d%3D%22M37%2011%2020%2020V38L37%2029Z%22%20fill%3D%22%23A87A49%22/%3E%3Cpath%20d%3D%22M9.6%207.5%2026.6%2016.5%2030.4%2014.5%2013.4%205.5Z%22%20fill%3D%22%233B9BFF%22/%3E%3C/svg%3E") center / 40px 40px no-repeat; } #wh-orders::-moz-range-thumb { width: 40px; height: 40px; border: 0; border-radius: 6px; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2040%2040%22%3E%3Cpath%20d%3D%22M20%202%2037%2011%2020%2020%203%2011Z%22%20fill%3D%22%23DDB585%22/%3E%3Cpath%20d%3D%22M3%2011%2020%2020V38L3%2029Z%22%20fill%3D%22%23C1935F%22/%3E%3Cpath%20d%3D%22M37%2011%2020%2020V38L37%2029Z%22%20fill%3D%22%23A87A49%22/%3E%3Cpath%20d%3D%22M9.6%207.5%2026.6%2016.5%2030.4%2014.5%2013.4%205.5Z%22%20fill%3D%22%233B9BFF%22/%3E%3C/svg%3E") center / 40px 40px no-repeat; }
+    .wh-sum { font-size: 21px; line-height: 1.5; } .wh-sum b { font-weight: 800; } .wh-fine { color: #5B6675; font-size: 16px; line-height: 1.5; margin: 6px 0 26px; }
+    /* Questions as boxes on a rack */
+    .wh-navy { background: #06111F; color: #FFFFFF; padding: 88px 0 0; }
+    .wh-qa { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 34px 60px; align-items: end; } .wh-qa h2 { grid-column: 2; grid-row: 1; align-self: start; padding-top: 30px; }
+    .wh-rack { position: relative; grid-row: 1 / 3; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 236px; background: repeating-linear-gradient(transparent 0 222px, #0F72DA 222px 236px); padding: 0 24px; border: solid #0F72DA; border-width: 0 14px; }
+    .wh-rack button { position: relative; align-self: end; margin: 0 9px 14px; height: 168px; border: 0; border-radius: 3px; background: linear-gradient(#EFE4D2, #EFE4D2) 50% 0 / 34px 46px no-repeat, linear-gradient(#C1935F, #C1935F) 0 0 / 100% 2px no-repeat, #D9AF7D; font: 800 17px/1.3 Inter, sans-serif; color: #111827; cursor: pointer; text-align: left; transition: transform 0.22s cubic-bezier(0.2,0.9,0.3,1.2); }
+    .wh-rack button:nth-child(3n+2) { height: 190px; background-color: #CFA26C; } .wh-rack button:nth-child(4n+3) { height: 152px; }
+    .wh-rack button span { position: absolute; left: 14px; right: 14px; bottom: 16px; min-height: 84px; background: #FFFFFF; border-radius: 3px; padding: 11px 13px; }
+    .wh-rack { isolation: isolate; } .wh-rack button:hover { transform: translateY(-5px); } .wh-rack [aria-pressed="true"] { transform: translateY(-14px) rotate(-2.5deg); } .wh-rack [aria-pressed="true"] span { background: #73D04B; }
+    .wh-slip { display: grid; align-self: end; background: #FFFFFF; color: #111827; padding: 34px 32px 44px; clip-path: polygon(0.00% 12px, 3.85% 0px, 7.69% 12px, 11.54% 0px, 15.38% 12px, 19.23% 0px, 23.08% 12px, 26.92% 0px, 30.77% 12px, 34.62% 0px, 38.46% 12px, 42.31% 0px, 46.15% 12px, 50.00% 0px, 53.85% 12px, 57.69% 0px, 61.54% 12px, 65.38% 0px, 69.23% 12px, 73.08% 0px, 76.92% 12px, 80.77% 0px, 84.62% 12px, 88.46% 0px, 92.31% 12px, 96.15% 0px, 100.00% 12px, 100% 100%, 0 100%); }
+    .wh-slip div { grid-area: 1 / 1; visibility: hidden; opacity: 0; } .wh-slip .is-on { visibility: visible; opacity: 1; transition: opacity 0.25s ease; } .wh-slip h3 { font-size: 23px; font-weight: 900; line-height: 1.25; letter-spacing: -0.02em; } .wh-slip p { font-size: 18px; line-height: 1.55; margin-top: 12px; color: #374151; }
+    @media (max-width: 1240px) { .wh-pipe { grid-template-columns: 200px minmax(0, 1fr) 340px; gap: 0 56px; } .wh-client { padding: 10px 14px; font-size: 16.5px; } .wh-out li { font-size: 15px; gap: 9px; } .wh-found li { padding: 8px 18px; grid-template-columns: 22px 78px minmax(0, 1fr); }  .wh-gains { grid-template-columns: minmax(0, 1fr); gap: 24px; }     .wh-invite { grid-template-columns: minmax(0, 1fr) minmax(0, 500px); gap: 40px; } .wh-envelope { height: 520px; } .wh-qa { grid-template-columns: minmax(0, 1fr) 320px; gap: 30px 36px; } }
+    @media (min-width: 1021px) and (max-width: 1240px) { .wh-hero p { max-width: 390px; } }
+    @media (max-width: 1020px) {
+      .wh-wrap { width: calc(100vw - 48px); }
+      .wh-hero { display: block; padding: 116px 0 0; min-height: 0; } #wh-scene { position: relative; display: block; height: 62vw; margin-top: 10px; } .wh-hero-text { max-width: 620px; } .wh-hero { display: flex; flex-direction: column; align-items: center; } .wh-hero .wh-wrap { order: -1; }
+       .wh-two, .wh-invite, .wh-plan, .wh-qa { grid-template-columns: minmax(0, 1fr); } .wh-qa h2 { grid-column: 1; grid-row: auto; padding: 0; } .wh-rack { grid-row: auto; order: 1; } .wh-slip { align-self: stretch; padding-bottom: 28px; } .wh-navy { padding-bottom: 56px; }  
+      .wh-invite { padding-top: 70px; gap: 20px; } .wh-envelope { width: min(560px, 100%); justify-self: center; } #wh-pallets { height: 380px; }
     }
+    @media (max-width: 1020px) { .wh-pipe { grid-template-columns: minmax(0, 620px); justify-content: center; gap: 56px; margin-top: 44px; } .wh-clients { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; } .wh-client { flex-direction: column; justify-content: center; gap: 8px; padding: 14px 6px; text-align: center; font-size: 15.5px; }   .wh-step { align-self: center; margin-bottom: 14px; } .is-check .wh-step, .is-out .wh-step { padding-top: 6px; } .wh-gains { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 640px) {
-      .wh-hero { padding: 128px 20px 60px; min-height: 0; }
-      .wh-hero::before { background: linear-gradient(180deg, #06111F 0%, rgba(3,10,24,0.74) 26%); }
-      .wh-hero p { font-size: 17px; }
-      .wh-glass, .wh-button { width: 100%; }
-      .wh-section { padding-top: 76px; }
-      .wh-center { text-align: left; } .wh-center + p { text-align: left; margin-left: 0; text-wrap: pretty; }
-      .wh-card { margin-top: 28px; border-radius: 16px; }
-      .wh-check { padding: 6px 18px; }
-      .wh-screen-head { padding: 16px 16px 14px; } .wh-screen-head b { font-size: 18px; }
-      .wh-row { grid-template-columns: 28px minmax(0, 1fr) auto; gap: 12px; padding: 0 16px; }
-      .wh-row .wh-to { display: none; }
-      .wh-screen-head { white-space: nowrap; }
-      .wh-line { grid-template-columns: 34px minmax(0, 1fr); padding: 18px 0; }
-      .wh-line img { width: 34px; height: 34px; }
-      .wh-line .wh-found, .wh-line .wh-out { grid-column: 2; }
-      .wh-steps, .wh-more { grid-template-columns: 1fr; gap: 30px; }
-      .wh-steps li { padding: 0 0 0 36px; }
-      .wh-steps li::after { top: 4px; }
-      .wh-steps li:not(:last-child)::before { top: 22px; left: 8px; right: auto; bottom: -34px; width: 2px; height: auto; }
-      .wh-format { padding: 18px 16px 20px; }
-      .wh-scroll input { font-size: 16px; }
-      .wh-faq p { padding-right: 0; }
-      .wh-end { padding: 84px 0; text-align: left; }
+      .wh-client b { font-size: 13.5px; } .wh-gains { grid-template-columns: minmax(0, 1fr); } .wh-out { padding: 14px 14px 4px; } .wh-out li { font-size: 15px; gap: 8px; } .wh-found li { padding: 8px 16px; font-size: 16px; } .wh-order-top { padding: 16px; } .wh-end { padding: 10px 16px; font-size: 17px; }
+      .wh-wrap { width: calc(100vw - 40px); } .wh-section { padding: 60px 0; } .wh-shots { margin-bottom: -60px; height: 520px; }
+      .wh-hero h1 { font-size: min(42px, 9.6vw); } .wh-hero p { font-size: 18px; } #wh-scene { height: 84vw; } .wh-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .wh-tabs { width: 100%; justify-content: space-between; gap: 8px; } .wh-tabs button { font-size: 16px; } .wh-tabs svg { display: none; }
+      .wh-envelope { height: 440px; } .wh-envelope img { top: 180px; } .wh-envelope.is-open img { top: 30px; } .wh-invite p { font-size: 18px; }
+      .wh-bot img { width: 84px; height: 84px; } .wh-bot { gap: 14px; } .wh-chats { padding: 20px 18px; } .wh-ask { max-width: 94%; font-size: 16px; } .wh-reply { grid-template-columns: 34px minmax(0, 1fr); gap: 11px; font-size: 16px; } .wh-reply > img { width: 34px; height: 34px; }
+      #wh-pallets { height: 300px; } .wh-navy { padding-top: 60px; } .wh-rack { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 6px; border-width: 0 8px; } .wh-rack button, .wh-rack button:nth-child(n) { height: 134px; margin: 0 5px 14px; font-size: 15.5px; } .wh-rack button span { left: 8px; right: 8px; bottom: 10px; padding: 9px; min-height: 78px; } .wh-rack { grid-auto-rows: 176px; background: repeating-linear-gradient(transparent 0 162px, #0F72DA 162px 176px); }
+      .wh-hint { align-items: flex-start; font-size: 17px; }
     }
-    @media (max-width: 360px) {
-      .wh-screen-head { gap: 8px; font-size: 13.5px; } .wh-screen-head b { font-size: 16.5px; }
-      .wh-row em.is-in { font-size: 0; gap: 0; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      .wh-orb, .wh-slide { animation: none; } .wh-slide + .wh-slide { opacity: 0; }
-      .wh-line > * { transition: none !important; opacity: 1 !important; transform: none !important; }
-    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .wh-page *, .wh-page *::before { transition: none !important; } }
+    @media (min-width: 1021px) { html body .omnifill-site-header.omnifill-site-header { padding-left: max(40px, calc((100vw - 1360px) / 2)) !important; padding-right: max(40px, calc((100vw - 1360px) / 2)) !important; } }
+    @media (max-width: 860px) { html body .omnifill-site-header.omnifill-site-header { gap: 14px !important; } html body .omnifill-site-header .omnifill-site-nav { gap: 16px !important; } }
+    @media (max-width: 360px) { .wh-client b { font-size: 11.5px; } }
+    @media (max-width: 1020px) { .wh-lines-in path.is-held:not(.is-on) { stroke: #A9CBEF; } }
   </style>
 </head>
 <body>
 <div data-public-header></div>
 
 <section class="wh-hero" aria-labelledby="wh-title">
-  <div aria-hidden="true">
-    <img class="wh-slide" src="/assets/stock/warehouse_2-1800.webp" alt="" width="1800" height="1204" fetchpriority="high">
-    <img class="wh-slide" src="/assets/stock/truck_2-1800.webp" srcset="/assets/stock/truck_2-960.webp 960w, /assets/stock/truck_2-1800.webp 1800w" sizes="100vw" alt="" width="1800" height="1013">
-  </div>
-  <div class="wh-hero-text">
-    <div class="wh-name">Warehouse Partnerships</div>
-    <h1 id="wh-title">Streamline every <span>client you ship for.</span></h1>
-    <p>Orders flow in from your clients’ stores on their own. You watch them arrive live, already checked, and they land with you in the format your system imports.</p>
-    <div class="wh-actions">
-      <a class="wh-glass" href="/pricing?for=warehouse">See warehouse pricing <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5.2 21 12 13 18.8Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3 10.4H11V13.6H3Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg></a>
-      <a class="wh-plain" href="https://partner.omnifill.net">Sign in</a>
+  <div id="wh-scene" role="img" aria-label="A drawing of a warehouse. Orders from four stores move on belts through the Omnifill check, onto a pallet for each client and into trucks. A refunded order goes back to the client."><canvas></canvas><canvas></canvas></div>
+  <div class="wh-wrap">
+    <div class="wh-hero-text">
+      <div class="wh-name"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 10.4H21.2V21H18.2V13.8H5.8V21H2.8ZM8.4 16.4H15.6V21H8.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M12 3 21.6 8.2H2.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity="0.45"/></svg> Warehouse Partnerships</div>
+      <h1 id="wh-title">Streamline every <span>client you ship for.</span></h1>
+      <p>Orders come in from your clients’ stores, get checked and reach you ready to import.</p>
+      <div class="wh-actions">
+        <a class="wh-button" href="/pricing?for=warehouse">See pricing <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5.2 21 12 13 18.8Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3 10.4H11V13.6H3Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity="0.6"/></svg></a>
+        <a class="wh-button is-light" href="https://partner.omnifill.net"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21.2V19.6A6 6 0 0 1 10 13.6H14A6 6 0 0 1 20 19.6V21.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M12 2.8A4.2 4.2 0 1 1 12 11.2 4.2 4.2 0 1 1 12 2.8Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity="0.45"/></svg> Sign in</a>
+      </div>
     </div>
   </div>
 </section>
 
 <main class="wh-page">
-  <span class="wh-orb is-b" style="top:150px;right:-110px;width:300px;height:300px" aria-hidden="true"></span>
-  <span class="wh-orb is-g" style="top:760px;left:-120px;width:280px;height:280px;animation-delay:-12s" aria-hidden="true"></span>
-  <span class="wh-orb is-g" style="top:46%;right:-60px;width:200px;height:200px;animation-delay:-20s" aria-hidden="true"></span>
-  <span class="wh-orb is-b" style="top:66%;left:-90px;width:240px;height:240px;animation-delay:-28s" aria-hidden="true"></span>
-  <span class="wh-orb is-g" style="bottom:30px;right:-40px;width:260px;height:260px;animation-delay:-6s" aria-hidden="true"></span>
-  <div class="wh-wrap">
 
-    <section class="wh-section" aria-labelledby="wh-live-title">
-      <h2 id="wh-live-title" class="wh-center">Watch your clients’ orders <span>come in live.</span></h2>
-      <p>Someone buys in a client’s store. Minutes later you see what to pack and where it goes, without anyone sending you a file.</p>
-      <div class="wh-live" id="wh-live" role="img" aria-label="Orders move from four client stores through Omnifill into the warehouse’s list, and then into today’s batch. One that needs a look stays with the client.">
-        <svg class="wh-wires" aria-hidden="true"></svg>
-        <div class="wh-shops"><div class="wh-shop"><i><img src="/assets/payment_processors/logo/shopify.webp" alt="" width="34" height="34"></i><b>Notebook shop</b></div><div class="wh-shop"><i><img src="/assets/payment_processors/logo/stripe.webp" alt="" width="34" height="34"></i><b>Coffee roaster</b></div><div class="wh-shop"><i><img src="/assets/payment_processors/logo/woocommerce.webp" alt="" width="34" height="34"></i><b>Candle studio</b></div><div class="wh-shop"><i><img src="/assets/payment_processors/logo/paypal.webp" alt="" width="34" height="34"></i><b>Print maker</b></div></div>
-        <div class="wh-hub"><i><img src="/assets/logo.webp" alt="" width="64" height="64"></i><span class="wh-stop">Needs a look.<br>Stays with the client.</span></div>
-        <div class="wh-screen">
-          <div class="wh-screen-head"><b>Coming in</b><span>Today’s batch <strong id="wh-count">14</strong> orders</span></div>
-          <div class="wh-rows" id="wh-rows"></div>
+  <section class="wh-section wh-line" aria-labelledby="wh-line-title">
+    <div class="wh-wrap">
+      <h2 id="wh-line-title">From your client’s payment <span>to your next batch.</span></h2>
+    <div class="wh-pipe" id="wh-pipe" role="img" aria-label="An order is paid in a client’s Stripe, Shopify, PayPal or WooCommerce account. Omnifill checks payment, address, products and duplicates. Ready orders join your next batch. Flagged orders stay with the client.">
+      <svg class="wh-lines-in"></svg>
+      <div class="wh-part is-from">
+        <h3 class="wh-step">Your clients get paid</h3>
+        <div class="wh-clients">
+          <div class="wh-client"><img src="/assets/payment_processors/logo/stripe.webp" alt="" width="38" height="38"><b>Wick &amp; Wax</b></div>
+          <div class="wh-client"><img src="/assets/payment_processors/logo/shopify.webp" alt="" width="38" height="38"><b>Brewmates</b></div>
+          <div class="wh-client"><img src="/assets/payment_processors/logo/paypal.webp" alt="" width="38" height="38"><b>Paper Pine</b></div>
+          <div class="wh-client"><img src="/assets/payment_processors/logo/woocommerce.webp" alt="" width="38" height="38"><b>Lino &amp; Co</b></div>
         </div>
       </div>
-    </section>
-
-    <section class="wh-section" aria-labelledby="wh-steps-title">
-      <h2 id="wh-steps-title" class="wh-center">Set up once. <span>Then it runs itself.</span></h2>
-      <ol class="wh-steps">
-        <li><h3>You invite a client</h3><p>They accept one email, and their orders are set to go to you.</p></li>
-        <li><h3>They connect their stores</h3><p>Once. From then on new orders come in and get checked on their own.</p><div class="wh-stores"><img src="/assets/payment_processors/logo/shopify.webp" alt="Shopify" width="34" height="34"><img src="/assets/payment_processors/logo/woocommerce.webp" alt="WooCommerce" width="34" height="34"><img src="/assets/payment_processors/logo/stripe.webp" alt="Stripe" width="34" height="34"><img src="/assets/payment_processors/logo/paypal.webp" alt="PayPal" width="34" height="34"><img src="/assets/payment_processors/logo/kickstarter.webp" alt="Kickstarter" width="34" height="34"></div></li>
-        <li><h3>Orders go straight to you</h3><p>With automatic sending on, every ready order joins your batch without a click. You download it, import it and pack.</p></li>
-      </ol>
-    </section>
-
-    <section class="wh-section" aria-labelledby="wh-check-title">
-      <h2 id="wh-check-title" class="wh-center">Mistakes stop <span>before your door.</span></h2>
-      <p>Five orders come in from a client’s stores. Three reach you, and all three can ship.</p>
-      <div class="wh-card wh-check" role="table" aria-label="Example orders and what the check found">
-        <div class="wh-line is-head" role="row"><span></span><span role="columnheader">Ordered in the store</span><span role="columnheader">What Omnifill finds</span><span role="columnheader">Your warehouse</span></div>
-        <div class="wh-line" role="row" style="--n:0"><img src="/assets/payment_processors/logo/shopify.webp" alt="Shopify" width="40" height="40"><div role="cell"><b>Clara Weiss, Berlin</b><small>2 notebooks</small></div><div role="cell" class="wh-found ok"><b>Everything is right</b><small>Address, product and quantity</small></div><div role="cell" class="wh-out"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.8 14.2 19 4.4 21.4 6.8 9.8 19.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M5 10.6 8 13.6V18.8L2.6 13.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>Reaches you</div></div><div class="wh-line" role="row" style="--n:1"><img src="/assets/payment_processors/logo/stripe.webp" alt="Stripe" width="40" height="40"><div role="cell"><b>Jules Martin, Paris</b><small>1 pen set</small></div><div role="cell" class="wh-found"><b>Postal code belongs to Lyon</b><small>Your client corrects it first</small></div><div role="cell" class="wh-out"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.8 14.2 19 4.4 21.4 6.8 9.8 19.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M5 10.6 8 13.6V18.8L2.6 13.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>Reaches you</div></div><div class="wh-line" role="row" style="--n:2"><img src="/assets/payment_processors/logo/woocommerce.webp" alt="Woocommerce" width="40" height="40"><div role="cell"><b>Ivana Kovačić, Zagreb</b><small>1 notebook, gift wrap</small></div><div role="cell" class="wh-found"><b>Product name has no SKU</b><small>Your client matches it once, for good</small></div><div role="cell" class="wh-out"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.8 14.2 19 4.4 21.4 6.8 9.8 19.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M5 10.6 8 13.6V18.8L2.6 13.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>Reaches you</div></div><div class="wh-line" role="row" style="--n:3"><img src="/assets/payment_processors/logo/shopify.webp" alt="Shopify" width="40" height="40"><div role="cell"><b>Clara Weiss, Berlin</b><small>2 notebooks, again</small></div><div role="cell" class="wh-found"><b>Looks like the same order twice</b><small>Held for your client to check</small></div><div role="cell" class="wh-out no">Never reaches you</div></div><div class="wh-line" role="row" style="--n:4"><img src="/assets/payment_processors/logo/paypal.webp" alt="Paypal" width="40" height="40"><div role="cell"><b>Tom Baker, London</b><small>1 pen set</small></div><div role="cell" class="wh-found"><b>Refunded an hour ago</b><small>Taken out before the batch goes out</small></div><div role="cell" class="wh-out no">Never reaches you</div></div>
+      <div class="wh-part is-check">
+        <h3 class="wh-step">Omnifill checks the order</h3>
+        <div class="wh-check">
+          <div class="wh-order-top"><b class="wh-who"></b><span class="wh-id"></span><p class="wh-what"></p></div>
+          <ul class="wh-found">
+            <li><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.6 10.8H21.4V19.2H2.6ZM5.6 14.2V16.6H11V14.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M2.6 5H21.4V8.2H2.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity="0.45"/></svg><small>Payment</small><span></span></li>
+            <li><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5A6.7 6.7 0 0 1 18.7 9.2C18.7 13 15 16.6 12 19.6 9 16.6 5.3 13 5.3 9.2A6.7 6.7 0 0 1 12 2.5ZM12 6.7A2.5 2.5 0 1 0 12 11.7 2.5 2.5 0 1 0 12 6.7Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3 17.5 6.6 16.3 8.5 18.9 5.6 21.2H18.4L15.5 18.9 17.4 16.3 21 17.5 22 22H2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity="0.45"/></svg><small>Address</small><span></span></li>
+            <li><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.6 4H5V20H2.6ZM10 4H12.2V20H10ZM17.2 4H18.4V20H17.2ZM19.8 4H21.6V20H19.8Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M6.6 4H8.4V20H6.6ZM13.8 4H15.6V20H13.8Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity="0.45"/></svg><small>Product</small><span></span></li>
+            <li><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8.6H20.8V21.2H9Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3.2 2.8H15V6H6.4V15.2H3.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity="0.45"/></svg><small>Duplicate</small><span></span></li>
+          </ul>
+          <div class="wh-end"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.7 12.7 14.7 8.6 16.3 10.2 10.7 15.9 7.6 12.8 9.2 11.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M12 2.6A9.4 9.4 0 1 1 12 21.4 9.4 9.4 0 1 1 12 2.6ZM12 5.4A6.6 6.6 0 1 0 12 18.6 6.6 6.6 0 1 0 12 5.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity="0.6"/></svg><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.4 4H20.4L17.4 8.8 20.4 13.6H8.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M4 2.8H6V21.4H4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity="0.45"/></svg><b></b></div>
+        </div>
       </div>
-    </section>
-
-    <section class="wh-section" aria-labelledby="wh-format-title">
-      <h2 id="wh-format-title" class="wh-center">Your format. <span>Change it any time.</span></h2>
-      <p>Rename a column or move it, and every client’s next batch follows. Nobody has to ask the client. Try it here.</p>
-      <div class="wh-card wh-format">
-        <div class="wh-scroll"><table id="wh-table" aria-label="Example import file with editable columns"></table></div>
-        <p class="wh-small">Or upload a sample file from your system, and Omnifill reads the columns from it. <button type="button" class="wh-reset" id="wh-reset" hidden>Undo my changes</button></p>
+      <div class="wh-part is-out">
+        <h3 class="wh-step">You get it ready to import</h3>
+        <div class="wh-out"><h4><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 2.6H13V9.4H19.8V21.4H4.2ZM7 11.8V14.1H11.2V11.8ZM12.8 11.8V14.1H17V11.8ZM7 16.1V18.4H11.2V16.1ZM12.8 16.1V18.4H17V16.1Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M15.2 2.6 19.8 7.2H15.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity="0.45"/></svg> Your next batch</h4>
+          <ul><li><i>2049</i><b>Lena Hoffmann</b><span>10719 Berlin</span></li><li><i>2048</i><b>Ana Novak</b><span>1000 Ljubljana</span></li><li><i>2047</i><b>Sofia Marin</b><span>28013 Madrid</span></li><li><i>2046</i><b>Piet de Vries</b><span>1012 Amsterdam</span></li></ul></div>
+        <div class="wh-out is-held"><h4><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.4 4H20.4L17.4 8.8 20.4 13.6H8.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M4 2.8H6V21.4H4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity="0.45"/></svg> Stays with the client</h4>
+          <ul><li><i>2045</i><b>Marc Dubois</b><span>No house number</span></li><li><i>2041</i><b>Ida Holm</b><span>Refunded</span></li></ul></div>
       </div>
-    </section>
+      <div class="wh-box" aria-hidden="true"></div>
+    </div>
+    </div>
+  </section>
 
-    <section class="wh-section" aria-labelledby="wh-like-title">
-      <h2 id="wh-like-title" class="wh-center">Your clients <span>will love it too.</span></h2>
-      <ul class="wh-more"><li><h3><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 2.6H13V9.4H19.8V21.4H4.2ZM7 11.8V14.1H11.2V11.8ZM12.8 11.8V14.1H17V11.8ZM7 16.1V18.4H11.2V16.1ZM12.8 16.1V18.4H17V16.1Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M15.2 2.6 19.8 7.2H15.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>No more spreadsheets</h3><p>They stop exporting, renaming columns and emailing files.</p></li><li><h3><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.2 5H13.6V16.2H2.2ZM6.6 17.6A2 2 0 1 0 6.6 21.6 2 2 0 1 0 6.6 17.6ZM17.4 17.6A2 2 0 1 0 17.4 21.6 2 2 0 1 0 17.4 17.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M15.8 8.4H19L21.8 12V16.2H15.8Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>They see what shipped</h3><p>Every order shows its status, carrier and tracking number.</p></li><li><h3><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.6 10.8H21.4V19.2H2.6ZM5.6 14.2V16.6H11V14.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M2.6 5H21.4V8.2H2.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" opacity=".45"/></svg>They pay nothing for it</h3><p>Orders they send to you are part of your plan, not theirs.</p></li></ul>
-    </section>
+  <section class="wh-section" aria-labelledby="wh-screens-title">
+    <div class="wh-wrap">
+      <div class="wh-bar"><h2 id="wh-screens-title">All your clients <span>on one screen.</span></h2>
+        <div class="wh-tabs" id="wh-tabs" role="group" aria-label="Pages of the dashboard"><button type="button" data-shot="coming"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.4 8.4H19.6L20.8 21.2H3.2ZM8.2 11.2A3.8 3.8 0 0 0 15.8 11.2H14A2 2 0 0 1 10 11.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M7.2 6.2A4.8 4.8 0 0 1 16.8 6.2H14.3A2.3 2.3 0 0 0 9.7 6.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity="0.45"/></svg> Coming in</button><button type="button" data-shot="home"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.6 12.4H7.6L8.8 15H15.2L16.4 12.4H21.4V21H2.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M7 3H17V10.2H15.2L14 12.6H10L8.8 10.2H7Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity="0.45"/></svg> New batches</button><button type="button" data-shot="toship"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.2 5H13.6V16.2H2.2ZM6.6 17.6A2 2 0 1 0 6.6 21.6 2 2 0 1 0 6.6 17.6ZM17.4 17.6A2 2 0 1 0 17.4 21.6 2 2 0 1 0 17.4 17.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M15.8 8.4H19L21.8 12V16.2H15.8Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity="0.45"/></svg> To ship</button></div></div>
+      <div class="wh-shots" id="wh-shots">
+        <picture><source media="(max-width: 640px)" srcset="/assets/warehouses/coming-phone.webp" width="780" height="1520"><img src="/assets/warehouses/coming.webp" alt="Coming in: orders from clients’ stores before they are sent, with product and country" width="2160" height="1580" loading="lazy"></picture>
+        <picture><source media="(max-width: 640px)" srcset="/assets/warehouses/home-phone.webp" width="780" height="1520"><img src="/assets/warehouses/home.webp" alt="Home: three new batches to download" width="2160" height="1580" loading="lazy"></picture>
+        <picture><source media="(max-width: 640px)" srcset="/assets/warehouses/toship-phone.webp" width="780" height="1520"><img src="/assets/warehouses/toship.webp" alt="To ship: 24 orders for three clients" width="2160" height="1580" loading="lazy"></picture>
+      </div>
+    </div>
+  </section>
 
-    <section class="wh-section wh-faq" aria-labelledby="wh-faq-title">
-      <h2 id="wh-faq-title">Good to know</h2>
-      <div><details><summary>Is Omnifill a warehouse?<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 3.6H13.4V20.4H10.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3.6 10.6H8.8V13.4H3.6ZM15.2 10.6H20.4V13.4H15.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg></summary><p>No. Omnifill is software. You keep your clients, your prices and your own warehouse system. We bring you their orders, checked and in your format.</p></details><details><summary>Do all of a client’s orders come to us?<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 3.6H13.4V20.4H10.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3.6 10.6H8.8V13.4H3.6ZM15.2 10.6H20.4V13.4H15.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg></summary><p>Yes, that is how it is set up when a client accepts your invitation. If they already use other warehouses, those keep their countries and you get the rest.</p></details><details><summary>How soon do we see a new order?<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 3.6H13.4V20.4H10.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3.6 10.6H8.8V13.4H3.6ZM15.2 10.6H20.4V13.4H15.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg></summary><p>Usually within minutes. Omnifill looks for new orders about every 10 minutes and checks each one. Orders that need a look stay with your client until they are fixed.</p></details><details><summary>Is it fully automatic?<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 3.6H13.4V20.4H10.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3.6 10.6H8.8V13.4H3.6ZM15.2 10.6H20.4V13.4H15.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg></summary><p>It can be. Your client turns on automatic sending once, and ready orders go into your batch by themselves. A client who wants to look first presses Send instead. You see their orders coming in either way.</p></details><details><summary>Can we see our clients’ payment accounts?<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 3.6H13.4V20.4H10.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3.6 10.6H8.8V13.4H3.6ZM15.2 10.6H20.4V13.4H15.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg></summary><p>No. While an order is coming in you see the products and the country. Once it is sent to you, you also get the name and address. Stripe, PayPal, shop connections and prices stay with the client.</p></details><details><summary>What if we still find a mistake?<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 3.6H13.4V20.4H10.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3.6 10.6H8.8V13.4H3.6ZM15.2 10.6H20.4V13.4H15.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg></summary><p>Report it on the order. Your client gets it back with your note, and it returns to you once it is fixed.</p></details><details><summary>Does it replace our warehouse system?<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 3.6H13.4V20.4H10.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3.6 10.6H8.8V13.4H3.6ZM15.2 10.6H20.4V13.4H15.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg></summary><p>No. You download each batch as a file your system can import, and upload the tracking numbers when you are done.</p></details></div>
-    </section>
+  <section class="wh-section is-format" aria-labelledby="wh-format-title">
+    <div class="wh-wrap">
+      <div class="wh-bar"><h2 id="wh-format-title">Every batch <span>in your import format.</span></h2><p>Rename a column or move it. <button type="button" class="wh-reset" id="wh-reset" hidden>Start over</button></p></div>
+      <div class="wh-scroll"><table id="wh-table" aria-label="Example import file with editable columns"></table></div>
+      <p class="wh-hint"><img src="/assets/ops-agent/ops-agent-bot.svg" alt="" width="40" height="40"> Or show Ops Agent a file you import today, and it copies the format.</p>
+    </div>
+  </section>
 
-    <section class="wh-end" aria-labelledby="wh-end-title">
-      <h2 id="wh-end-title">One plan for <span>all your clients.</span></h2>
-      <p>You pay by the number of orders they send you. Your clients pay nothing for them.</p>
-      <a class="wh-button" href="/pricing?for=warehouse">See warehouse pricing <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5.2 21 12 13 18.8Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3 10.4H11V13.6H3Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg></a>
-    </section>
-  </div>
+  <section class="wh-blue" aria-labelledby="wh-invite-title">
+    <div class="wh-wrap wh-invite">
+      <div>
+        <h2 id="wh-invite-title">Your clients join from one email. The rest is automatic.</h2>
+        <div class="wh-gains">
+          <div><h3>You</h3><ul>
+            <li><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.6 12.4H7.6L8.8 15H15.2L16.4 12.4H21.4V21H2.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M7 3H17V10.2H15.2L14 12.6H10L8.8 10.2H7Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity="0.45"/></svg><span>Orders arrive on their own. No files to chase.</span></li>
+            <li><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2.9 4 5.6V11.4C4 16.2 6.8 19.6 11 21.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M13 2.9 20 5.6V11.4C20 16.2 17.2 19.6 13 21.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity="0.45"/></svg><span>Refunds, duplicates and wrong addresses stop before they reach you.</span></li>
+            <li><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 2.6H13V9.4H19.8V21.4H4.2ZM7 11.8V14.1H11.2V11.8ZM12.8 11.8V14.1H17V11.8ZM7 16.1V18.4H11.2V16.1ZM12.8 16.1V18.4H17V16.1Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M15.2 2.6 19.8 7.2H15.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity="0.45"/></svg><span>Every client comes in the same import format.</span></li>
+          </ul></div>
+          <div><h3>Your clients</h3><ul>
+            <li><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.6 3 2.6 9.4 7.8 12.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M9.6 14.4 21.2 3 14.6 21.2 11.8 16.4Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity="0.45"/></svg><span>They turn on automatic sending once. No exports, no emails.</span></li>
+            <li><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5A6.7 6.7 0 0 1 18.7 9.2C18.7 13 15 16.6 12 19.6 9 16.6 5.3 13 5.3 9.2A6.7 6.7 0 0 1 12 2.5ZM12 6.7A2.5 2.5 0 1 0 12 11.7 2.5 2.5 0 1 0 12 6.7Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3 17.5 6.6 16.3 8.5 18.9 5.6 21.2H18.4L15.5 18.9 17.4 16.3 21 17.5 22 22H2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity="0.45"/></svg><span>Omnifill catches address mistakes and helps fix them.</span></li>
+            <li><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.2 5H13.6V16.2H2.2ZM6.6 17.6A2 2 0 1 0 6.6 21.6 2 2 0 1 0 6.6 17.6ZM17.4 17.6A2 2 0 1 0 17.4 21.6 2 2 0 1 0 17.4 17.6Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M15.8 8.4H19L21.8 12V16.2H15.8Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity="0.45"/></svg><span>They pay nothing for orders to your warehouse, and see tracking numbers if you add them.</span></li>
+          </ul></div>
+        </div>
+      </div>
+      <div class="wh-envelope"><svg class="is-back" viewBox="0 0 560 330" aria-hidden="true"><path d="M0 120 280 0 560 120V330H0Z" fill="#A87A49"/></svg><img src="/assets/warehouses/invite.webp" alt="The email a client gets: Northdock invited you to connect. Create your account, bring in your orders, send them to Northdock." width="1120" height="1190" loading="lazy"><svg class="is-front" viewBox="0 0 560 210" aria-hidden="true"><path d="M0 0 280 140 560 0V210H0Z" fill="#DDB585"/><path d="M0 210 280 92 560 210Z" fill="#C99C68"/></svg></div>
+    </div>
+  </section>
+
+  <section class="wh-section" aria-labelledby="wh-agent-title">
+    <div class="wh-wrap wh-two">
+      <div>
+        <div class="wh-bot"><img src="/assets/ops-agent/ops-agent-bot.svg" alt="" width="120" height="120"><h2 id="wh-agent-title">Ops Agent <span>works in your warehouse too.</span></h2></div>
+        <div class="wh-asks" id="wh-asks" role="group" aria-label="Example requests"></div>
+      </div>
+      <div class="wh-chats" id="wh-chats" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="wh-section is-plan" aria-labelledby="wh-plan-title">
+    <div class="wh-wrap wh-plan">
+      <div>
+        <h2 id="wh-plan-title">How many orders do <span>your clients send you?</span></h2>
+        <input type="range" id="wh-orders" min="200" max="9000" step="200" value="2600" aria-label="Orders a month">
+        <p class="wh-sum" id="wh-sum" aria-live="polite"></p>
+        <p class="wh-fine">For all your clients together. They pay nothing for orders to your warehouse.</p>
+        <a class="wh-button" href="/pricing?for=warehouse">See pricing <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5.2 21 12 13 18.8Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M3 10.4H11V13.6H3Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity="0.6"/></svg></a>
+      </div>
+      <canvas id="wh-pallets" aria-hidden="true"></canvas>
+    </div>
+  </section>
+
+  <section class="wh-navy" aria-labelledby="wh-qa-title">
+    <div class="wh-wrap wh-qa">
+      <h2 id="wh-qa-title">Pick a question.</h2>
+      <div class="wh-rack" id="wh-rack" role="group" aria-label="Questions"></div>
+      <div class="wh-slip" id="wh-slip" aria-live="polite"></div>
+    </div>
+  </section>
 </main>
 <div data-public-footer></div>
 <script>
   (function () {
-    var card = document.querySelector('.wh-check');
-    if ('IntersectionObserver' in window) {
-      card.classList.add('can-move');
-      var io = new IntersectionObserver(function (seen) {
-        if (seen[0].isIntersecting) { card.classList.add('is-shown'); io.disconnect(); }
-      }, { threshold: 0.2 });
-      io.observe(card);
-    }
-
     var CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.8 14.2 19 4.4 21.4 6.8 9.8 19.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd"/><path d="M5 10.6 8 13.6V18.8L2.6 13.2Z" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" fill-rule="evenodd" opacity=".6"/></svg>';
-    var live = document.getElementById('wh-live');
-    var rows = document.getElementById('wh-rows');
-    var count = document.getElementById('wh-count');
-    var wires = live.querySelector('.wh-wires');
-    var hub = live.querySelector('.wh-hub i');
-    var stop = live.querySelector('.wh-stop');
-    var shops = [].slice.call(live.querySelectorAll('.wh-shop'));
-    // [store, items, country code, country]. A store with no items is one that needs a look.
-    var STREAM = [
-      [0, '2 × Notebook A5', 'de', 'Germany'], [2, '1 × Soy candle', 'fr', 'France'], [1, '3 × Coffee beans', 'hr', 'Croatia'],
-      [3, '1 × Lino print', 'gb', 'United Kingdom'], [1, ''], [0, '1 × Pen set', 'at', 'Austria'], [2, '4 × Soy candle', 'nl', 'Netherlands'],
-      [1, '1 × Coffee beans', 'it', 'Italy'], [3, '2 × Lino print', 'es', 'Spain'], [2, ''], [0, '5 × Notebook A5', 'pl', 'Poland']
-    ];
-    var NS = 'http://www.w3.org/2000/svg';
-    var next = 0, inBatch = 14, timer = 0, paths = [], out;
-    function shape(name, set) { var el = document.createElementNS(NS, name); for (var k in set) el.setAttribute(k, set[k]); return el; }
-    function wire(a, b, down) {
-      var d = down ? 'M' + a.x + ' ' + a.y + 'C' + a.x + ' ' + (a.y + b.y) / 2 + ' ' + b.x + ' ' + (a.y + b.y) / 2 + ' ' + b.x + ' ' + b.y
-        : 'M' + a.x + ' ' + a.y + 'C' + (a.x + b.x) / 2 + ' ' + a.y + ' ' + (a.x + b.x) / 2 + ' ' + b.y + ' ' + b.x + ' ' + b.y;
-      return wires.appendChild(shape('path', { d: d }));
+    /* Isometric drawing: one unit is one belt width. x runs down to the right, y down to the left, z up. */
+    var KRAFT = ['#DDB585', '#C1935F', '#A87A49'];
+    function Iso(canvas) {
+      var ctx = canvas.getContext('2d'), me = { ctx: ctx, w: 0, h: 0, s: 40, ox: 0, oy: 0 };
+      me.fit = function (least) {
+        var ratio = Math.max(least || 2, Math.min(3, window.devicePixelRatio || 1)), box = canvas.getBoundingClientRect();
+        me.w = box.width; me.h = box.height;
+        canvas.width = Math.round(me.w * ratio); canvas.height = Math.round(me.h * ratio);
+        me.ratio = ratio;
+      };
+      me.at = function (x, y, z) { return [me.ox + (x - y) * 0.866 * me.s, me.oy + (x + y) * 0.5 * me.s - (z || 0) * me.s]; };
+      me.face = function (color, points) {
+        ctx.beginPath();
+        points.forEach(function (p, n) { var q = me.at(p[0], p[1], p[2]); if (n) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); });
+        ctx.closePath(); ctx.fillStyle = color; ctx.fill(); ctx.strokeStyle = color; ctx.lineWidth = 0.7; ctx.stroke();
+      };
+      me.box = function (x, y, z, w, d, h, c) {
+        var X = x + w, Y = y + d, Z = z + h;
+        me.face(c[1], [[x, Y, z], [X, Y, z], [X, Y, Z], [x, Y, Z]]);
+        me.face(c[2], [[X, y, z], [X, Y, z], [X, Y, Z], [X, y, Z]]);
+        me.face(c[0], [[x, y, Z], [X, y, Z], [X, Y, Z], [x, Y, Z]]);
+      };
+      me.parcel = function (x, y, z, size, tape, high) {
+        var h = high || size * 0.8, a = y + size * 0.4, b = y + size * 0.6, Z = z + h, X = x + size, Y = y + size;
+        me.box(x, y, z, size, size, h, KRAFT);
+        me.face(tape, [[x, a, Z], [X, a, Z], [X, b, Z], [x, b, Z]]);
+        me.face(tape, [[X, a, Z], [X, b, Z], [X, b, Z - h * 0.36], [X, a, Z - h * 0.36]]);
+        me.face('#FFFFFF', [[x + size * 0.18, Y, z + h * 0.2], [x + size * 0.6, Y, z + h * 0.2], [x + size * 0.6, Y, z + h * 0.62], [x + size * 0.18, Y, z + h * 0.62]]);
+      };
+      me.pallet = function (x, y, w, d) {
+        [0, 0.42, 0.84].forEach(function (k) { me.box(x, y + d * k, 0, w, d * 0.16, 0.12, ['#8A6440', '#6E4E31', '#5B4027']); });
+        me.box(x, y, 0.12, w, d, 0.07, ['#B58A5C', '#8A6440', '#76552F']);
+      };
+      return me;
     }
-    function drawWires() {
-      var box = live.getBoundingClientRect(), down = window.innerWidth <= 900;
-      function spot(el, side) {
-        var r = el.getBoundingClientRect(), x = r.left - box.left, y = r.top - box.top;
-        return side === 'right' ? { x: x + r.width, y: y + r.height / 2 } : side === 'left' ? { x: x, y: y + r.height / 2 }
-          : side === 'bottom' ? { x: x + r.width / 2, y: y + r.height } : { x: x + r.width / 2, y: y };
-      }
-      wires.textContent = '';
-      paths = shops.map(function (shop) { return wire(spot(down ? shop : shop.querySelector('i'), down ? 'bottom' : 'right'), spot(hub, down ? 'top' : 'left'), down); });
-      out = wire(spot(hub, down ? 'bottom' : 'right'), spot(live.querySelector('.wh-screen'), down ? 'top' : 'left'), down);
-    }
-    function travel(path, ms, color, done) {
-      var dot = wires.appendChild(shape('circle', { r: 7, fill: color })), length = path.getTotalLength(), from = 0;
-      requestAnimationFrame(function move(now) {
-        from = from || now;
-        var t = Math.min(1, (now - from) / ms), p = path.getPointAtLength(length * (t < 0.5 ? 2 * t * t : 1 - Math.pow(2 - 2 * t, 2) / 2));
-        dot.setAttribute('cx', p.x); dot.setAttribute('cy', p.y);
-        if (t < 1) return requestAnimationFrame(move);
-        dot.remove(); done();
-      });
-    }
-    function arrived(mark) { mark.className = 'is-in'; mark.innerHTML = CHECK + 'In your batch'; }
-    function addRow(order, settled) {
-      var row = document.createElement('div');
-      row.className = 'wh-row';
-      row.innerHTML = '<img src="/assets/circle-flags/flags/' + order[2] + '.svg" alt="" width="28" height="28"><div><b>' + order[1] + '</b><small>' + shops[order[0]].textContent + '</small></div><span class="wh-to">' + order[3] + '</span><em>Ready</em>';
-      rows.insertBefore(row, rows.firstChild);
-      while (rows.children.length > 6) rows.lastChild.remove();
-      var mark = row.querySelector('em');
-      if (settled) return arrived(mark);
-      [].forEach.call(rows.children, function (item) {
-        if (item.animate) item.animate([{ transform: 'translateY(-74px)' }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(0.16,1,0.3,1)' });
-      });
-      setTimeout(function () { arrived(mark); inBatch += 1; count.textContent = inBatch; }, 2600);
-    }
-    function send() {
-      var order = STREAM[next++ % STREAM.length], held = !order[1];
-      travel(paths[order[0]], 1000, held ? '#E08A1E' : '#006FDD', function () {
-        if (held) { stop.classList.add('is-on'); return setTimeout(function () { stop.classList.remove('is-on'); }, 2600); }
-        travel(out, 600, '#73D04B', function () { addRow(order); });
-      });
-    }
-    STREAM.slice(-6).filter(function (order) { return order[1]; }).forEach(function (order) { addRow(order, true); });
-    drawWires();
-    window.addEventListener('resize', drawWires);
-    window.addEventListener('load', drawWires);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawWires);
-    if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function whileSeen(el, frame) {
+      var on = false, id = 0;
+      function loop(now) { frame(now); id = on ? requestAnimationFrame(loop) : 0; }
+      if (still || !('IntersectionObserver' in window)) return;
       new IntersectionObserver(function (seen) {
-        clearInterval(timer);
-        if (seen[seen.length - 1].isIntersecting) { send(); timer = setInterval(send, 2300); }
-      }, { threshold: 0.15 }).observe(live);
+        on = seen[seen.length - 1].isIntersecting;
+        if (on && !id) id = requestAnimationFrame(loop);
+      }).observe(el);
     }
+    function picture(src) { var img = new Image(); img.src = src; return img; }
 
+    (function warehouse() {
+      /* Two layers: what stands still is drawn once, on the canvas behind */
+      var layers = document.getElementById('wh-scene').querySelectorAll('canvas'), back = layers[0], canvas = layers[1], iso = Iso(canvas), draw = Iso(back);
+      var LANES = [
+        { logo: picture('/assets/payment_processors/logo/shopify.webp'), tape: '#3B9BFF', y: 0 },
+        { logo: picture('/assets/payment_processors/logo/stripe.webp'), tape: '#73D04B', y: 1.9 },
+        { logo: picture('/assets/payment_processors/logo/woocommerce.webp'), tape: '#E4577E', y: 3.8 },
+        { logo: picture('/assets/payment_processors/logo/paypal.webp'), tape: '#F4F7FB', y: 5.7 }
+      ];
+      var bot = picture('data:image/svg+xml,%3Csvg%20width%3D%22248%22%20height%3D%22248%22%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%222%200.5%20124%20124%22%3E%3Cdefs%3E%0A%3ClinearGradient%20id%3D%22hb%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%232F93FF%22/%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%230A72E3%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230057BD%22/%3E%3C/linearGradient%3E%0A%3ClinearGradient%20id%3D%22vb%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%2316345C%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23050F20%22/%3E%3C/linearGradient%3E%0A%3ClinearGradient%20id%3D%22gb%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%238BE35C%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2346A822%22/%3E%3C/linearGradient%3E%0A%3ClinearGradient%20id%3D%22eb%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23C4FF9E%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%236FDC3E%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg%3E%3Crect%20x%3D%225%22%20y%3D%2244.0%22%20width%3D%2217%22%20height%3D%2240%22%20rx%3D%227.5%22%20fill%3D%22url%28%23gb%29%22/%3E%3Crect%20x%3D%2210%22%20y%3D%2253.0%22%20width%3D%224%22%20height%3D%2222%22%20rx%3D%222%22%20fill%3D%22%232F7F12%22%20opacity%3D%22.55%22/%3E%3C/g%3E%3Cg%20transform%3D%22matrix%28-1%200%200%201%20128%200%29%22%3E%3Crect%20x%3D%225%22%20y%3D%2244.0%22%20width%3D%2217%22%20height%3D%2240%22%20rx%3D%227.5%22%20fill%3D%22url%28%23gb%29%22/%3E%3Crect%20x%3D%2210%22%20y%3D%2253.0%22%20width%3D%224%22%20height%3D%2222%22%20rx%3D%222%22%20fill%3D%22%232F7F12%22%20opacity%3D%22.55%22/%3E%3C/g%3E%3Cpath%20d%3D%22M48%2012H80C101%2012%20113%2026%20113%2047V76C113%2099%2099%20113%2079%20113H49C29%20113%2015%2099%2015%2076V47C15%2026%2027%2012%2048%2012Z%22%20fill%3D%22url%28%23hb%29%22/%3E%3Cpath%20d%3D%22M86%2018.500C94%2020%2099.500%2023.500%20103%2028.500%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-opacity%3D%22.45%22%20stroke-width%3D%223.500%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M50%2012V31M78%2012V31%22%20stroke%3D%22%23004FAE%22%20stroke-width%3D%223%22/%3E%3Cpath%20d%3D%22M35%2040H93C107%2040%20113%2049%20112%2060L111%2074C110%2086%20102%2093%2091%2093H83C74%2093%2072%2084%2064%2084C56%2084%2054%2093%2045%2093H37C26%2093%2018%2086%2017%2074L16%2060C15%2049%2021%2040%2035%2040Z%22%20fill%3D%22url%28%23vb%29%22%20stroke%3D%22url%28%23gb%29%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M31%2049H58%22%20stroke%3D%22%23fff%22%20stroke-opacity%3D%22.28%22%20stroke-width%3D%224.500%22%20stroke-linecap%3D%22round%22/%3E%3Crect%20x%3D%2235.0%22%20y%3D%2254%22%20width%3D%2217%22%20height%3D%2225%22%20rx%3D%228.500%22%20fill%3D%22url%28%23eb%29%22/%3E%3Ccircle%20cx%3D%2246.0%22%20cy%3D%2261.500%22%20r%3D%223.600%22%20fill%3D%22%23fff%22/%3E%3Crect%20x%3D%2276.0%22%20y%3D%2254%22%20width%3D%2217%22%20height%3D%2225%22%20rx%3D%228.500%22%20fill%3D%22url%28%23eb%29%22/%3E%3Ccircle%20cx%3D%2287.0%22%20cy%3D%2261.500%22%20r%3D%223.600%22%20fill%3D%22%23fff%22/%3E%3C/svg%3E%0A'), mark = picture('data:image/webp;base64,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');
+      var MAIN = 2.85, JOIN = 4.6, GATE = 7.6, SPLIT = 11.6, STACK = 13.2, HALF = 0.31, SPEED = 1.5, EVERY = 1.25, FULL = 8, BAD = 7;
+      var FOUND = ['Address is right', 'Postal code fixed', 'Address is right', 'Product matched', 'Address is right', 'Street name fixed'];
+      LANES.forEach(function (lane, n) { lane.end = -1.5 + n * 2.9; });
+      function route(lane, bad) {
+        return bad ? [[-0.6, lane.y], [JOIN, lane.y], [JOIN, MAIN], [9.7, MAIN], [9.7, 8.6], [4.4, 8.6]]
+          : [[-0.6, lane.y], [JOIN, lane.y], [JOIN, MAIN], [SPLIT, MAIN], [SPLIT, lane.end], [STACK, lane.end]];
+      }
+      function long(path) { var sum = 0; for (var i = 1; i < path.length; i += 1) sum += Math.abs(path[i][0] - path[i - 1][0]) + Math.abs(path[i][1] - path[i - 1][1]); return sum; }
+      function along(path, far) {
+        for (var i = 1; i < path.length; i += 1) {
+          var a = path[i - 1], b = path[i], step = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
+          if (far <= step) return [a[0] + (b[0] - a[0]) * far / step, a[1] + (b[1] - a[1]) * far / step];
+          far -= step;
+        }
+        return null;
+      }
+      LANES.forEach(function (lane) {
+        lane.good = route(lane, false); lane.bad = route(lane, true);
+        lane.toGate = long(lane.good.slice(0, 3)) + GATE - JOIN; lane.whole = long(lane.good);
+      });
+      var RUBBER = ['#294A70', '#1A3553', '#152C47'];
+      var BELTS = [];
+      function belt(x1, y1, x2, y2) { BELTS.push([x1, y1, x2, y2]); }
+      LANES.forEach(function (lane) { belt(-0.6, lane.y, JOIN, lane.y); belt(SPLIT, lane.end, STACK - 0.7, lane.end); });
+      belt(JOIN, LANES[0].y, JOIN, LANES[3].y); belt(JOIN, MAIN, SPLIT, MAIN); belt(SPLIT, LANES[0].end, SPLIT, LANES[3].end); belt(9.7, MAIN, 9.7, 8.6); belt(9.7, 8.6, 4.4, 8.6);
+
+      function setting() {
+        var ctx = draw.ctx, i, n;
+        draw.fit(); draw.s = iso.s; draw.ox = middle; draw.oy = iso.oy;
+        ctx.setTransform(draw.ratio, 0, 0, draw.ratio, 0, 0);
+        draw.face('#0A1B2F', [[-9, -7, 0], [40, -7, 0], [40, 26, 0], [-9, 26, 0]]);
+        ctx.strokeStyle = 'rgba(140,196,255,0.075)'; ctx.lineWidth = 1; ctx.beginPath();
+        for (i = -8; i <= 40; i += 2) { var a = draw.at(i, -7), b = draw.at(i, 26); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
+        for (i = -7; i <= 26; i += 2) { var c = draw.at(-9, i), d = draw.at(40, i); ctx.moveTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); }
+        ctx.stroke();
+        /* Racks along the back wall */
+        var tapes = ['#3B9BFF', '#73D04B', '#E4577E', '#F4F7FB'];
+        for (n = 0; n < 5; n += 1) {
+          var x = 1 + n * 3.5;
+          draw.box(x, -5.4, 0, 0.12, 0.9, 3.7, ['#5BA8F5', '#0A62BD', '#084C94']);
+          for (i = 0; i < 3; i += 1) {
+            draw.box(x, -5.4, 0.35 + i * 1.15, 3.4, 0.9, 0.12, ['#2B4F78', '#0F72DA', '#0A4C94']);
+            for (var k = 0; k < 4; k += 1) if ((n * 7 + i * 5 + k * 3) % 6) draw.parcel(x + 0.22 + k * 0.8, -5.25, 0.47 + i * 1.15, 0.6, tapes[(n + i + k) % 4], 0.38 + ((n + k * 2 + i) % 3) * 0.14);
+          }
+          draw.box(x + 3.32, -4.6, 0, 0.12, 0.1, 3.7, ['#5BA8F5', '#0A62BD', '#084C94']);
+        }
+        /* Belts, drawn from the back to the front */
+        BELTS.slice().sort(function (p, q) { return Math.min(p[1], p[3]) - Math.min(q[1], q[3]) || p[0] - q[0]; }).forEach(function (one) {
+          draw.box(Math.min(one[0], one[2]) - 0.42, Math.min(one[1], one[3]) - 0.42, 0.12, Math.abs(one[2] - one[0]) + 0.84, Math.abs(one[3] - one[1]) + 0.84, 0.2, RUBBER);
+        });
+        LANES.forEach(function (lane) { sign(lane.logo, -1.3, lane.y); }); back2client(3.2, 8.6);
+        draw.box(7.4, 4.6, 0, 1, 1, 0.3, ['#23466D', '#16324F', '#10273F']);
+      }
+      function tag(text, x, y, z, color, bg) {
+        var ctx = iso.ctx, p = iso.at(x, y, z), size = Math.max(12, Math.min(16, iso.s * 0.36));
+        ctx.font = '700 ' + size + 'px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        var wide = ctx.measureText(text).width + size * 1.3, high = size * 2;
+        ctx.fillStyle = bg || '#FFFFFF'; ctx.beginPath(); ctx.roundRect(p[0] - wide / 2, p[1] - high / 2, wide, high, 5); ctx.fill();
+        ctx.fillStyle = color || '#06111F'; ctx.fillText(text, p[0], p[1] + 0.5);
+      }
+      function sign(img, x, y) {
+        var ctx = draw.ctx, foot = draw.at(x, y, 0), p = draw.at(x, y, 1.75), r = draw.s * 0.62;
+        ctx.strokeStyle = '#5BA8F5'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(foot[0], foot[1]); ctx.lineTo(p[0], p[1]); ctx.stroke();
+        ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fill();
+        if (img.naturalWidth) { var k = r * 1.16 / Math.max(img.naturalWidth, img.naturalHeight); ctx.drawImage(img, p[0] - img.naturalWidth * k / 2, p[1] - img.naturalHeight * k / 2, img.naturalWidth * k, img.naturalHeight * k); }
+      }
+      /* Refunded orders end here: the return arrow, on the same kind of sign as the stores */
+      function back2client(x, y) {
+        var ctx = draw.ctx, foot = draw.at(x, y, 0), p = draw.at(x, y, 1.75), r = draw.s * 0.62;
+        ctx.strokeStyle = '#F0A330'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(foot[0], foot[1]); ctx.lineTo(p[0], p[1]); ctx.stroke();
+        ctx.fillStyle = '#F0A330'; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fill();
+        ctx.save(); ctx.translate(p[0], p[1]); ctx.scale(r / 15, r / 15); ctx.strokeStyle = '#2E1B00'; ctx.fillStyle = '#2E1B00'; ctx.lineWidth = 2.8;
+        ctx.beginPath(); ctx.moveTo(-3, -3); ctx.lineTo(3, -3); ctx.arc(3, 1.5, 4.5, -Math.PI / 2, Math.PI / 2); ctx.lineTo(-5, 6); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-9, -3); ctx.lineTo(-2.5, -7.8); ctx.lineTo(-2.5, 1.8); ctx.fill(); ctx.restore();
+      }
+      /* Puts a flat picture on the side of a box that faces down to the right */
+      function onSide(x, y, z, fn) {
+        var ctx = iso.ctx, p = iso.at(x, y, z);
+        ctx.save(); ctx.translate(p[0], p[1]); ctx.transform(0.866, -0.5, 0, 1, 0, 0); fn(ctx, iso.s); ctx.restore();
+      }
+      /* Every parcel here looks the same but for its tape, so each kind is drawn once and then stamped.
+         willReadFrequently keeps these small pictures in normal memory, where they cannot be lost. */
+      var stamps = {}, HIGH = 0.62 * 0.8, WIDE = 0.62 * 0.866;
+      function small(w, h) { var c = document.createElement('canvas'); c.width = Math.ceil(w * iso.ratio); c.height = Math.ceil(h * iso.ratio); c.getContext('2d', { willReadFrequently: true }).setTransform(iso.ratio, 0, 0, iso.ratio, 0, 0); return c; }
+      function stamp(x, y, z, tape) {
+        var s = iso.s, c = stamps[tape], p = iso.at(x, y, z);
+        if (!c) { c = stamps[tape] = small(WIDE * 2 * s + 4, (0.62 + HIGH) * s + 4); var one = Iso(c); one.s = s; one.ox = WIDE * s + 2; one.oy = HIGH * s + 2; one.parcel(0, 0, 0, 0.62, tape); }
+        iso.ctx.drawImage(c, p[0] - WIDE * s - 2, p[1] - HIGH * s - 2, c.width / iso.ratio, c.height / iso.ratio);
+      }
+      function botAt(s) {
+        if (!stamps.bot && bot.naturalWidth) { stamps.bot = small(s, s); stamps.bot.getContext('2d').drawImage(bot, 0, 0, s, s); }
+        return stamps.bot;
+      }
+      function sorted(items) {
+        var out = [];
+        items.forEach(function (a) { a.after = []; });
+        items.forEach(function (a) { items.forEach(function (b) {
+          if (a === b) return;
+          if (a.x + a.w <= b.x + 0.01 && a.y < b.y + b.d || a.y + a.d <= b.y + 0.01 && a.x < b.x + b.w) b.after.push(a);
+          else if (a.z + a.h <= b.z + 0.01 && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.d && b.y < a.y + a.d) b.after.push(a);
+        }); });
+        function visit(a) { if (a.seen) return; a.seen = true; a.after.forEach(visit); out.push(a); }
+        items.sort(function (a, b) { return a.x + a.y - b.x - b.y; }).forEach(visit);
+        return out;
+      }
+      function ease(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
+      function frame(t) {
+        var ctx = iso.ctx, items = [], latest = Math.floor(t / EVERY) + 8, k, lamp = '#73D04B', said = '', until = 0;
+        ctx.setTransform(iso.ratio, 0, 0, iso.ratio, 0, 0); ctx.clearRect(0, 0, iso.w, iso.h);
+        /* Moving lines on the belts */
+        ctx.strokeStyle = 'rgba(140,196,255,0.4)'; ctx.lineWidth = 1.2; ctx.beginPath();
+        BELTS.forEach(function (one) {
+          var dx = Math.sign(one[2] - one[0]), dy = Math.sign(one[3] - one[1]), size = Math.abs(one[2] - one[0]) + Math.abs(one[3] - one[1]);
+          for (var m = (t * SPEED) % 0.6; m < size; m += 0.6) {
+            var x = one[0] + dx * m, y = one[1] + dy * m;
+            if (one[0] === SPLIT && one[1] < MAIN && dy) y = y < MAIN ? one[1] + MAIN - one[1] - (y - one[1]) : y;
+            var a = iso.at(x - 0.36 * Math.abs(dy), y - 0.36 * Math.abs(dx), 0.32), b = iso.at(x + 0.36 * Math.abs(dy), y + 0.36 * Math.abs(dx), 0.32);
+            ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
+          }
+        });
+        ctx.stroke();
+        for (k = Math.max(0, latest - 34); k <= latest; k += 1) {
+          var lane = LANES[(k * 3 + (k >> 2)) % 4], bad = k % BAD === 3, since = t - k * EVERY, far = lane.toGate + since * SPEED;
+          if (since > -0.5 && since < 0.75) { said = bad ? 'Refunded, goes back to the client' : FOUND[k % FOUND.length]; if (bad) lamp = '#F0A330'; until = since; }
+          if (far < 0) continue;
+          var spot = along(bad ? lane.bad : lane.good, far);
+          if (!spot) continue;
+          items.push({ x: spot[0] - HALF, y: spot[1] - HALF, z: 0.32, w: 0.62, d: 0.62, h: 0.5, tape: bad && since > 0 ? '#F0A330' : lane.tape, left: bad ? Math.min(1, (long(lane.bad) - far) / 0.9) : 1, draw: function () { ctx.globalAlpha = this.left; stamp(this.x, this.y, this.z, this.tape); ctx.globalAlpha = 1; } });
+        }
+        LANES.forEach(function (lane, n) {
+          var count = 0, last = 0;
+          for (var j = 0; j <= latest; j += 1) {
+            if ((j * 3 + (j >> 2)) % 4 !== n || j % BAD === 3) continue;
+            var there = j * EVERY + (lane.whole - lane.toGate) / SPEED;
+            if (there <= t) { count += 1; last = there; }
+          }
+          var on = count % FULL, s = t - last, slide = 0, gone = 0;
+          if (count && !on && s < 4) { on = FULL; slide = ease((s - 0.3) / 1.2) * 3.4; gone = s < 2.7 ? ease((s - 1.6) / 1.1) * 14 : (1 - ease((s - 2.7) / 1.2)) * 14; if (s > 1.6) { on = 0; slide = 0; } }
+          var x = STACK + slide, y = lane.end - 0.72;
+          items.push({ x: STACK, y: y, z: 0, w: 1.44, d: 1.44, h: 1.6, draw: function () {
+            iso.pallet(x, y, 1.44, 1.44);
+            for (var q = 0; q < on; q += 1) stamp(x + 0.06 + (q % 2) * 0.68, y + 0.06 + ((q >> 1) % 2) * 0.68, 0.19 + (q >> 2) * 0.5, lane.tape);
+          } });
+          if (on && !slide) items.push({ x: x, y: y, z: 5, w: 1.4, d: 1.4, h: 1, draw: function () { tag(on === 1 ? '1 order' : on + ' orders', x + 0.7, y + 0.7, 2.35); } });
+          var cx = 16.2 + gone;
+          items.push({ x: cx, y: lane.end - 0.95, z: 0, w: 5.2, d: 1.8, h: 2.1, draw: function () {
+            iso.box(cx + 0.3, lane.end - 0.9, 0, 0.8, 1.8, 0.4, ['#0B1623', '#0B1623', '#060D16']); iso.box(cx + 3.9, lane.end - 0.9, 0, 0.8, 1.8, 0.4, ['#0B1623', '#0B1623', '#060D16']);
+            iso.box(cx, lane.end - 0.95, 0.4, 3.7, 1.8, 1.7, ['#FFFFFF', '#DCE7F3', '#B9CADC']);
+            iso.face(lane.tape === '#F4F7FB' ? '#8FA3B8' : lane.tape, [[cx, lane.end + 0.85, 0.75], [cx + 3.7, lane.end + 0.85, 0.75], [cx + 3.7, lane.end + 0.85, 1.05], [cx, lane.end + 0.85, 1.05]]);
+            iso.box(cx + 3.85, lane.end - 0.9, 0.4, 1.2, 1.8, 1.45, ['#2F8AE8', '#0F72DA', '#0A5AB0']);
+            iso.face('#0B2542', [[cx + 5.05, lane.end - 0.7, 1.1], [cx + 5.05, lane.end + 0.7, 1.1], [cx + 5.05, lane.end + 0.7, 1.65], [cx + 5.05, lane.end - 0.7, 1.65]]);
+          } });
+        });
+        /* The check: two posts and a beam over the main belt */
+        var BLUE = ['#4AA3FF', '#0F72DA', '#0A5AB0'];
+        items.push({ x: GATE, y: MAIN - 1.15, z: 0, w: 0.7, d: 0.4, h: 2.2, draw: function () { iso.box(GATE, MAIN - 1.15, 0, 0.7, 0.4, 2.2, BLUE); } });
+        items.push({ x: GATE, y: MAIN + 0.75, z: 0, w: 0.7, d: 0.4, h: 2.2, draw: function () { iso.box(GATE, MAIN + 0.75, 0, 0.7, 0.4, 2.2, BLUE); } });
+        items.push({ x: GATE - 0.1, y: MAIN - 1.3, z: 2.2, w: 0.9, d: 2.6, h: 0.95, draw: function () {
+          iso.box(GATE - 0.1, MAIN - 1.3, 2.2, 0.9, 2.6, 0.95, ['#FFFFFF', '#DCE7F3', '#F4F8FC']);
+          iso.box(GATE + 0.12, MAIN - 0.22, 3.15, 0.44, 0.44, 0.26, lamp === '#73D04B' ? ['#A6EE84', '#73D04B', '#5DB338'] : ['#FFCB73', '#F0A330', '#CC8420']);
+          onSide(GATE + 0.8, MAIN + 1.3, 3.15, function (c, s) {
+            if (mark.naturalWidth) { c.imageSmoothingQuality = 'high'; c.drawImage(mark, s * 0.1, s * 0.2, s * 0.62, s * 0.62 * mark.naturalHeight / mark.naturalWidth); }
+            c.font = '900 ' + s * 0.42 + 'px Inter, sans-serif'; c.textBaseline = 'middle'; c.textAlign = 'left';
+            c.fillStyle = '#4FA82C'; c.fillText('Omni', s * 0.78, s * 0.5); var w = c.measureText('Omni').width; c.fillStyle = '#006FDD'; c.fillText('fill', s * 0.78 + w, s * 0.5);
+          });
+        } });
+        items.push({ x: 7.5, y: 4.7, z: 0, w: 0.8, d: 0.8, h: 1.4, draw: function () {
+          var p = iso.at(7.9, 5.1, 1.15 + Math.sin(t * 1.7) * 0.05), s = iso.s * 1.75, face = botAt(s); if (face) ctx.drawImage(face, p[0] - s / 2, p[1] - s / 2, s, s);
+        } });
+        sorted(items).forEach(function (item) { item.draw(); });
+        if (said) tag(said, GATE + 0.3, MAIN, 4.25, lamp === '#73D04B' ? '#1F5C10' : '#5A3500', lamp === '#73D04B' ? '#D9F5CC' : '#FFD590');
+      }
+      function layout() {
+        canvas.style.left = '0'; canvas.style.width = '100%'; iso.fit(1.5);
+        var narrow = matchMedia('(max-width: 1020px)').matches;
+        iso.s = narrow ? Math.max(17, iso.w / 21) : Math.min(47, Math.max(28, iso.w / 40.5));
+        iso.ox = narrow ? iso.w * 0.38 : iso.w * 0.6 + Math.max(0, 1240 - iso.w) * 0.25; iso.oy = narrow ? iso.s * 4.6 : iso.h * 0.5 - iso.s * 4.6;
+        middle = iso.ox; setting();
+        /* The moving layer starts at the first belt, so nothing is redrawn behind the text */
+        var left = Math.max(0, Math.floor(iso.ox - 6.8 * 0.866 * iso.s));
+        canvas.style.left = left + 'px'; canvas.style.width = iso.w - left + 'px'; iso.fit(1.5); iso.ox -= left; stamps = {};
+        frame(clock);
+      }
+      var clock = 71.5, before = 0, middle = 0;
+      layout();
+      window.addEventListener('resize', layout);
+      LANES.forEach(function (lane) { lane.logo.onload = setting; }); [back, canvas].forEach(function (one) { one.addEventListener('contextrestored', layout); }); mark.onload = bot.onload = function () { frame(clock); };
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { frame(clock); });
+      whileSeen(canvas, function (now) { clock += Math.min(0.05, (now - (before || now)) / 1000); before = now; frame(clock); });
+      window.whScene = { set: function (t) { clock = t; frame(t); } };
+    })();
+
+    /* The pipeline: an order leaves a client's payment account, is checked, and lands in the batch or waits for review */
+    (function pipeline() {
+      var pipe = document.getElementById('wh-pipe'), lines = pipe.querySelector('svg.wh-lines-in'), box = pipe.querySelector('.wh-box');
+      var tiles = pipe.querySelectorAll('.wh-client'), check = pipe.querySelector('.wh-check'), out = pipe.querySelectorAll('.wh-out');
+      var NEXT = [
+        { from: 0, name: 'Jules Martin', items: '2 × Soy candle, fig', sku: 'CANDLE-FIG', zip: '75004', fix: '69002', town: 'Lyon' },
+        { from: 1, name: 'Eva Lind', items: '1 × Coffee beans, 1 kg', sku: 'COFFEE-1KG', zip: '111 51', town: 'Stockholm' },
+        { from: 2, name: 'Tom Becker', items: '3 × Notebook, A5', sku: 'NOTE-A5', zip: '20095', town: 'Hamburg', stop: 'Ordered twice', at: 3 },
+        { from: 3, name: 'Clara Weiss', items: '1 × Linen print, oat', sku: 'LINO-OAT', zip: '1010', town: 'Vienna' },
+        { from: 0, name: 'Nina Rossi', items: '1 × Soy candle, cedar', sku: 'CANDLE-CEDAR', zip: '20121', town: 'Milan', stop: 'Refunded', at: 0 },
+        { from: 1, name: 'Mats Berg', items: '2 × Coffee beans, 1 kg', sku: 'COFFEE-1KG', zip: '0150', town: 'Oslo' },
+        { from: 2, name: 'Marie Laurent', items: '1 × Notebook, A5', sku: 'NOTE-A5', zip: '75011', town: 'Paris' },
+        { from: 3, name: 'Paolo Conti', items: '2 × Linen print, oat', sku: 'LINO-OAT', zip: '00184', town: 'Rome', stop: 'Refunded', at: 0 },
+        { from: 0, name: 'Laura Janssen', items: '3 × Soy candle, fig', sku: 'CANDLE-FIG', zip: '2000', town: 'Antwerp' },
+        { from: 1, name: 'Emil Krause', items: '1 × Coffee beans, 1 kg', sku: 'COFFEE-1KG', zip: '04109', town: 'Leipzig', stop: 'Ordered twice', at: 3 }
+      ];
+      var number = 2051, turn = 0, timers = [], paths = [];
+      var rows = check.querySelectorAll('.wh-found li'), list = out[0].querySelector('ul'), held = out[1].querySelector('ul');
+      function wait(ms, fn) { timers.push(setTimeout(fn, ms)); }
+      function safe(el, text) { el.textContent = text; return el; }
+      function line(id, name, note) {
+        var li = document.createElement('li');
+        li.appendChild(safe(document.createElement('i'), id)); li.appendChild(safe(document.createElement('b'), name)); li.appendChild(safe(document.createElement('span'), note));
+        return li;
+      }
+      function put(ul, li, most) { ul.insertBefore(li, ul.firstChild); li.className = 'is-new'; while (ul.children.length > most) ul.removeChild(ul.lastChild); }
+      function draw() {
+        var home = pipe.getBoundingClientRect(), wide = check.getBoundingClientRect().left > tiles[1].getBoundingClientRect().right - 2;
+        function path(a, b) {
+          a = a.getBoundingClientRect(); b = b.getBoundingClientRect();
+          var x1 = (wide ? a.right : a.left + a.width / 2) - home.left, y1 = (wide ? a.top + a.height / 2 : a.bottom) - home.top;
+          var x2 = (wide ? b.left : b.left + b.width / 2) - home.left, y2 = (wide ? b.top + b.height / 2 : b.top) - home.top;
+          var mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+          return 'M' + x1 + ' ' + y1 + (wide ? 'C' + mx + ' ' + y1 + ' ' + mx + ' ' + y2 + ' ' : 'C' + x1 + ' ' + my + ' ' + x2 + ' ' + my + ' ') + x2 + ' ' + y2;
+        }
+        /* On phones the parts are stacked, so the lines end at the next heading */
+        var heads = pipe.querySelectorAll('.wh-step');
+        var all = [].map.call(tiles, function (t) { return path(t, wide ? check : heads[1]); }).concat([].map.call(out, function (o) { return path(check, wide ? o : heads[2]); }));
+        lines.setAttribute('viewBox', '0 0 ' + home.width + ' ' + home.height);
+        lines.innerHTML = all.map(function (d, n) { return '<path d="' + d + '"' + (n === 5 ? ' class="is-held"' : '') + '/>'; }).join('');
+        paths = lines.querySelectorAll('path');
+      }
+      function ride(n, done) {
+        var path = paths[n], long = path.getTotalLength(), from = performance.now(), time = 850;
+        path.classList.add('is-on'); box.classList.add('is-on');
+        (function step(now) {
+          var k = Math.max(0, Math.min(1, (now - from) / time)), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, p = path.getPointAtLength(long * e);
+          box.style.transform = 'translate(' + (p.x - 19) + 'px,' + (p.y - 21) + 'px)';
+          if (k < 1) return requestAnimationFrame(step);
+          path.classList.remove('is-on'); box.classList.remove('is-on'); done();
+        })(from);
+      }
+      function show(o, id) {
+        safe(check.querySelector('.wh-id'), 'Order ' + id); safe(check.querySelector('.wh-who'), o.name); safe(check.querySelector('.wh-what'), o.items);
+        var text = ['Paid, not refunded', '', o.sku, 'Not a duplicate'];
+        rows.forEach(function (row, n) {
+          row.className = ''; var say = row.querySelector('span'); safe(say, text[n]);
+          if (n === 1) {
+            if (o.fix) { say.appendChild(safe(document.createElement('s'), o.zip)); say.appendChild(document.createTextNode(' ')); say.appendChild(safe(document.createElement('mark'), o.fix)); say.appendChild(document.createTextNode(' ' + o.town)); }
+            else safe(say, o.zip + ' ' + o.town);
+          }
+          if (o.stop && n === o.at) safe(say, o.stop);
+        });
+        check.dataset.end = '';
+      }
+      function result(o) {
+        check.dataset.end = o.stop ? 'held' : o.fix ? 'fixed' : 'ready';
+        safe(check.querySelector('.wh-end b'), o.stop ? 'Flagged for review' : o.fix ? 'Address fixed' : 'Ready');
+      }
+      function land(o, id) { if (o.stop) put(held, line(id, o.name, o.stop), 2); else put(list, line(id, o.name, (o.fix || o.zip) + ' ' + o.town), 4); }
+      function go() {
+        var o = NEXT[turn % NEXT.length], id = number; turn += 1; number += 1;
+        tiles.forEach(function (t, n) { t.classList.toggle('is-on', n === o.from); });
+        ride(o.from, function () {
+          show(o, id);
+          var last = o.stop ? o.at : 3;
+          for (var n = 0; n <= last; n += 1) (function (k) { wait(250 + k * 420, function () { rows[k].className = o.stop && k === o.at ? 'is-bad' : k === 1 && o.fix ? 'is-fixed' : 'is-good'; }); })(n);
+          wait(500 + last * 420, function () { result(o); });
+          wait(1900 + last * 420, function () { ride(o.stop ? 5 : 4, function () { land(o, id); wait(900, go); }); });
+        });
+      }
+      draw(); window.addEventListener('resize', draw); if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+      show(NEXT[0], 2050); rows.forEach(function (row, n) { row.className = n === 1 ? 'is-fixed' : 'is-good'; }); result(NEXT[0]);
+      if (still || !('IntersectionObserver' in window)) return;
+      turn = 1; var running = false;
+      new IntersectionObserver(function (seen) {
+        var on = seen[seen.length - 1].isIntersecting;
+        if (on && !running) { running = true; wait(1600, go); }
+        if (!on && running) { running = false; timers.forEach(clearTimeout); timers = []; }
+      }).observe(pipe);
+    })();
+    /* The same symbols as on the Import format page */
+    var KINDS = ["<svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7.6 3H10.6L8.8 21H5.8ZM15.2 3H18.2L16.4 21H13.4Z\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\".9\" stroke-linejoin=\"round\" fill-rule=\"evenodd\"/><path d=\"M3.4 7.4H20.6V10.2H3.4ZM3.4 13.8H20.6V16.6H3.4Z\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\".9\" stroke-linejoin=\"round\" fill-rule=\"evenodd\" opacity=\"0.45\"/></svg>", "<svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 21.2V19.6A6 6 0 0 1 10 13.6H14A6 6 0 0 1 20 19.6V21.2Z\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\".9\" stroke-linejoin=\"round\" fill-rule=\"evenodd\"/><path d=\"M12 2.8A4.2 4.2 0 1 1 12 11.2 4.2 4.2 0 1 1 12 2.8Z\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\".9\" stroke-linejoin=\"round\" fill-rule=\"evenodd\" opacity=\"0.45\"/></svg>", "<svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 2.5A6.7 6.7 0 0 1 18.7 9.2C18.7 13 15 16.6 12 19.6 9 16.6 5.3 13 5.3 9.2A6.7 6.7 0 0 1 12 2.5ZM12 6.7A2.5 2.5 0 1 0 12 11.7 2.5 2.5 0 1 0 12 6.7Z\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\".9\" stroke-linejoin=\"round\" fill-rule=\"evenodd\"/><path d=\"M3 17.5 6.6 16.3 8.5 18.9 5.6 21.2H18.4L15.5 18.9 17.4 16.3 21 17.5 22 22H2Z\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\".9\" stroke-linejoin=\"round\" fill-rule=\"evenodd\" opacity=\"0.45\"/></svg>", "<svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 2.5A6.7 6.7 0 0 1 18.7 9.2C18.7 13 15 16.6 12 19.6 9 16.6 5.3 13 5.3 9.2A6.7 6.7 0 0 1 12 2.5ZM12 6.7A2.5 2.5 0 1 0 12 11.7 2.5 2.5 0 1 0 12 6.7Z\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\".9\" stroke-linejoin=\"round\" fill-rule=\"evenodd\"/><path d=\"M3 17.5 6.6 16.3 8.5 18.9 5.6 21.2H18.4L15.5 18.9 17.4 16.3 21 17.5 22 22H2Z\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\".9\" stroke-linejoin=\"round\" fill-rule=\"evenodd\" opacity=\"0.45\"/></svg>", "<svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 2.5A6.7 6.7 0 0 1 18.7 9.2C18.7 13 15 16.6 12 19.6 9 16.6 5.3 13 5.3 9.2A6.7 6.7 0 0 1 12 2.5ZM12 6.7A2.5 2.5 0 1 0 12 11.7 2.5 2.5 0 1 0 12 6.7Z\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\".9\" stroke-linejoin=\"round\" fill-rule=\"evenodd\"/><path d=\"M3 17.5 6.6 16.3 8.5 18.9 5.6 21.2H18.4L15.5 18.9 17.4 16.3 21 17.5 22 22H2Z\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\".9\" stroke-linejoin=\"round\" fill-rule=\"evenodd\" opacity=\"0.45\"/></svg>", "<svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M8.4 4H20.4L17.4 8.8 20.4 13.6H8.4Z\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\".9\" stroke-linejoin=\"round\" fill-rule=\"evenodd\"/><path d=\"M4 2.8H6V21.4H4Z\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\".9\" stroke-linejoin=\"round\" fill-rule=\"evenodd\" opacity=\"0.45\"/></svg>", "<svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2.6 4H5V20H2.6ZM10 4H12.2V20H10ZM17.2 4H18.4V20H17.2ZM19.8 4H21.6V20H19.8Z\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\".9\" stroke-linejoin=\"round\" fill-rule=\"evenodd\"/><path d=\"M6.6 4H8.4V20H6.6ZM13.8 4H15.6V20H13.8Z\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\".9\" stroke-linejoin=\"round\" fill-rule=\"evenodd\" opacity=\"0.45\"/></svg>", "<svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 9.4H21V14.2H3ZM6 3H18V7.8H6Z\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\".9\" stroke-linejoin=\"round\" fill-rule=\"evenodd\"/><path d=\"M3 15.8H21V21H3Z\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\".9\" stroke-linejoin=\"round\" fill-rule=\"evenodd\" opacity=\"0.45\"/></svg>"];
     var ORDERS = [
       ['1048', 'Clara Weiss', 'Kurfürstendamm 21', '10719', 'Berlin', 'DE', 'NOTE-A5', 2],
       ['1049', 'Jules Martin', 'Rue de Rivoli 10', '75004', 'Paris', 'FR', 'PEN-SET', 1],
@@ -378,12 +645,12 @@
     function start() { cols = NAMES.map(function (name, at) { return { name: name, at: at }; }); reset.hidden = true; draw(); }
     function draw() {
       table.innerHTML = '<thead><tr>' + cols.map(function (c, n) {
-        return '<th scope="col"><input maxlength="24" aria-label="Column ' + (n + 1) + ' name"><div class="wh-moves"><button type="button" class="is-back" data-n="' + n + '" data-by="-1" aria-label="Move left"' + (n ? '' : ' disabled') + '>' + ARROW + '</button><button type="button" data-n="' + n + '" data-by="1" aria-label="Move right"' + (n < cols.length - 1 ? '' : ' disabled') + '>' + ARROW + '</button></div></th>';
+        return '<th scope="col"><div class="wh-head-cell"><span class="wh-kind">' + KINDS[c.at] + '</span><input maxlength="24" aria-label="Column ' + (n + 1) + ' name"></div><div class="wh-moves"><button type="button" class="is-back" data-n="' + n + '" data-by="-1" aria-label="Move left"' + (n ? '' : ' disabled') + '>' + ARROW + '</button><button type="button" data-n="' + n + '" data-by="1" aria-label="Move right"' + (n < cols.length - 1 ? '' : ' disabled') + '>' + ARROW + '</button></div></th>';
       }).join('') + '</tr></thead><tbody>' + ORDERS.map(function (o) {
         return '<tr>' + cols.map(function (c) { return '<td>' + o[c.at] + '</td>'; }).join('') + '</tr>';
       }).join('') + '</tbody>';
       table.querySelectorAll('input').forEach(function (field, n) {
-        field.value = cols[n].name;
+        field.value = cols[n].name; field.parentNode.style.minWidth = Math.max(5, field.value.length) * 9.6 + 66 + 'px';
         field.addEventListener('input', function () { cols[n].name = field.value; reset.hidden = false; });
       });
     }
@@ -400,6 +667,101 @@
     });
     reset.addEventListener('click', start);
     start();
+
+    var CHATS = [
+      { ask: 'What do we have to ship?', answer: 'There are 24 orders to ship, for three clients:', rows: [['Lino & Co', '9 orders'], ['Brewmates', '8 orders'], ['Wick & Wax', '7 orders']], after: 'Three batches are not downloaded yet.' },
+      { ask: 'Add the tracking numbers from this file.', file: 'tracking-today.csv', answer: 'I matched all 18 rows to orders:', rows: [['Lino & Co', '6 orders'], ['Brewmates', '6 orders'], ['Wick & Wax', '6 orders']], done: 'You approved it, and the orders are marked shipped' },
+      { ask: 'The match jar for Eva Lind is broken. Tell the client.', answer: 'I’ll send the order back to Wick & Wax with this note:', rows: [['Order', '1 × Match jar, Stockholm'], ['Note', 'The jar is broken']], done: 'You approved it, and the client has the order' },
+      { ask: 'Use the same format as this file.', file: 'import-sample.csv', answer: 'This is what I copied from your file:', rows: [['Columns', '9, in the same order'], ['Separator', 'Semicolon'], ['House number', 'In its own column']], done: 'You approved the new import format' }
+    ];
+    var asks = document.getElementById('wh-asks');
+    var chats = document.getElementById('wh-chats');
+    function add(parent, tag, text, name) { var el = parent.appendChild(document.createElement(tag)); if (text) el.textContent = text; if (name) el.className = name; return el; }
+    CHATS.forEach(function (chat, n) {
+      var button = add(asks, 'button', chat.ask);
+      button.type = 'button';
+      button.addEventListener('click', function () { pick(n); });
+      var box = add(chats, 'div', '', 'wh-chat');
+      var ask = add(box, 'div', chat.ask, 'wh-ask');
+      if (chat.file) add(ask, 'small', chat.file);
+      var reply = add(box, 'div', '', 'wh-reply');
+      var bot = add(reply, 'img');
+      bot.src = '/assets/ops-agent/ops-agent-bot.svg'; bot.alt = '';
+      var text = add(reply, 'div');
+      add(text, 'p', chat.answer);
+      var list = add(text, 'dl');
+      chat.rows.forEach(function (row) { var line = add(list, 'div'); add(line, 'dt', row[0]); add(line, 'dd', row[1]); });
+      if (chat.after) add(text, 'p', chat.after);
+      if (chat.done) { var done = add(text, 'p', '', 'wh-ok'); done.innerHTML = CHECK.replace('<svg ', '<svg width="19" height="19" '); add(done, 'span', chat.done); }
+    });
+    function pick(n) {
+      [].forEach.call(asks.children, function (el, i) { el.setAttribute('aria-pressed', i === n); });
+      [].forEach.call(chats.children, function (el, i) { el.classList.toggle('is-on', i === n); el.setAttribute('aria-hidden', i !== n); });
+    }
+    pick(1);
+
+    /* Screens */
+    var tabs = [].slice.call(document.querySelectorAll('#wh-tabs button')), shots = document.getElementById('wh-shots').children;
+    function open(n) { tabs.forEach(function (el, i) { el.setAttribute('aria-pressed', i === n); shots[i].classList.toggle('is-on', i === n); shots[i].setAttribute('aria-hidden', i !== n); }); }
+    tabs.forEach(function (el, n) { el.addEventListener('click', function () { open(n); }); });
+    open(0);
+
+    /* Invitation */
+    var envelope = document.querySelector('.wh-envelope');
+    if (still || !('IntersectionObserver' in window)) envelope.classList.add('is-open');
+    else new IntersectionObserver(function (seen) { if (seen[0].isIntersecting) { envelope.classList.add('is-open'); this.disconnect(); } }, { threshold: 0.35 }).observe(envelope);
+
+    /* Price: a box for every 100 orders */
+    (function pallets() {
+      var iso = Iso(document.getElementById('wh-pallets')), slider = document.getElementById('wh-orders'), sum = document.getElementById('wh-sum'), shown = 0, id = 0;
+      var TAPES = ['#3B9BFF', '#73D04B', '#E4577E', '#F4F7FB'];
+      function number(n) { return n.toLocaleString('en-US'); }
+      function paint() {
+        id = 0;
+        var want = Math.round(slider.value / 100);
+        shown = still ? want : shown + Math.sign(want - shown) * Math.min(Math.abs(want - shown), Math.max(1, Math.round(Math.abs(want - shown) / 9)));
+        var ctx = iso.ctx; ctx.setTransform(iso.ratio, 0, 0, iso.ratio, 0, 0); ctx.clearRect(0, 0, iso.w, iso.h);
+        iso.face('#D3E3F4', [[-0.9, -0.9, 0], [8.3, -0.9, 0], [8.3, 8.3, 0], [-0.9, 8.3, 0]]);
+        /* One pallet for each client, and the boxes are shared between them */
+        for (var p = 0; p < 4; p += 1) {
+          var px = (p >> 1) * 4.3, py = (p % 2) * 4.3, here = Math.floor((shown + 3 - p) / 4);
+          iso.pallet(px, py, 3.1, 3.1);
+          for (var n = 0; n < here; n += 1) { var at = n % 9; iso.parcel(px + 0.05 + (at % 3) * 1.01, py + 0.05 + Math.floor(at / 3) * 1.01, 0.19 + Math.floor(n / 9) * 0.8, 0.98, TAPES[p], 0.78); }
+        }
+        if (shown !== want) id = requestAnimationFrame(paint);
+      }
+      function change() {
+        var n = Number(slider.value), cost = 99 + Math.max(0, n - 2000) * 0.04;
+        slider.style.setProperty('--fill', (n - 200) / 88 + '%');
+        sum.innerHTML = '<b>' + number(n) + ' orders</b> a month cost you <b>$' + number(cost) + '</b> on the Partner plan.';
+        slider.setAttribute('aria-valuetext', number(n) + ' orders');
+        if (!id) id = requestAnimationFrame(paint);
+      }
+      function size() { iso.fit(); iso.s = Math.min(iso.w / 16.2, iso.h / 11.3); iso.ox = iso.w / 2; iso.oy = iso.h - iso.s * 8.6; if (!id) id = requestAnimationFrame(paint); }
+      slider.addEventListener('input', change); window.addEventListener('resize', size); size(); change();
+    })();
+
+    /* Questions */
+    var QA = [
+      ['Is Omnifill a warehouse?', 'No, it is software. You keep your clients, your prices and your own warehouse system.'],
+      ['Does it replace our system?', 'No. You import each batch into the system you use now. When you are done, you can also upload tracking numbers, but you don’t have to.'],
+      ['Do we get all of a client’s orders?', 'Yes, if you are their only warehouse. If they use several, their export rules decide.'],
+      ['What do we see before orders are sent?', 'Products, quantity and country. The name and address come with the order.'],
+      ['Can we see clients’ accounts?', 'No. Their Stripe, PayPal and shop connections stay private, and so do their prices.'],
+      ['What if an order is still wrong?', 'Report it with a note. It goes back to your client and returns once it is fixed.']
+    ];
+    var rack = document.getElementById('wh-rack'), slip = document.getElementById('wh-slip');
+    QA.forEach(function (one, n) {
+      var box = add(rack, 'button'); box.type = 'button'; add(box, 'span', one[0]);
+      var page = add(slip, 'div'); add(page, 'h3', one[0]); add(page, 'p', one[1]);
+      box.addEventListener('click', function () {
+        ask(n);
+        /* On phones the answer is above the boxes: bring it back into view */
+        if (slip.getBoundingClientRect().top < 80) window.scrollBy({ top: slip.getBoundingClientRect().top - 90, behavior: still ? 'auto' : 'smooth' });
+      });
+    });
+    function ask(n) { [].forEach.call(rack.children, function (el, i) { el.setAttribute('aria-pressed', i === n); slip.children[i].classList.toggle('is-on', i === n); }); }
+    ask(0);
   })();
 </script>
 </body>

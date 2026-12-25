@@ -159,8 +159,8 @@ const OfFileFormat = ({ format, fields, canEdit = true, library, onChange }) => 
   const wanted = search.trim().toLowerCase();
   const fits = (...texts) => !wanted || texts.some(text => String(text || '').toLowerCase().includes(wanted));
   const saved = (library?.formats || []).filter(item => fits(item.name));
-  const profiles = EXPORT_PROFILES.filter(profile => fits(profile.name, profile.partner, profile.region));
-  const now = (library?.formats || []).find(item => same(item.mapping, columns, item.separator || 'comma')) || EXPORT_PROFILES.find(profile => same(readyMade(profile), columns, 'comma'));
+  const profiles = shownExportProfiles().filter(profile => fits(profile.name, profile.partner, profile.region));
+  const now = (library?.formats || []).find(item => same(item.mapping, columns, item.separator || 'comma')) || shownExportProfiles().find(profile => same(readyMade(profile), columns, 'comma'));
   const use = (next, mark, from) => { onChange({ columns:next, separator:mark, values:null }, from); setSearch(''); };
   return (
     <>
@@ -175,7 +175,7 @@ const OfFileFormat = ({ format, fields, canEdit = true, library, onChange }) => 
         </label>
       </div>
       {canEdit && (
-        <OfOpen Icon={FileSpreadsheet} title="Use another format" detail={now ? `Now ${now.name}` : `${library ? `${library.formats.length} saved, ` : ''}${EXPORT_PROFILES.length} ready-made`}>
+        <OfOpen Icon={FileSpreadsheet} title="Use another format" detail={now ? `Now ${now.name}` : `${library ? `${library.formats.length} saved, ` : ''}${shownExportProfiles().length} ready-made`}>
           <input className="of-field" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search formats" aria-label="Search formats"/>
           {library?.loading && <p className="of-muted">Loading your formats</p>}
           {saved.map(item => (

@@ -18,6 +18,8 @@ const SMART_CSV_FIELDS = [
   { key:'first_name', label:'First name', aliases:['first name', 'shipping first name', 'ship to first name', 'recipient first name', 'billing first name', 'customer first name', 'contributor first name'] },
   { key:'last_name', label:'Last name', aliases:['last name', 'shipping last name', 'ship to last name', 'recipient last name', 'billing last name', 'customer last name', 'contributor last name'] },
   { key:'full_name', label:'Full name', aliases:['name', 'full name', 'customer name', 'shipping name', 'ship to name', 'recipient', 'recipient name', 'buyer name', 'payer name', 'backer name', 'contributor name'] },
+  // Only a whole match: "Company VAT" is not the company, and "Shipping company" can be the carrier.
+  { key:'company', label:'Company', exact:true, aliases:['company', 'company name', 'shipping company', 'shipping company name', 'ship to company', 'ship to company name', 'recipient company', 'customer company', 'business name', 'organization', 'organisation', 'billing company', 'billing company name'] },
   { key:'email', label:'Email', aliases:['email', 'email address', 'customer email', 'buyer email', 'payer email', 'from email address', 'billing email', 'ship to email', 'contributor email'] },
   { key:'phone', label:'Phone', aliases:['phone', 'phone number', 'contact phone number', 'shipping phone', 'shipping phone number', 'billing phone', 'billing phone number', 'ship to phone', 'ship to phone number', 'recipient phone', 'recipient phone number'] },
   { key:'address_line1', label:'Street and number', aliases:['address', 'address 1', 'address line 1', 'address_line_1', 'shipping address', 'shipping address 1', 'shipping street', 'shipping street 1', 'street', 'street 1', 'ship to street', 'ship to street 1', 'shipping address line1'] },
@@ -129,9 +131,12 @@ const parseSmartDelimited = (text, delimiter = ',') => {
   return { headers, rows: objects };
 };
 
+const CARRIER_NAMES = /^(dhl|ups|usps|fedex|gls|dpd|tnt|hermes|evri|royal mail|postnl|packeta|inpost|colissimo|la poste)\b/i;
+
 const smartValueScore = (fieldKey, values) => {
   const nonEmpty = values.map(value => String(value || '').trim()).filter(Boolean);
   if (!nonEmpty.length) return 0;
+  if (fieldKey === 'company') return nonEmpty.filter(value => CARRIER_NAMES.test(value)).length > nonEmpty.length / 2 ? -100 : 0;
   if (fieldKey === 'email') return nonEmpty.filter(value => /@/.test(value)).length >= Math.ceil(nonEmpty.length / 2) ? 18 : 0;
   if (fieldKey === 'amount') return nonEmpty.filter(value => /[$\u20AC\u00A3]|\d+[.,]?\d*/.test(value)).length >= Math.ceil(nonEmpty.length / 2) ? 10 : 0;
   if (fieldKey === 'qty') return nonEmpty.filter(value => /^\d+$/.test(value)).length >= Math.ceil(nonEmpty.length / 2) ? 14 : 0;
@@ -152,6 +157,7 @@ const smartHeaderScore = (header, field) => {
     const aliasCompact = smartCompactText(alias);
     if (!aliasNorm) continue;
     if (compact === aliasCompact) best = Math.max(best, 100);
+    else if (field.exact) continue;
     else if (compact.includes(aliasCompact) && aliasCompact.length > 4) best = Math.max(best, 76);
     else if (aliasCompact.includes(compact) && compact.length > 5) best = Math.max(best, 62);
     else {
@@ -163,7 +169,7 @@ const smartHeaderScore = (header, field) => {
 };
 
 const SMART_CSV_RECIPIENT_FIELDS = new Set([
-  'first_name', 'last_name', 'full_name', 'phone',
+  'first_name', 'last_name', 'full_name', 'company', 'phone',
   'address_line1', 'address_line2', 'city', 'state', 'postal_code', 'country',
 ]);
 
@@ -196,6 +202,8 @@ const guessSmartCsvMapping = (headers, rows, fields = SMART_CSV_FIELDS) => {
     usedHeaders.add(candidate.header);
     usedFields.add(candidate.field);
   }
+  // A billing company does not belong on a parcel to another address.
+  if (/billing/i.test(mapping.company || '') && mapping.address_line1 && !/billing/i.test(mapping.address_line1)) delete mapping.company;
   return { mapping, confidence };
 };
 
@@ -290,6 +298,7 @@ const smartOrdersFromRows = (rows, mapping, source) => {
         date: smartNormalizeDate(valueFor(row, 'date')),
         firstName,
         lastName,
+        company: valueFor(row, 'company') || null,
         email: valueFor(row, 'email') || null,
         phone: valueFor(row, 'phone') || null,
         addressLine1: valueFor(row, 'address_line1') || null,
@@ -355,6 +364,7 @@ const CAMPAIGN_ORDER_FROM_ROW = {
       source:       'kickstarter',
       firstName,
       lastName,
+      company:      campaignColumn(row, 'Shipping Company', 'Company', 'Company Name'),
       email:        campaignColumn(row, 'Email', 'Email Address'),
       addressLine1: campaignColumn(row, 'Shipping Address 1', 'Shipping Address', 'Address 1', 'Address'),
       addressLine2: campaignColumn(row, 'Shipping Address 2', 'Address 2'),
@@ -395,6 +405,7 @@ const CAMPAIGN_ORDER_FROM_ROW = {
       source:       'indiegogo',
       firstName:    first,
       lastName:     last,
+      company:      campaignColumn(row, 'Ship To Company', 'Shipping Company', 'Company', 'Company Name'),
       email:        campaignColumn(row, 'Email', 'Contributor Email', 'Ship To Email'),
       phone:        campaignColumn(row, 'Ship To Phone', 'Phone'),
       addressLine1: campaignColumn(row, 'Ship To Street 1', 'Ship To Street', 'Shipping Address', 'Address 1', 'Address'),
@@ -434,6 +445,7 @@ const CAMPAIGN_ORDER_FROM_ROW = {
       source:       'gamefound',
       firstName:    first,
       lastName:     last,
+      company:      campaignColumn(row, 'Shipping company', 'Company', 'Company name'),
       email:        campaignColumn(row, 'Email'),
       phone:        campaignColumn(row, 'Phone'),
       addressLine1: campaignColumn(row, 'Shipping address', 'Street', 'Address', 'Address 1'),
@@ -586,7 +598,6 @@ const OrderFileImport = ({ onImported }) => {
             ? `${ofPlural(rows.length, 'row')}, ${ofPlural(headers.length, 'column')}`
             : 'Etsy, Kickstarter, Gamefound and Indiegogo exports are recognised. Other files are matched column by column.'}</p>
         </div>
-        {!rows && <span className="of-inline of-desk"><OfSourceLogo source="etsy"/><OfSourceLogo source="kickstarter"/><OfSourceLogo source="gamefound"/><OfSourceLogo source="indiegogo"/></span>}
         <OfButton onClick={() => fileInputRef.current?.click()}>{rows ? 'Choose another' : 'Choose file'}</OfButton>
         <input ref={fileInputRef} type="file" hidden accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" onChange={event => { handleFile(event.target.files[0]); event.target.value = ''; }}/>
       </div>
@@ -622,7 +633,7 @@ const OrderFileImport = ({ onImported }) => {
                   {orders.slice(0, 5).map((order, index) => (
                     <tr key={index}>
                       <td>{order.source_id}</td>
-                      <td>{[order.firstName, order.lastName].filter(Boolean).join(' ')}</td>
+                      <td>{[order.firstName, order.lastName].filter(Boolean).join(' ')}{order.company && <span className="of-muted of-block">{order.company}</span>}</td>
                       <td>{order.email}</td>
                       <td>{[order.addressLine1, order.addressLine2].filter(Boolean).join(', ')}</td>
                       <td>{order.city}</td>
@@ -705,6 +716,51 @@ const StoreConnectForm = ({ source, onClose }) => {
   );
 };
 
+// Shopify only gives a shop's orders to an app that belongs to the shop, or to one from its App Store.
+const ShopifyOwnAppForm = ({ onConnected, onClose }) => {
+  const [values, setValues] = useState({ shop:'', clientId:'', clientSecret:'' });
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const field = (key, label, props) => (
+    <OfField label={label}>
+      <input className="of-field" value={values[key]} autoComplete="off" spellCheck={false} {...props} onChange={event => { const { value } = event.target; setValues(current => ({ ...current, [key]:value })); setError(''); }}/>
+    </OfField>
+  );
+  const submit = async event => {
+    event.preventDefault();
+    if (Object.values(values).some(value => !value.trim())) { setError('Fill in all three fields.'); return; }
+    setSaving(true);
+    setError('');
+    const { ok, data } = await api('POST', '/api/shopify/connect-own-app', values);
+    setSaving(false);
+    if (ok) onConnected(data);
+    else setError(data?.error || 'Shopify could not be connected. Try again.');
+  };
+  return (
+    <form className="of-stack" onSubmit={submit}>
+      <p>Shopify asks you to make a small app for your own shop. It takes about five minutes, once.</p>
+      <ol style={{ margin:0, paddingLeft:20, display:'grid', gap:8 }}>
+        <li>Open the <a href="https://dev.shopify.com/dashboard" target="_blank" rel="noreferrer" style={{ color:'var(--blue)' }}>Shopify Dev Dashboard</a> with your shop’s login. Choose <strong>Create app</strong> and name it Omnifill.</li>
+        <li>Under <strong>Scopes</strong>, enter <code>read_orders</code>. Leave the rest as it is, then choose <strong>Create app</strong> and <strong>Release</strong>.</li>
+        <li>Open the app’s <strong>Settings</strong>. Next to Protected customer data, choose <strong>Manage</strong>. Select customer data, name, email, phone and address, each with the reason App functionality, and save.</li>
+        <li>Open <strong>Overview</strong>, choose <strong>Install app</strong> and pick your shop. The page that opens afterwards is only a placeholder, so you can close it.</li>
+        <li>In the app’s <strong>Settings</strong>, copy the Client ID and the Client secret into the fields below.</li>
+      </ol>
+      <div className="of-fields">
+        {field('shop', 'Shop address', { placeholder:'coolbrand.myshopify.com' })}
+        {field('clientId', 'Client ID')}
+        {field('clientSecret', 'Client secret', { type:'password', autoComplete:'new-password' })}
+      </div>
+      <p className="of-muted">Omnifill can only read your orders. The secret is stored encrypted and never shown again.</p>
+      {error && <p className="of-bad" role="alert">{error}</p>}
+      <div className="of-inline is-wide">
+        <OfButton primary type="submit" disabled={saving}>{saving ? 'Connecting' : 'Connect Shopify'}</OfButton>
+        <OfLink onClick={onClose}>Cancel</OfLink>
+      </div>
+    </form>
+  );
+};
+
 const LIVE_SOURCES = {
   stripe: {
     api:'/api/stripe', account:data => data.accountId, connect:'/api/stripe/connect',
@@ -715,7 +771,7 @@ const LIVE_SOURCES = {
   woocommerce: { api:'/api/woocommerce', account:data => data.storeUrl, syncBody:{} },
   adobe_commerce: { api:'/api/connectors/adobe-commerce', account:data => data.storeUrl, syncBody:{} },
 };
-const FILE_ONLY_SOURCES = 'Amazon, Square and BigCommerce work with a file today.';
+const FILE_ONLY_SOURCES = 'Bring in any other shop with Smart CSV upload, above.';
 const sourceLabel = id => PLATFORM_CFG[id]?.label || id;
 
 const AutoSyncForm = ({ settings, onSaved, onClose }) => {
@@ -833,6 +889,13 @@ const SourcesScreen = ({ onOrdersChanged, onNavigate, orders = [], ordersLoading
     setNotice({ ok:true, text:`${sourceLabel(id)} is disconnected. Its orders are still here.` });
   };
 
+  const shopifyConnected = data => {
+    setConnections(current => ({ ...current, shopify:{ ...current.shopify, ...data } }));
+    setOpen('');
+    setNotice({ ok:true, text:'Shopify is connected.' });
+    sync(['shopify']);
+  };
+
   const connectAdobe = async reconnect => {
     if (!reconnect && adobe.id && adobe.state !== 'FAILED' && adobe.setupUrl) {
       window.location.href = adobe.setupUrl;
@@ -867,9 +930,16 @@ const SourcesScreen = ({ onOrdersChanged, onNavigate, orders = [], ordersLoading
     onOrdersChanged();
   };
 
+  // What stopped the last sync, shown in full under the shop.
+  const problem = id => {
+    if (syncing.includes(id)) return '';
+    return results[id] ? (results[id].ok ? '' : results[id].text) : connections[id]?.lastError || '';
+  };
+
   const status = id => {
     if (syncing.includes(id)) return <span className="of-muted">Syncing</span>;
-    if (results[id]) return <span className={results[id].ok ? 'of-ok' : 'of-bad'}>{results[id].text}</span>;
+    if (problem(id)) return <span className="of-bad">Not syncing</span>;
+    if (results[id]) return <span className="of-ok">{results[id].text}</span>;
     const synced = relativeTime(connections[id]?.lastSyncedAt);
     return synced ? <span className="of-ok">Synced {synced}</span> : <span className="of-muted">Not synced yet</span>;
   };
@@ -913,6 +983,7 @@ const SourcesScreen = ({ onOrdersChanged, onNavigate, orders = [], ordersLoading
                 {status(id)}
                 <OfLink aria-expanded={open === id} onClick={() => setOpen(open === id ? '' : id)}>{open === id ? 'Close' : 'Manage'}</OfLink>
               </div>
+              {problem(id) && <div className="of-setup-body"><p className="of-bad" role="alert">{problem(id)}</p></div>}
               {open === id && (
                 <div className="of-setup-body of-inline is-wide">
                   <OfButton disabled={syncing.includes(id)} onClick={() => sync([id])}>Sync now</OfButton>
@@ -928,7 +999,7 @@ const SourcesScreen = ({ onOrdersChanged, onNavigate, orders = [], ordersLoading
 
       <section className="of-section">
         <h2>Upload a file</h2>
-        <OfRow Icon={SmartCsvIcon} title="Smart CSV upload" detail="Give Ops Agent any order file. It works out the columns and shows you the orders before adding them. For example a Kickstarter, Gamefound or Indiegogo export, an Etsy or Amazon order report, or your own Excel list.">
+        <OfRow Icon={SmartCsvIcon} title="Smart CSV upload" detail="Give Ops Agent any order file. It works out the columns and shows you the orders before adding them. For example an Etsy or Amazon order report, a Kickstarter, Gamefound or Indiegogo export, or your own Excel list.">
           <OfButton primary onClick={() => { setOpenTarget('ops-agent', { upload:true }); onNavigate?.('ops-agent'); }}>Upload a file</OfButton>
         </OfRow>
         {matchByHand
@@ -949,17 +1020,13 @@ const SourcesScreen = ({ onOrdersChanged, onNavigate, orders = [], ordersLoading
                 </div>
                 <OfButton onClick={() => connect(id)}>{id === 'adobe_commerce' && adobe.id && adobe.state !== 'FAILED' ? 'Continue setup' : 'Connect'}</OfButton>
               </div>
-              {open === id && <div className="of-setup-body"><StoreConnectForm source={id} onClose={() => setOpen('')}/></div>}
+              {open === id && <div className="of-setup-body">
+                {id === 'shopify' && !connections.shopify?.oneClick
+                  ? <ShopifyOwnAppForm onConnected={shopifyConnected} onClose={() => setOpen('')}/>
+                  : <StoreConnectForm source={id} onClose={() => setOpen('')}/>}
+              </div>}
             </div>
           ))}
-          <div className="of-row">
-            <OfSourceLogo source="etsy"/>
-            <div className="of-row-text">
-              <div className="of-strong">Etsy</div>
-              <p>Works with a file for now. In Etsy, open Settings, Options, Download Data, choose Order Items and download it.</p>
-            </div>
-            <OfButton onClick={() => { setMatchByHand(true); window.scrollTo({ top:0, behavior:'smooth' }); }}>Add the file</OfButton>
-          </div>
           <OfRow Icon={MessageSquare} title="Selling somewhere else?" detail={FILE_ONLY_SOURCES}>
             <OfLink onClick={() => onNavigate?.('help')}>Tell us what you use</OfLink>
           </OfRow>

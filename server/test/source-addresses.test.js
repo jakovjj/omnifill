@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  deliveryCompany,
   shopifyFulfillmentDetails,
   stripeChargeFulfillmentDetails,
   stripeSessionFulfillmentDetails,
@@ -73,4 +74,20 @@ test('Shopify fulfillment details use shipping fields and fill gaps from billing
   assert.equal(recipient.phone, '555-3333');
   assert.equal(recipient.address.address1, '7 Shipping Blvd');
   assert.equal(recipient.address.zip, '80202');
+});
+
+test('the company comes from the address the parcel goes to', () => {
+  const billing = { address1:'2 Billing Rd', company:'Billing GmbH' };
+  const company = (shipping, from = billing) => shopifyFulfillmentDetails({ shipping_address:shipping, billing_address:from }).company;
+  assert.equal(company({ address1:'1 Shipping Way', company:' Shipping GmbH ' }), 'Shipping GmbH');
+  assert.equal(company({ address1:'1 Shipping Way', company:'' }), '');
+  assert.equal(company(null), 'Billing GmbH');
+  assert.equal(company(null, null), '');
+  assert.equal(deliveryCompany({ address_1:'', company:'' }, { address_1:'2 Billing Rd', company:'Billing GmbH' }, address => address.address_1), 'Billing GmbH');
+});
+
+test('Stripe Checkout gives a company only when business names are collected', () => {
+  const session = { customer_details:{ name:'Harbor Games GmbH', business_name:'Harbor Games GmbH', individual_name:'Clara Weiss' } };
+  assert.deepEqual([stripeSessionFulfillmentDetails(session).company, stripeSessionFulfillmentDetails(session).name], ['Harbor Games GmbH', 'Clara Weiss']);
+  assert.equal(stripeSessionFulfillmentDetails({ customer_details:{ name:'Clara Weiss' } }).company, '');
 });

@@ -515,7 +515,7 @@ const upsertUser = () => {
   const northAmericaRule = insertRule.run(
     userId,
     'North America 3PL handoff',
-    'ShipBob Warehouse CSV',
+    'North America warehouse CSV',
     1,
     JSON.stringify({ countries: ['US', 'CA'], paidOnly: true, excludeRouted: true, requireProduct: true, requireShippingAddress: true }),
     JSON.stringify(mapping)

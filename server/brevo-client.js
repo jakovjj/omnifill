@@ -13,6 +13,15 @@ export class BrevoApiError extends Error {
   }
 }
 
+// Brevo turns on IP blocking by itself after 30 days without a new address, and
+// then refuses a valid key with 401 as soon as the server's address changes.
+// Nothing is wrong with the key or the email, so callers wait instead of giving up.
+export const BREVO_ADDRESS_BLOCKED = 'Brevo is blocking Omnifill. In Brevo, open Settings, Security, Authorized IPs and turn off blocking for API keys.';
+export const isBrevoAddressBlock = err => {
+  if (!(err instanceof BrevoApiError) || (err.status !== 401 && err.status !== 403)) return false;
+  return /unrecogni[sz]ed ip|authori[sz]ed_ips/i.test(String(err.body?.message || ''));
+};
+
 export const createBrevoClient = ({
   apiKey,
   fetchImpl = fetch,

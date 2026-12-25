@@ -219,75 +219,21 @@ const WhNotice = ({ work }) => (work.error || work.notice
 // ── Tracking file ──
 
 const WhTrackingFile = ({ orders, work, onClose }) => {
-  const [file, setFile] = useState(null);
-  const [pick, setPick] = useState({ order:-1, tracking:-1, carrier:-1 });
-  const [error, setError] = useState('');
-  const read = async chosen => {
-    if (!chosen) return;
-    setError('');
-    if (chosen.size > 5 * 1024 * 1024) { setError('This file is larger than 5 MB.'); return; }
-    const table = ofParseCsv(await chosen.text());
-    if (table.columns.length < 2 || !table.lines.length) { setError('No rows found. Use a CSV file with a header line.'); return; }
-    const known = new Set(orders.flatMap(order => [order.id, order.sourceId]).filter(Boolean).map(value => String(value).toLowerCase()));
-    const hits = table.columns.map((_, column) => table.lines.filter(line => known.has(String(line[column] || '').toLowerCase())).length);
-    const best = hits.indexOf(Math.max(...hits));
-    const named = pattern => table.columns.findIndex(column => pattern.test(column));
-    setFile({ name:chosen.name, ...table });
-    setPick({ order:hits[best] ? best : named(/order|reference|^id$/i), tracking:named(/track|waybill|awb|consignment|parcel.?(id|no|number)/i), carrier:named(/carrier|courier/i) });
-  };
-
-  const byNumber = useMemo(() => {
-    const map = new Map();
-    orders.forEach(order => new Set([order.id, order.sourceId].filter(Boolean).map(value => String(value).toLowerCase())).forEach(value => map.set(value, [...(map.get(value) || []), order])));
-    return map;
-  }, [orders]);
-  const found = new Map();
-  let unknown = 0;
-  let blocked = 0;
-  if (file && pick.order >= 0) {
-    file.lines.forEach(line => {
-      const matches = byNumber.get(String(line[pick.order] || '').toLowerCase()) || [];
-      if (matches.length !== 1) { unknown += 1; return; }
-      const [order] = matches;
-      if (!['to_ship', 'shipped'].includes(order.shipState)) { blocked += 1; return; }
-      found.set(whOrderKey(order), {
-        clientUserId:order.clientUserId, id:order.id,
-        tracking:pick.tracking >= 0 ? line[pick.tracking] || '' : '', carrier:pick.carrier >= 0 ? line[pick.carrier] || '' : '',
-      });
-    });
-  }
-  const column = (key, label, none) => (
-    <OfField label={label}>
-      <select className="of-field" value={pick[key]} onChange={event => setPick(current => ({ ...current, [key]:Number(event.target.value) }))}>
-        <option value={-1}>{none}</option>
-        {file.columns.map((name, index) => <option key={index} value={index}>{name || `Column ${index + 1}`}</option>)}
-      </select>
-    </OfField>
-  );
-
+  const list = useMemo(() => orders.map(order => ({
+    key:whOrderKey(order), id:order.id, clientUserId:order.clientUserId, numbers:[order.id, order.sourceId].filter(Boolean),
+    name:ofOrderName(order), postal:order.postal_code, closed:!['to_ship', 'shipped'].includes(order.shipState), tracking:order.tracking,
+  })), [orders]);
   return (
-    <OfPanel title="Upload tracking file" onClose={onClose}>
-      <p className="of-muted">A CSV with the order number and the tracking number. Your clients see the numbers on their orders.</p>
-      <div><label className="of-btn of-file"><Upload size={16} strokeWidth={1.8}/>{file ? 'Choose another file' : 'Choose file'}<input type="file" accept=".csv,.txt,text/csv" onChange={event => { read(event.target.files?.[0]); event.target.value = ''; }}/></label>{file && <span className="of-muted of-beside">{file.name}</span>}</div>
-      {error && <p className="of-bad">{error}</p>}
-      {file && (
-        <>
-          <div className="of-fields">
-            {column('order', 'Order number', 'Choose a column')}
-            {column('tracking', 'Tracking number', 'Not in this file')}
-            {column('carrier', 'Carrier', 'Not in this file')}
-          </div>
-          {pick.order >= 0 && (
-            <p>
-              <span className={found.size ? 'of-ok' : 'of-warn'}>{ofPlural(found.size, 'order')} found.</span>
-              {unknown > 0 && <> {ofPlural(unknown, 'line')} match{unknown === 1 ? 'es' : ''} no order of yours.</>}
-              {blocked > 0 && <> {ofPlural(blocked, 'order')} {blocked === 1 ? 'is' : 'are'} cancelled or with the client, so {blocked === 1 ? 'it stays' : 'they stay'} as {blocked === 1 ? 'it is' : 'they are'}.</>}
-            </p>
-          )}
-          <div><OfButton primary Icon={Truck} disabled={!found.size || work.busy} onClick={async () => { if (await work.ship([...found.values()])) onClose(); }}>Mark {ofPlural(found.size, 'order')} shipped</OfButton></div>
-        </>
-      )}
-    </OfPanel>
+    <OfTrackingUpload
+      orders={list} busy={work.busy} onClose={onClose}
+      intro="An Excel or CSV file with the order number and the tracking number. Your clients see the numbers on their orders."
+      button={count => `Mark ${ofPlural(count, 'order')} shipped`}
+      closedText={count => `${ofPlural(count, 'order')} ${count === 1 ? 'is' : 'are'} cancelled or with the client, so ${count === 1 ? 'it stays' : 'they stay'} as ${count === 1 ? 'it is' : 'they are'}.`}
+      onSave={async found => {
+        if (await work.ship(found.map(({ order, tracking, carrier }) => ({ clientUserId:order.clientUserId, id:order.id, tracking, carrier })))) onClose();
+        return '';
+      }}
+    />
   );
 };
 
@@ -349,6 +295,7 @@ const WhOrderPopup = ({ order, start = '', work, onClose }) => {
             <div>
               <h3>Ships to</h3>
               <div className="of-strong">{ofOrderName(order)}</div>
+              {order.company && <div>{order.company}</div>}
               {orderAddressLines(order).map((line, index) => <div key={index}>{line}</div>)}
               {[order.phone, order.email].filter(Boolean).map(line => <div key={line} className="of-muted of-break">{line}</div>)}
             </div>
@@ -372,7 +319,7 @@ const WhOrderPopup = ({ order, start = '', work, onClose }) => {
             <form className="of-stack is-narrow" onSubmit={save}>
               <div className="of-fields">
                 <OfField label="Carrier"><input className="of-field" value={carrier} maxLength={60} placeholder="Optional" autoFocus onChange={event => setCarrier(event.target.value)}/></OfField>
-                <OfField label="Tracking number"><input className="of-field" value={tracking} maxLength={120} placeholder="Optional" onChange={event => setTracking(event.target.value)}/></OfField>
+                <OfField label="Tracking number"><input className="of-field" value={tracking} maxLength={500} placeholder="Optional" onChange={event => setTracking(event.target.value)}/></OfField>
               </div>
               <div className="of-inline"><OfButton primary type="submit" disabled={work.busy}>{shipped ? 'Save' : 'Mark shipped'}</OfButton><OfLink onClick={() => setPanel('')}>Cancel</OfLink></div>
             </form>
@@ -465,7 +412,7 @@ const WhOrders = ({ orders, incoming, work, target, clearTarget, onOpen }) => {
   const found = orders.filter(order => {
     if (country && order.country !== country) return false;
     if (!words.length) return true;
-    const text = [order.id, order.sourceId, order.first_name, order.last_name, order.email, order.address_line1, order.city, order.postal_code, order.tracking, order.client, ...order.items.flatMap(item => [item.name, item.sku])].join(' ').toLowerCase();
+    const text = [order.id, order.sourceId, order.first_name, order.last_name, order.company, order.email, order.address_line1, order.city, order.postal_code, order.tracking, order.client, ...order.items.flatMap(item => [item.name, item.sku])].join(' ').toLowerCase();
     return words.every(word => text.includes(word));
   });
   const coming = incoming.filter(order => (!country || order.country === country)

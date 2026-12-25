@@ -36,7 +36,7 @@ const ORDER_HEAVY_KEYS = new Set([
   'fulfillment_status', 'fulfillment_destination', 'fulfillment_destinations', 'review_issues',
 ]);
 const ORDER_SUMMARY_KEYS = [
-  'id', 'date', 'source', 'source_id', 'status', 'deleted', 'first_name', 'last_name', 'email', 'phone',
+  'id', 'date', 'source', 'source_id', 'status', 'deleted', 'first_name', 'last_name', 'company', 'email', 'phone',
   'address_line1', 'city', 'state', 'postal_code', 'country', 'product', 'product_id', 'qty', 'amount', 'currency',
   'address_check_status', 'duplicate_review_status', 'email_bounced_at',
 ];
@@ -143,7 +143,9 @@ const recipientList = value => {
   return [...new Set(list)];
 };
 
-const PROVIDERS_SEND = ['sftp', 'shipbob', 'partner'];
+const PROVIDERS_SEND = ['sftp', 'partner'];
+// ShipBob is not offered, but a rule that is connected to it still works.
+const knownProvider = provider => PROVIDERS_SEND.includes(provider) || provider === 'shipbob';
 const SOURCE_SYNC_PATHS = {
   stripe: '/api/stripe/sync',
   paypal: '/api/paypal/sync',
@@ -292,7 +294,7 @@ const AGENT_TOOLS = [
     name: 'omnifill_update_order',
     title: 'Update order',
     kind: 'api',
-    description: 'Edit an order. Fields: first_name, last_name, email, phone, address_line1, city, state, postal_code, country, product, qty, amount, currency, status (paid|routed|problem|ignored), date. The recipient fields must be the shipping destination.',
+    description: 'Edit an order. Fields: first_name, last_name, company, email, phone, address_line1, city, state, postal_code, country, product, qty, amount, currency, status (paid|routed|problem|ignored), date. The recipient fields must be the shipping destination.',
     inputSchema: schema({ orderId: str('Omnifill order ID'), changes: obj('Fields to change') }, ['orderId', 'changes']),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     build: args => ({ method: 'PATCH', path: `/api/orders/${enc(requireArg(args, 'orderId'))}`, body: args.changes || {} }),
@@ -362,7 +364,7 @@ const AGENT_TOOLS = [
     name: 'omnifill_import_orders',
     title: 'Import orders',
     kind: 'api',
-    description: 'Import orders in the same normalized shape the CSV importers send: each order has source, source_id, date, first_name, last_name, email, phone, address_line1, city, state, postal_code, country, amount, currency, status, and items [{ raw_name, sku, quantity, amount }]. Duplicates (same source and source_id) are skipped. Orders count as paid unless status says otherwise. Use only facts you were given: never fill in 0 or a made-up value for a missing price.',
+    description: 'Import orders in the same normalized shape the CSV importers send: each order has source, source_id, date, first_name, last_name, company, email, phone, address_line1, city, state, postal_code, country, amount, currency, status, and items [{ raw_name, sku, quantity, amount }]. Duplicates (same source and source_id) are skipped. Orders count as paid unless status says otherwise. Use only facts you were given: never fill in 0 or a made-up value for a missing price.',
     inputSchema: schema({ orders: { type: 'array', items: { type: 'object', additionalProperties: true }, description: 'Orders to import' } }, ['orders']),
     annotations: { readOnlyHint: false, destructiveHint: false },
     build: args => ({ method: 'POST', path: '/api/orders/import', body: { orders: args.orders } }),
@@ -607,12 +609,12 @@ const AGENT_TOOLS = [
     name: 'omnifill_set_auto_send',
     title: 'Turn auto-send on or off',
     kind: 'api',
-    description: 'Turn automatic sending of new matching orders on or off for a rule that already has SFTP or ShipBob set up, or a connected warehouse in Omnifill (partner). For a connected warehouse, turning it on also sends the orders that are ready now.',
+    description: 'Turn automatic sending of new matching orders on or off for a rule that already has SFTP set up, or a connected warehouse in Omnifill (partner). For a connected warehouse, turning it on also sends the orders that are ready now.',
     inputSchema: schema({ ruleId: int('Rule ID'), provider: str('Delivery provider', { enum: PROVIDERS_SEND }), enabled: bool('On or off') }, ['ruleId', 'provider', 'enabled']),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     build: args => {
       const provider = String(requireArg(args, 'provider')).toLowerCase();
-      if (!PROVIDERS_SEND.includes(provider)) throw new Error(`provider must be one of ${PROVIDERS_SEND.join(', ')}`);
+      if (!knownProvider(provider)) throw new Error(`provider must be one of ${PROVIDERS_SEND.join(', ')}`);
       return { method: 'POST', path: `/api/export-rules/${enc(requireArg(args, 'ruleId'))}/${provider}/auto-push`, body: { enabled: args.enabled === true } };
     },
   },
@@ -633,12 +635,12 @@ const AGENT_TOOLS = [
     name: 'omnifill_send_to_fulfillment',
     title: 'Send orders to fulfillment',
     kind: 'api',
-    description: 'Send a rule\'s matching orders to its configured SFTP or ShipBob destination, or to the connected warehouse in Omnifill (partner). Accepted orders are marked routed. This hands real orders to a warehouse.',
+    description: 'Send a rule\'s matching orders to its configured SFTP destination, or to the connected warehouse in Omnifill (partner). Accepted orders are marked routed. This hands real orders to a warehouse.',
     inputSchema: schema({ ruleId: int('Rule ID'), provider: str('Delivery provider', { enum: PROVIDERS_SEND }) }, ['ruleId', 'provider']),
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     build: args => {
       const provider = String(requireArg(args, 'provider')).toLowerCase();
-      if (!PROVIDERS_SEND.includes(provider)) throw new Error(`provider must be one of ${PROVIDERS_SEND.join(', ')}`);
+      if (!knownProvider(provider)) throw new Error(`provider must be one of ${PROVIDERS_SEND.join(', ')}`);
       return { method: 'POST', path: `/api/export-rules/${enc(requireArg(args, 'ruleId'))}/${provider}/send`, body: {} };
     },
   },
@@ -646,7 +648,7 @@ const AGENT_TOOLS = [
     name: 'omnifill_list_fulfillment_logs',
     title: 'List fulfillment logs',
     kind: 'api',
-    description: 'Recent delivery events (CSV, SFTP, ShipBob, Gmail) with status and messages.',
+    description: 'Recent delivery events (CSV, SFTP, Gmail, Omnifill workspace) with status and messages.',
     inputSchema: schema(),
     annotations: { readOnlyHint: true },
     build: () => ({ method: 'GET', path: '/api/fulfillment-logs' }),

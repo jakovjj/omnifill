@@ -35,6 +35,7 @@
 .of-topbar div { display: flex; align-items: center; gap: 24px; }
 .of-topbar a, .of-topbar button { display: inline-flex; align-items: center; gap: 6px; padding: 0; background: none; border: 0; color: var(--nav); font: inherit; cursor: pointer; text-decoration: none; }
 .of-topbar a:hover, .of-topbar button:hover { color: #fff; }
+.of-topbar button.is-waiting { color: #FFC46B; font-weight: 600; }
 
 .of-side-select { margin: 0 20px 12px; height: 38px; padding: 0 8px; background: var(--navy); border: 1px solid rgba(255, 255, 255, .22); border-radius: 8px; color: #fff; font: 500 14px/20px Inter, sans-serif; }
 
@@ -206,7 +207,7 @@ textarea.of-field { height: auto; padding: 8px 12px; resize: vertical; }
 .of-invite textarea { width: 100%; }
 .of-letter { display: grid; gap: 8px; min-width: 0; }
 .of-letter iframe { width: 100%; height: 560px; border: 1px solid var(--line); border-radius: 8px; background: #eef2f7; }
-.of-stack { display: grid; gap: 14px; justify-items: stretch; min-width: 0; }
+.of-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; justify-items: stretch; min-width: 0; }
 .of-inline.is-wide { gap: 8px 18px; }
 .is-line { white-space: nowrap; flex-wrap: nowrap !important; }
 .of-pick { width: 16px; height: 16px; margin: 0; accent-color: var(--blue); cursor: pointer; display: block; }
@@ -540,6 +541,17 @@ select.of-field:not([multiple]):disabled, .of-page select:not([multiple]):disabl
 .of-picks b { font: 600 14px/20px Inter, sans-serif; }
 .of-picks small { font-size: 13px; line-height: 18px; color: var(--muted); }
 
+.of-setup-body .of-toggle-row { border-bottom: 0; }
+.of-approval-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.of-approval-open .of-strong, .of-approval-open .of-muted { display: block; }
+.of-approval-open .of-muted { font-size: 13px; }
+.of-approval-open:hover .of-strong { color: var(--blue); }
+.of-approval-open[aria-expanded="true"] .of-turn { transform: rotate(90deg); }
+@media (max-width: 860px) { .of-page .of-approval > .of-row { flex-wrap: wrap; padding: 10px 0; } .of-approval-open { flex: 1 0 100%; } }
+.of-approval-error { padding-top: 16px; }
+.of-brevo-note { padding: 0 0 12px; max-width: 760px; }
+.of-brevo-form { padding: 4px 0 20px; max-width: 760px; }
+.of-fields.is-two { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
 .of-toggle-row { width: 100%; cursor: pointer; text-align: left; border-bottom: 1px solid var(--line); }
 .of-toggle { flex: none; width: 40px; height: 24px; border-radius: 12px; background: #A9B5C3; position: relative; transition: background .14s; }
 .of-toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .14s; }
