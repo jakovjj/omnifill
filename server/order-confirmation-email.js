@@ -86,6 +86,9 @@ export const resolveConfirmationLineItems = (order, items) => {
   }];
 };
 
+// A buyer types these, and a template may show them as HTML.
+const withoutTags = value => String(value ?? '').replace(/[<>]/g, '');
+
 export const buildConfirmationPayload = ({ order, items, config, sender, bccSelf }) => {
   const currency = String(order.currency || 'usd').toUpperCase();
   const firstName = order.firstName || order.first_name || '';
@@ -98,7 +101,7 @@ export const buildConfirmationPayload = ({ order, items, config, sender, bccSelf
     ...(bccSelf ? { bcc: [{ email: bccSelf }] } : {}),
     templateId: config.templateId,
     params: {
-      first_name: firstName,
+      first_name: withoutTags(firstName),
       order_number: order.id ?? order.number,
       items: items.map(item => ({
         name: item.displayName || item.raw_name || item.rawName || item.sku || 'Item',
@@ -111,7 +114,7 @@ export const buildConfirmationPayload = ({ order, items, config, sender, bccSelf
       currency,
       currency_symbol: currencySymbol(order.currency),
       address: formatOrderAddressHtml(order),
-      address_lines: resolveConfirmationAddressLines(order),
+      address_lines: resolveConfirmationAddressLines(order).map(withoutTags),
       ...config.extraParams,
     },
     tags: ['order-confirmation', order.source, config.matchedSku || 'fallback'].filter(Boolean),

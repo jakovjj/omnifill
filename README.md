@@ -35,7 +35,7 @@ Connect your stores and payment accounts, or upload a file. New orders come in o
 
 ## <img src=".github/readme/icon-pin.svg" alt="" width="34" align="top">&nbsp; Mistakes caught before they ship
 
-A wrong postal code, a likely duplicate, a payment that never went through. Omnifill tells you what is wrong and suggests a fix. It never changes an address until you say yes.
+A wrong postal code, a likely duplicate, a payment that never went through. Omnifill tells you what is wrong and suggests a fix. It changes an address only when you say yes, or when you have allowed your AI to do it.
 
 <img src=".github/readme/fix.webp" alt="Orders that need a fix, each with the reason next to it" width="100%">
 

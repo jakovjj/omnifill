@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { storedToken } from './session.js';
 
 const PORT = 3197;
 const TOKEN = 'a'.repeat(64);
@@ -41,7 +42,7 @@ test('a restart keeps order states, and a held order says why', async () => {
     await withServer(dbPath, async () => {});
     const db = new DatabaseSync(dbPath);
     db.prepare(`INSERT INTO users (id, username, email, password_hash) VALUES (1, 'a', 'a@example.com', 'x')`).run();
-    db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, 1, datetime('now', '+1 hour'))`).run(TOKEN);
+    db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, 1, datetime('now', '+1 hour'))`).run(storedToken(TOKEN));
     const add = db.prepare(`INSERT INTO orders (id, user_id, source, source_id, email, status, status_raw) VALUES (?, 1, 'stripe', ?, 'b@example.com', ?, ?)`);
     for (const [id, status, raw] of [
       ['SENT', 'routed', 'succeeded'], ['BOUNCED', 'problem', 'email_bounced'], ['UNPAID', 'problem', 'unpaid'],

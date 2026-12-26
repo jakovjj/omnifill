@@ -6,7 +6,7 @@ import { randomBytes, randomInt, scryptSync, timingSafeEqual, createHmac, create
 import { request as httpsRequest } from 'node:https';
 import { request as httpRequest } from 'node:http';
 import tls from 'node:tls';
-import net from 'node:net';
+import net, { isIP } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
@@ -1147,6 +1147,9 @@ try { db.exec(`ALTER TABLE users ADD COLUMN shopify_client_id TEXT`); } catch {}
 try { db.exec(`ALTER TABLE users ADD COLUMN shopify_client_secret TEXT`); } catch {}
 try { db.exec(`ALTER TABLE users ADD COLUMN shopify_last_error TEXT`); } catch {}
 try { db.exec(`ALTER TABLE woocommerce_oauth_states ADD COLUMN keys_received_at TEXT`); } catch {}
+try { db.exec(`ALTER TABLE woocommerce_oauth_states ADD COLUMN consumer_key TEXT`); } catch {}
+try { db.exec(`ALTER TABLE woocommerce_oauth_states ADD COLUMN consumer_secret TEXT`); } catch {}
+try { db.exec(`ALTER TABLE users ADD COLUMN signup_browser_hash TEXT`); } catch {}
 try { db.exec(`ALTER TABLE users ADD COLUMN shopify_last_synced_at TEXT`); } catch {}
 
 try { db.exec(`ALTER TABLE users ADD COLUMN woocommerce_consumer_key    TEXT`); } catch {}
@@ -2542,6 +2545,8 @@ const hashVerificationCode = (userId, code) =>
 const hashPartnerInviteToken = token =>
   createHash('sha256').update(String(token || '')).digest('hex');
 
+const hashSessionToken = token => `h1:${createHash('sha256').update(String(token || '')).digest('hex')}`;
+
 const TOTP_ISSUER = 'Omnifill';
 const TOTP_PERIOD_SECONDS = 30;
 const TOTP_CODE_DIGITS = 6;
@@ -2677,6 +2682,12 @@ const getCookie = (req, name) => {
   return raw.match(new RegExp(`(?:^|;\\s*)${escapedName}=([^;]+)`))?.[1] || null;
 };
 
+// A sign-in with Google or a shop connection must end in the browser where it began. Otherwise someone
+// could send a link that connects the reader's shop to their own account.
+const rememberBrowser = (res, flow, value) =>
+  appendSetCookie(res, `p2s_${flow}=${value}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=1800${RECENT_MFA_COOKIE_DOMAIN_OPT}`);
+const isSameBrowser = (req, flow, value) => !!value && timingSafeStringEqual(getCookie(req, `p2s_${flow}`), value);
+
 const getSessionToken = req => {
   const token = getCookie(req, SESSION_COOKIE);
   return /^[a-f0-9]{64}$/.test(token || '') ? token : null;
@@ -2748,11 +2759,16 @@ const decryptSecret = (value) => {
   }
 };
 
+// The database holds only a hash, so a copy of it signs nobody in.
+for (const { token } of db.prepare(`SELECT token FROM sessions WHERE token NOT LIKE 'h1:%'`).all()) {
+  db.prepare(`UPDATE sessions SET token = ? WHERE token = ?`).run(hashSessionToken(token), token);
+}
+
 const createSession = (userId) => {
   const token = randomBytes(32).toString('hex');
   const expires = sqliteDateTime(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000));
   db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)`)
-    .run(token, userId, expires);
+    .run(hashSessionToken(token), userId, expires);
   return token;
 };
 
@@ -2885,7 +2901,7 @@ const getUser = (req) => {
              EXISTS(SELECT 1 FROM admin_users a WHERE a.email = u.email COLLATE NOCASE) AS is_admin
       FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token = ? AND s.expires_at > datetime('now')
-    `).get(token) || null;
+    `).get(hashSessionToken(token)) || null;
   if (!user) return null;
   user.stripe_access_token = decryptSecret(user.stripe_access_token);
   user.paypal_access_token = decryptSecret(user.paypal_access_token);
@@ -3050,15 +3066,18 @@ const completeAuthOrRequireMfa = (req, res, user, { redirect = false } = {}) => 
 const verifySecondFactorForUser = (userId, { code, recoveryCode }) => {
   const user = getMfaUser(userId);
   if (!user?.two_factor_enabled || !user.two_factor_secret) return { ok: false, error: 'Authenticator verification is not enabled' };
+  if (!countAccountAttempt('2fa', user.id, 10, 15)) return { ok: false, error: TOO_MANY_ATTEMPTS };
 
   if (recoveryCode) {
     if (!verifyAndUseRecoveryCode(user.id, recoveryCode)) return { ok: false, error: 'Invalid recovery code' };
+    accountAttempts.delete(`2fa:${user.id}`);
     return { ok: true, method: 'recovery' };
   }
 
   const secret = decryptSecret(user.two_factor_secret);
   const counter = verifyTotpSecretCode(secret, code, { lastCounter: user.two_factor_last_counter });
   if (counter === null) return { ok: false, error: 'Invalid authenticator code' };
+  accountAttempts.delete(`2fa:${user.id}`);
   db.prepare(`UPDATE users SET two_factor_last_counter = ? WHERE id = ?`).run(counter, user.id);
   return { ok: true, method: 'totp' };
 };
@@ -3121,7 +3140,7 @@ const linkSubscriptionToUser = (userId, email) => {
 };
 
 const normalizeEmailAddress = value => String(value || '').trim().toLowerCase();
-const isValidEmailAddress = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizeEmailAddress(value));
+const isValidEmailAddress = value => /^[^\s@,;<>"()]+@[^\s@,;<>"()]+\.[^\s@,;<>"()]+$/.test(normalizeEmailAddress(value));
 
 const linkPartnerClientToUser = (userId, email) => {
   const normalized = normalizeEmailAddress(email);
@@ -4392,7 +4411,9 @@ const adobeCommerceCallbackContentIsValid = req => {
 // ── App ───────────────────────────────────────────────────────────────────────
 
 const app = express();
-app.set('trust proxy', 1);
+// Proxies on this machine (Apache, the Cloudflare tunnel) pass the visitor's address on. With a fixed number of proxies every
+// visitor looked like the same one, so they shared one sign-in limit.
+app.set('trust proxy', 'loopback');
 app.disable('x-powered-by');
 
 const ALLOWED_ORIGINS = new Set([
@@ -4402,6 +4423,9 @@ const ALLOWED_ORIGINS = new Set([
   'https://admin.omnifill.net',
   'https://partner.omnifill.net',
   'https://app.omnifill.net',
+  // Your own addresses, when you run Omnifill yourself.
+  ...[process.env.DASHBOARD_BASE_URL, process.env.ADMIN_BASE_URL, process.env.PARTNER_BASE_URL]
+    .filter(value => URL.canParse(value || '')).map(value => new URL(value).origin),
 ]);
 
 const isAdobeCommerceCallbackPath = path => {
@@ -4429,9 +4453,25 @@ const enforceSameOriginWrites = (req, res, next) => {
   res.status(403).json({ error: 'Invalid request origin' });
 };
 
+// One home or office usually has a whole /64 of IPv6 addresses, so those count as one visitor.
+const visitorOf = req => {
+  const ip = String(req.ip || 'unknown').replace(/^::ffff:(?=\d+\.)/i, '');
+  if (isIP(ip) !== 6) return ip;
+  const [start, end] = ip.split('::');
+  const groups = start.split(':').filter(Boolean);
+  if (end !== undefined) while (groups.length + end.split(':').filter(Boolean).length < 8) groups.push('0');
+  return `${groups.concat((end || '').split(':').filter(Boolean)).slice(0, 4).map(group => parseInt(group, 16).toString(16)).join(':')}::/64`;
+};
+
+// Counts tries against one account from everywhere, on top of the limit for each visitor.
+const accountAttempts = new Map();
+const TOO_MANY_ATTEMPTS = 'Too many attempts. Please wait a few minutes and try again.';
+const countAccountAttempt = (action, account, limit, minutes) =>
+  rateLimitBucket(accountAttempts, `${action}:${account}`, { limit, windowMs: minutes * 60 * 1000 }).ok;
+
 const authAttempts = new Map();
 const authRateLimit = (req, res, next) => {
-  const result = rateLimitBucket(authAttempts, `${req.ip}:${req.path}`, { limit: 12, windowMs: 15 * 60 * 1000 });
+  const result = rateLimitBucket(authAttempts, `${visitorOf(req)}:${req.path}`, { limit: 12, windowMs: 15 * 60 * 1000 });
   if (!result.ok) {
     res.setHeader('Retry-After', result.retryAfter);
     return res.status(429).json({ error: 'Too many attempts. Please wait a few minutes and try again.' });
@@ -4441,7 +4481,7 @@ const authRateLimit = (req, res, next) => {
 
 const publicFormAttempts = new Map();
 const publicFormRateLimit = (req, res, next) => {
-  const result = rateLimitBucket(publicFormAttempts, `${req.ip || 'unknown'}:${req.path}`, { limit: 10, windowMs: 15 * 60 * 1000 });
+  const result = rateLimitBucket(publicFormAttempts, `${visitorOf(req)}:${req.path}`, { limit: 10, windowMs: 15 * 60 * 1000 });
   if (!result.ok) {
     res.setHeader('Retry-After', result.retryAfter);
     return res.status(429).json({ error: 'Too many submissions. Please wait a few minutes and try again.' });
@@ -4451,7 +4491,7 @@ const publicFormRateLimit = (req, res, next) => {
 
 const oauthTokenAttempts = new Map();
 const oauthTokenRateLimit = (req, res, next) => {
-  const result = rateLimitBucket(oauthTokenAttempts, `${req.ip || 'unknown'}:${req.path}`, { limit: 60, windowMs: 15 * 60 * 1000 });
+  const result = rateLimitBucket(oauthTokenAttempts, `${visitorOf(req)}:${req.path}`, { limit: 60, windowMs: 15 * 60 * 1000 });
   if (!result.ok) {
     res.setHeader('Retry-After', result.retryAfter);
     return res.status(429).json({ error: 'rate_limited', error_description: 'Too many requests. Please wait and try again.' });
@@ -4461,7 +4501,7 @@ const oauthTokenRateLimit = (req, res, next) => {
 
 const partnerInviteAttempts = new Map();
 const partnerInviteRateLimit = (req, res, next) => {
-  const result = rateLimitBucket(partnerInviteAttempts, `${req.ip || 'unknown'}:partner-invite`, { limit: 40, windowMs: 15 * 60 * 1000 });
+  const result = rateLimitBucket(partnerInviteAttempts, `${visitorOf(req)}:partner-invite`, { limit: 40, windowMs: 15 * 60 * 1000 });
   if (!result.ok) {
     res.setHeader('Retry-After', result.retryAfter);
     return res.status(429).type('text').send('Too many invitation attempts. Please wait and try again.');
@@ -4471,7 +4511,7 @@ const partnerInviteRateLimit = (req, res, next) => {
 
 const pageViewAttempts = new Map();
 const pageViewRateLimit = (req, res, next) => {
-  const result = rateLimitBucket(pageViewAttempts, req.ip || 'unknown', { limit: PAGE_VIEW_RATE_LIMIT, windowMs: PAGE_VIEW_RATE_WINDOW_MS });
+  const result = rateLimitBucket(pageViewAttempts, visitorOf(req), { limit: PAGE_VIEW_RATE_LIMIT, windowMs: PAGE_VIEW_RATE_WINDOW_MS });
   if (!result.ok) return res.status(204).end();
   next();
 };
@@ -7158,6 +7198,13 @@ app.get('/api/site-analytics', requireAuth, (req, res) => {
 
 // ── Auth routes ───────────────────────────────────────────────────────────────
 
+// The code in the email proves the address, this cookie proves who chose the password.
+const rememberSignupBrowser = (res, userId) => {
+  const token = randomBytes(32).toString('hex');
+  db.prepare(`UPDATE users SET signup_browser_hash = ? WHERE id = ?`).run(hashSessionToken(token), userId);
+  appendSetCookie(res, `p2s_signup=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${24 * 3600}`);
+};
+
 app.post('/api/auth/signup', authRateLimit, async (req, res) => {
   const { email, password } = req.body;
   const normalizedEmail = normalizeEmailAddress(email);
@@ -7170,25 +7217,29 @@ app.post('/api/auth/signup', authRateLimit, async (req, res) => {
   if (passwordError) return res.status(400).json({ error: passwordError });
 
   const existing = db.prepare(
-    `SELECT id FROM users WHERE email = ? COLLATE NOCASE`
+    `SELECT id, email_verified FROM users WHERE email = ? COLLATE NOCASE`
   ).get(normalizedEmail);
-  if (existing) return res.status(409).json({ error: 'Email already has an account' });
+  if (existing?.email_verified) return res.status(409).json({ error: 'Email already has an account' });
+  if (!countAccountAttempt('email', normalizedEmail, 6, 30)) return res.status(429).json({ error: TOO_MANY_ATTEMPTS });
 
-  const internalAccountKey = makeInternalAccountKey(normalizedEmail);
-  const result = db.prepare(
+  // An address that nobody has proved is theirs can be signed up again, so a stranger can't block it.
+  const userId = existing?.id ?? db.prepare(
     `INSERT INTO users (username, email, password_hash, email_verified, password_configured, password_setup_required)
-     VALUES (?, ?, ?, 0, 1, 0)`
-  ).run(internalAccountKey, normalizedEmail, hashPassword(password));
+     VALUES (?, ?, '', 0, 1, 0)`
+  ).run(makeInternalAccountKey(normalizedEmail), normalizedEmail).lastInsertRowid;
+  db.prepare(`UPDATE users SET password_hash = ?, password_configured = 1 WHERE id = ?`).run(hashPassword(password), userId);
+  rememberSignupBrowser(res, userId);
+  const undoSignup = () => { if (!existing) db.prepare(`DELETE FROM users WHERE id = ?`).run(userId); };
 
-  const code = createEmailVerificationCode(result.lastInsertRowid, intent);
+  const code = createEmailVerificationCode(userId, intent);
   try {
     const sent = await sendEmailVerificationCode({ email: normalizedEmail, code });
     if (!sent) {
-      db.prepare(`DELETE FROM users WHERE id = ?`).run(result.lastInsertRowid);
+      undoSignup();
       return res.status(503).json({ error: 'Email verification is not configured. Please try again later.' });
     }
   } catch (err) {
-    db.prepare(`DELETE FROM users WHERE id = ?`).run(result.lastInsertRowid);
+    undoSignup();
     console.error('Email verification send error:', err);
     return res.status(502).json({ error: 'Could not send verification email. Please try again.' });
   }
@@ -7204,7 +7255,7 @@ app.post('/api/auth/verify-email', authRateLimit, (req, res) => {
     return res.status(400).json({ error: 'Enter the 6-digit verification code' });
   }
 
-  const user = db.prepare(`SELECT id, email, email_verified FROM users WHERE email = ? COLLATE NOCASE`).get(normalizedEmail);
+  const user = db.prepare(`SELECT id, email, email_verified, signup_browser_hash FROM users WHERE email = ? COLLATE NOCASE`).get(normalizedEmail);
   if (!user) return res.status(400).json({ error: 'Invalid verification code' });
   if (user.email_verified) return res.status(400).json({ error: 'Email is already verified' });
 
@@ -7223,7 +7274,11 @@ app.post('/api/auth/verify-email', authRateLimit, (req, res) => {
     return res.status(400).json({ error: 'Invalid verification code' });
   }
 
-  db.prepare(`UPDATE users SET email_verified = 1 WHERE id = ?`).run(user.id);
+  if (!user.signup_browser_hash || !timingSafeStringEqual(hashSessionToken(getCookie(req, 'p2s_signup')), user.signup_browser_hash)) {
+    return res.status(400).json({ error: 'Please enter the code in the browser where you signed up, or sign up again here.' });
+  }
+
+  db.prepare(`UPDATE users SET email_verified = 1, signup_browser_hash = NULL WHERE id = ?`).run(user.id);
   db.prepare(`DELETE FROM email_verification_codes WHERE user_id = ?`).run(user.id);
   linkSubscriptionToUser(user.id, user.email);
   linkPartnerClientToUser(user.id, user.email);
@@ -7236,6 +7291,7 @@ app.post('/api/auth/resend-verification', authRateLimit, async (req, res) => {
   const user = db.prepare(`SELECT id, username, email, email_verified, two_factor_enabled FROM users WHERE email = ? COLLATE NOCASE`).get(email);
   if (!user) return res.json({ ok: true });
   if (user.email_verified) return res.json({ ok: true });
+  if (!countAccountAttempt('email', email, 6, 30)) return res.status(429).json({ error: TOO_MANY_ATTEMPTS });
 
   const current = db.prepare(`
     SELECT intent FROM email_verification_codes
@@ -7263,10 +7319,14 @@ app.post('/api/auth/login', authRateLimit, (req, res) => {
     `SELECT * FROM users WHERE email = ? COLLATE NOCASE`
   ).get(email);
 
+  if (user && !countAccountAttempt('sign-in', user.id, 100, 60)) return res.status(429).json({ error: TOO_MANY_ATTEMPTS });
   if (!user || !verifyPassword(password, user.password_hash))
     return res.status(401).json({ error: 'Invalid email or password' });
-  if (!user.email_verified)
+  accountAttempts.delete(`sign-in:${user.id}`);
+  if (!user.email_verified) {
+    rememberSignupBrowser(res, user.id);
     return res.status(403).json({ error: 'Please verify your email before signing in.', code: 'email_unverified', email: user.email });
+  }
 
   completeAuthOrRequireMfa(req, res, user);
 });
@@ -7292,7 +7352,7 @@ app.post('/api/auth/password', requireAuth, (req, res) => {
 
   const currentToken = getSessionToken(req);
   if (currentToken) {
-    db.prepare(`DELETE FROM sessions WHERE user_id = ? AND token != ?`).run(req.user.user_id, currentToken);
+    db.prepare(`DELETE FROM sessions WHERE user_id = ? AND token != ?`).run(req.user.user_id, hashSessionToken(currentToken));
   }
   res.json({ ok: true });
 });
@@ -7304,12 +7364,14 @@ app.post('/api/auth/forgot-password', authRateLimit, async (req, res) => {
     : null;
 
   if (user?.email_verified) {
+    if (!countAccountAttempt('email', email, 6, 30)) return res.json({ ok: true });
     const code = createPasswordResetCode(user.id);
     try {
       const sent = await sendPasswordResetCode({ email: user.email, code });
-      if (!sent) console.warn(`Password reset email was not sent for ${user.email}: SMTP not configured`);
+      if (!sent) throw new Error('SMTP not configured');
     } catch (err) {
       console.error('Password reset email send error:', err);
+      return res.status(502).json({ error: 'Could not send the email. Please try again, or write to contact@omnifill.net.' });
     }
   }
 
@@ -7363,6 +7425,7 @@ app.get('/api/auth/google', (req, res) => {
   const state = randomBytes(24).toString('hex');
   const rawIntent = String(req.query.intent || '').trim().toLowerCase();
   const intent = ['trial', 'signup'].includes(rawIntent) ? rawIntent : 'signin';
+  rememberBrowser(res, 'google', state);
   db.prepare(`INSERT INTO google_oauth_states (state, intent, portal) VALUES (?, ?, ?)`).run(state, intent, portal);
   db.prepare(`DELETE FROM google_oauth_states WHERE created_at < datetime('now', '-10 minutes')`).run();
 
@@ -7390,7 +7453,7 @@ app.get('/api/auth/google/callback', async (req, res) => {
 
   if (error) return failGoogleAuth(error);
   if (!code || !state) return failGoogleAuth('missing_google_params');
-  if (!row) return failGoogleAuth('invalid_google_state');
+  if (!row || !isSameBrowser(req, 'google', state)) return failGoogleAuth('invalid_google_state');
   db.prepare(`DELETE FROM google_oauth_states WHERE state = ?`).run(state);
 
   try {
@@ -7420,11 +7483,17 @@ app.get('/api/auth/google/callback', async (req, res) => {
     let createdGoogleUser = false;
 
     if (!user) {
-      user = db.prepare(`SELECT id, email, google_sub, password_configured FROM users WHERE email = ? COLLATE NOCASE`).get(email);
+      user = db.prepare(`SELECT id, email, google_sub, password_configured, email_verified FROM users WHERE email = ? COLLATE NOCASE`).get(email);
       if (user?.google_sub && user.google_sub !== profile.sub) {
         return res.redirect(authPortalUrl(row.portal, { auth_error: 'google_account_conflict' }));
       }
       if (user) {
+        if (!user.email_verified) {
+          // Whoever chose this password never proved that the address is theirs.
+          db.prepare(`UPDATE users SET password_hash = ?, password_configured = 0, signup_browser_hash = NULL WHERE id = ?`).run(hashPassword(randomBytes(32).toString('hex')), user.id);
+          db.prepare(`DELETE FROM email_verification_codes WHERE user_id = ?`).run(user.id);
+          db.prepare(`DELETE FROM sessions WHERE user_id = ?`).run(user.id);
+        }
         db.prepare(`UPDATE users SET google_sub = ?, email_verified = 1 WHERE id = ?`).run(profile.sub, user.id);
       } else {
         const internalAccountKey = makeInternalAccountKey(email);
@@ -7540,7 +7609,7 @@ app.post('/api/auth/2fa/confirm', requireAuth, authRateLimit, (req, res) => {
         two_factor_last_counter = ?
     WHERE id = ?
   `).run(counter, req.user.user_id);
-  if (currentToken) db.prepare(`DELETE FROM sessions WHERE user_id = ? AND token != ?`).run(req.user.user_id, currentToken);
+  if (currentToken) db.prepare(`DELETE FROM sessions WHERE user_id = ? AND token != ?`).run(req.user.user_id, hashSessionToken(currentToken));
   issueRecentMfaVerification(res, req.user.user_id);
 
   res.json({
@@ -7593,7 +7662,7 @@ app.post('/api/auth/2fa/disable', requireAuth, authRateLimit, (req, res) => {
 
 app.post('/api/auth/logout', (req, res) => {
   const token = getSessionToken(req);
-  if (token) db.prepare(`DELETE FROM sessions WHERE token = ?`).run(token);
+  if (token) db.prepare(`DELETE FROM sessions WHERE token = ?`).run(hashSessionToken(token));
   clearCurrentRecentMfaVerification(req, res);
   appendSetCookie(res, `${SESSION_COOKIE}=${CLEAR_COOKIE_OPTS}`);
   res.json({ ok: true });
@@ -7661,6 +7730,7 @@ app.delete('/api/auth/account', requireAuth, (req, res) => {
     'assistant_usage',
     'adobe_commerce_connections',
     'google_usage_daily',
+    'connector_setup_events',
     'orders',
     'product_aliases',
     'product_bundle_items',
@@ -13386,8 +13456,10 @@ const attachFulfillmentRoutingToOrders = (orders, userId) => {
   });
 };
 
+// Spreadsheets run a cell that starts like a formula. Phone numbers such as +385 91 are left alone.
+const withoutFormula = text => (/^[=\t\r]|^[+\-@].*([|!=]|[a-z]\()/is.test(text) ? `'${text}` : text);
 const csvEscape = (value, separator = ',') => {
-  const s = String(value ?? '');
+  const s = withoutFormula(String(value ?? ''));
   return /["\n\r]/.test(s) || s.includes(separator) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
@@ -14389,6 +14461,7 @@ app.get('/api/gmail/status', requireAuth, (req, res) => {
 app.get('/api/gmail/connect', requireAuth, (req, res) => {
   if (!gmailOAuthConfigured()) return res.status(500).json({ error: 'Gmail OAuth is not configured.' });
   const state = randomBytes(24).toString('hex');
+  rememberBrowser(res, 'gmail', state);
   db.prepare(`INSERT INTO gmail_oauth_states (state, user_id) VALUES (?, ?)`).run(state, req.user.user_id);
   db.prepare(`DELETE FROM gmail_oauth_states WHERE created_at < datetime('now', '-10 minutes')`).run();
   const params = new URLSearchParams({
@@ -14419,7 +14492,7 @@ app.get('/api/gmail/callback', async (req, res) => {
 
   if (error) return fail(error);
   if (!code || !state) return fail('missing_gmail_params');
-  if (!row) return fail('invalid_gmail_state');
+  if (!row || !isSameBrowser(req, 'gmail', state)) return fail('invalid_gmail_state');
   db.prepare(`DELETE FROM gmail_oauth_states WHERE state = ?`).run(state);
 
   try {
@@ -16864,6 +16937,7 @@ app.get('/api/stripe/connect', requireAuth, (req, res) => {
   if (!STRIPE_SECRET_KEY) return res.status(500).json({ error: 'Stripe API key not configured' });
 
   const state = randomBytes(24).toString('hex');
+  rememberBrowser(res, 'stripe', state);
   db.prepare(`INSERT INTO stripe_oauth_states (state, user_id) VALUES (?, ?)`)
     .run(state, req.user.user_id);
 
@@ -16890,7 +16964,7 @@ app.get('/api/stripe/callback', async (req, res) => {
     `SELECT user_id FROM stripe_oauth_states WHERE state = ? AND created_at > datetime('now', ?)`
   ).get(state, `-${STRIPE_OAUTH_STATE_TTL_MINUTES} minutes`);
 
-  if (!row) return res.redirect('/sources?stripe=error&msg=invalid_state');
+  if (!row || !isSameBrowser(req, 'stripe', state)) return res.redirect('/sources?stripe=error&msg=invalid_state');
   db.prepare(`DELETE FROM stripe_oauth_states WHERE state = ?`).run(state);
 
   try {
@@ -16988,6 +17062,7 @@ app.get('/api/paypal/connect', requireAuth, (req, res) => {
   if (!PAYPAL_CLIENT_ID || !PAYPAL_CLIENT_SECRET) return res.status(500).json({ error: 'PayPal Connect not configured' });
 
   const state = randomBytes(24).toString('hex');
+  rememberBrowser(res, 'paypal', state);
   db.prepare(`INSERT INTO paypal_oauth_states (state, user_id) VALUES (?, ?)`).run(state, req.user.user_id);
   db.prepare(`DELETE FROM paypal_oauth_states WHERE created_at < datetime('now', '-10 minutes')`).run();
 
@@ -17012,7 +17087,7 @@ app.get('/api/paypal/callback', async (req, res) => {
   const row = db.prepare(
     `SELECT user_id FROM paypal_oauth_states WHERE state = ? AND created_at > datetime('now', '-10 minutes')`
   ).get(state);
-  if (!row) return res.redirect('/sources?paypal=error&msg=invalid_state');
+  if (!row || !isSameBrowser(req, 'paypal', state)) return res.redirect('/sources?paypal=error&msg=invalid_state');
   db.prepare(`DELETE FROM paypal_oauth_states WHERE state = ?`).run(state);
 
   try {
@@ -17112,6 +17187,7 @@ app.get('/api/shopify/connect', requireAuth, async (req, res) => {
   }
 
   const state = randomBytes(24).toString('hex');
+  rememberBrowser(res, 'shopify', state);
   db.prepare(`INSERT INTO shopify_oauth_states (state, user_id, shop) VALUES (?, ?, ?)`)
     .run(state, req.user.user_id, shop);
   db.prepare(`DELETE FROM shopify_oauth_states WHERE created_at < datetime('now', '-10 minutes')`).run();
@@ -17136,7 +17212,7 @@ app.get('/api/shopify/callback', async (req, res) => {
   const row = db.prepare(
     `SELECT user_id, shop FROM shopify_oauth_states WHERE state = ? AND created_at > datetime('now', '-10 minutes')`
   ).get(state);
-  if (!row) {
+  if (!row || !isSameBrowser(req, 'shopify', state)) {
     console.warn('Shopify callback invalid state:', { state: String(state).slice(0, 8), shop: normalizedShop || String(shop || '') });
     return res.redirect('/sources?shopify=error&msg=invalid_or_expired_state');
   }
@@ -17196,6 +17272,7 @@ app.get('/api/woocommerce/connect', requireAuth, async (req, res) => {
   }
 
   const state = randomBytes(24).toString('hex');
+  rememberBrowser(res, 'woocommerce', state);
   db.prepare(`INSERT INTO woocommerce_oauth_states (state, user_id, store_url) VALUES (?, ?, ?)`)
     .run(state, req.user.user_id, storeUrl);
   db.prepare(`DELETE FROM woocommerce_oauth_states WHERE created_at < datetime('now', '-30 minutes')`).run();
@@ -17217,19 +17294,13 @@ app.post('/api/woocommerce/callback', (req, res) => {
   if (!state || !consumerKey || !consumerSecret) return res.status(400).json({ error: 'Missing WooCommerce credentials' });
 
   const row = db.prepare(
-    `SELECT user_id, store_url FROM woocommerce_oauth_states WHERE state = ? AND keys_received_at IS NULL AND created_at > datetime('now', '-30 minutes')`
+    `SELECT state FROM woocommerce_oauth_states WHERE state = ? AND keys_received_at IS NULL AND created_at > datetime('now', '-30 minutes')`
   ).get(state);
   if (!row) return res.status(400).json({ error: 'Invalid WooCommerce state' });
 
-  db.prepare(`
-    UPDATE users
-    SET woocommerce_consumer_key = ?,
-        woocommerce_consumer_secret = ?,
-        woocommerce_last_synced_at = CASE WHEN woocommerce_store_url = ? THEN woocommerce_last_synced_at END,
-        woocommerce_store_url = ?
-    WHERE id = ?
-  `).run(encryptSecret(consumerKey), encryptSecret(consumerSecret), row.store_url, row.store_url, row.user_id);
-  db.prepare(`UPDATE woocommerce_oauth_states SET keys_received_at = datetime('now') WHERE state = ?`).run(state);
+  // The keys wait here until the seller is back in the browser where they started.
+  db.prepare(`UPDATE woocommerce_oauth_states SET consumer_key = ?, consumer_secret = ?, keys_received_at = datetime('now') WHERE state = ?`)
+    .run(encryptSecret(consumerKey), encryptSecret(consumerSecret), state);
 
   res.json({ ok: true });
 });
@@ -17238,9 +17309,24 @@ app.get('/api/woocommerce/return', (req, res) => {
   const state = String(req.query?.user_id || '').trim();
   if (req.query?.success === '0') return res.redirect(`/sources?woocommerce=error&msg=${encodeURIComponent('the access was not approved')}`);
   // The shop sends its keys on its own, before it sends the seller back here.
-  const row = state ? db.prepare(`SELECT keys_received_at FROM woocommerce_oauth_states WHERE state = ?`).get(state) : null;
+  const row = isSameBrowser(req, 'woocommerce', state) ? db.prepare(
+    `SELECT user_id, store_url, consumer_key, consumer_secret, keys_received_at FROM woocommerce_oauth_states WHERE state = ? AND created_at > datetime('now', '-30 minutes')`
+  ).get(state) : null;
   const problem = !row ? 'the link has expired, start again' : !row.keys_received_at ? 'the shop did not send its keys. Its server may be blocking outgoing requests' : '';
-  res.redirect(problem ? `/sources?woocommerce=error&msg=${encodeURIComponent(problem)}` : '/sources?woocommerce=connected');
+  if (problem) return res.redirect(`/sources?woocommerce=error&msg=${encodeURIComponent(problem)}`);
+
+  if (row.consumer_key) {
+    db.prepare(`
+      UPDATE users
+      SET woocommerce_consumer_key = ?,
+          woocommerce_consumer_secret = ?,
+          woocommerce_last_synced_at = CASE WHEN woocommerce_store_url = ? THEN woocommerce_last_synced_at END,
+          woocommerce_store_url = ?
+      WHERE id = ?
+    `).run(row.consumer_key, row.consumer_secret, row.store_url, row.store_url, row.user_id);
+    db.prepare(`UPDATE woocommerce_oauth_states SET consumer_key = NULL, consumer_secret = NULL WHERE state = ?`).run(state);
+  }
+  res.redirect('/sources?woocommerce=connected');
 });
 
 app.delete('/api/woocommerce/disconnect', requireAuth, (req, res) => {

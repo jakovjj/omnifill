@@ -117,13 +117,14 @@ const AGENT_ROUTE_POLICIES = [
   route('POST', '/api/gmail/export-schedule/send-now', 'fulfillment.send', 'Send the Gmail export now'),
 
   // Integrations
-  route('PUT', '/api/export-rules/:id/sftp', 'integrations.manage', 'Save SFTP credentials and settings for a rule'),
-  route('PUT', '/api/export-rules/:id/shipbob', 'integrations.manage', 'Save ShipBob credentials and settings for a rule', { hidden: true }),
+  // These decide who receives customer addresses. Text hidden in an order must never change them alone.
+  route('PUT', '/api/export-rules/:id/sftp', 'integrations.manage', 'Save SFTP credentials and settings for a rule', { alwaysApprove: true }),
+  route('PUT', '/api/export-rules/:id/shipbob', 'integrations.manage', 'Save ShipBob credentials and settings for a rule', { hidden: true, alwaysApprove: true }),
   route('POST', '/api/export-rules/:id/sftp/test', 'integrations.manage', 'Test SFTP (writes a harmless test file)'),
   route('POST', '/api/export-rules/:id/sftp/ping', 'integrations.manage', 'Check SFTP connectivity'),
   route('POST', '/api/export-rules/:id/shipbob/test', 'integrations.manage', 'Test ShipBob credentials', { hidden: true }),
   route('POST', '/api/export-rules/:id/shipbob/ping', 'integrations.manage', 'Check ShipBob connectivity', { hidden: true }),
-  route('PUT', '/api/brevo/connection', 'integrations.manage', 'Save the Brevo connection'),
+  route('PUT', '/api/brevo/connection', 'integrations.manage', 'Save the Brevo connection', { alwaysApprove: true }),
   route('POST', '/api/brevo/connection/test', 'integrations.manage', 'Validate the Brevo API key (sends nothing)'),
   route('DELETE', '/api/brevo/connection', 'integrations.manage', 'Disconnect Brevo'),
   route('DELETE', '/api/gmail/disconnect', 'integrations.manage', 'Disconnect Gmail'),

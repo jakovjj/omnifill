@@ -8,6 +8,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { storedToken } from './session.js';
 
 const PORT = 3196;
 const serverDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -51,7 +52,7 @@ test('a warehouse workspace sees and handles only the orders sent to it', async 
     // 1 sells, 2 runs the warehouse, 3 runs another warehouse, 4 is staff to be added.
     for (const id of [1, 2, 3, 4]) {
       db.prepare(`INSERT INTO users (id, username, email, password_hash, email_verified) VALUES (?, ?, ?, 'x', 1)`).run(id, `u${id}`, `u${id}@example.com`);
-      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(tokenFor(id), id);
+      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(storedToken(tokenFor(id)), id);
     }
     for (const [id, name] of [[1, 'Northdock'], [2, 'Other']]) {
       db.prepare(`INSERT INTO partners (id, name, slug) VALUES (?, ?, ?)`).run(id, name, name.toLowerCase());
@@ -146,10 +147,10 @@ test('accepting a warehouse invitation leaves nothing to set up', async () => {
     // 1 to 4 sell, 5 runs the warehouse. 6 to 9 have no working account yet.
     for (const id of [1, 2, 3, 4, 5]) {
       db.prepare(`INSERT INTO users (id, username, email, password_hash, email_verified) VALUES (?, ?, ?, 'x', 1)`).run(id, `u${id}`, `u${id}@example.com`);
-      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(tokenFor(id), id);
+      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(storedToken(tokenFor(id)), id);
     }
     db.prepare(`INSERT INTO users (id, username, email, password_hash, email_verified) VALUES (10, 'u10', 'u10@example.com', 'x', 1)`).run();
-    db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, 10, datetime('now', '+1 hour'))`).run(tokenFor(10));
+    db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, 10, datetime('now', '+1 hour'))`).run(storedToken(tokenFor(10)));
     db.prepare(`INSERT INTO users (id, username, email, password_hash, email_verified) VALUES (7, 'u7', 'u7@example.com', 'x', 0)`).run();
     db.prepare(`INSERT INTO partners (id, name, slug) VALUES (1, 'Northdock', 'northdock')`).run();
     db.prepare(`INSERT INTO partner_users (partner_id, user_id, role) VALUES (1, 5, 'owner')`).run();
@@ -269,7 +270,7 @@ test('a warehouse sees ready orders before they are sent, and they can go out by
     const db = new DatabaseSync(dbPath);
     for (const id of [1, 2, 3]) {
       db.prepare(`INSERT INTO users (id, username, email, password_hash, email_verified) VALUES (?, ?, ?, 'x', 1)`).run(id, `u${id}`, `u${id}@example.com`);
-      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(tokenFor(id), id);
+      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(storedToken(tokenFor(id)), id);
     }
     for (const [id, name] of [[1, 'Northdock'], [2, 'Other']]) {
       db.prepare(`INSERT INTO partners (id, name, slug) VALUES (?, ?, ?)`).run(id, name, name.toLowerCase());
@@ -366,7 +367,7 @@ test('a seller can use several warehouses, and each order goes to one of them', 
     // 1 sells, 2 to 4 run warehouses.
     for (const id of [1, 2, 3, 4]) {
       db.prepare(`INSERT INTO users (id, username, email, password_hash, email_verified) VALUES (?, ?, ?, 'x', 1)`).run(id, `u${id}`, `u${id}@example.com`);
-      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(tokenFor(id), id);
+      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(storedToken(tokenFor(id)), id);
     }
     for (const [id, name] of [[1, 'Northdock'], [2, 'Southdock'], [3, 'Eastdock']]) {
       db.prepare(`INSERT INTO partners (id, name, slug) VALUES (?, ?, ?)`).run(id, name, name.toLowerCase());
@@ -497,7 +498,7 @@ test('a warehouse opens its own workspace, and unpaid orders from a file wait un
     const db = new DatabaseSync(dbPath);
     for (const id of [1, 2]) {
       db.prepare(`INSERT INTO users (id, username, email, password_hash, email_verified) VALUES (?, ?, ?, 'x', 1)`).run(id, `u${id}`, `u${id}@example.com`);
-      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(tokenFor(id), id);
+      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(storedToken(tokenFor(id)), id);
     }
     await withServer(dbPath, async () => {
       const warehouse = as(2);

@@ -197,7 +197,7 @@ const useWarehouseInvite = (user, refreshAuth) => {
 // The screen itself is shared by all three portals: see 00a-auth-screen.js.
 const AuthScreen = props => {
   const [switchAccount] = useState(() => consumePendingAccountSwitch());
-  const [trialIntent] = useState(() => new URLSearchParams(window.location.search).get('onboarding') === 'trial');
+  const [trialIntent] = useState(() => new URLSearchParams(window.location.search).get('onboarding') === 'seller');
   const [asked] = useState(planAskedInAddress);
   useEffect(() => {
     if (!asked) return;

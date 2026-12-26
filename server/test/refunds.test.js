@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { storedToken } from './session.js';
 import {
   createRefunds, readAdobeCommerceRefunds, readPayPalRefunds, readShopifyRefunds, readStripeRefunds, readWooCommerceRefunds,
   refundCheckStart, refundKindFromStatus,
@@ -157,7 +158,7 @@ test('a file that says refunded stops the order, or warns when a warehouse alrea
     const db = new DatabaseSync(dbPath);
     for (const id of [1, 2]) {
       db.prepare(`INSERT INTO users (id, username, email, password_hash, email_verified) VALUES (?, ?, ?, 'x', 1)`).run(id, `u${id}`, `u${id}@example.com`);
-      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(tokenFor(id), id);
+      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(storedToken(tokenFor(id)), id);
     }
     db.exec(`INSERT INTO partners (id, name, slug) VALUES (1, 'Northdock', 'northdock'); INSERT INTO partner_users (partner_id, user_id, role) VALUES (1, 2, 'owner'); INSERT INTO partner_subscriptions (partner_id, status) VALUES (1, 'active');
       INSERT INTO partner_clients (partner_id, email, user_id, status, accepted_at) VALUES (1, 'u1@example.com', 1, 'active', datetime('now'))`);

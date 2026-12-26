@@ -265,6 +265,9 @@ const smartStatusFrom = (header, value) => (
   !value || (/fulfil|shipping|shipment|delivery/i.test(header) && /^(pending|on[ _-]?hold|no|false)$/i.test(value)) ? 'paid' : value
 );
 
+// A quantity written as 0 means nothing to send. An empty one means one piece.
+const isNothingToSend = quantity => /^0+([.,]0+)?$/.test(String(quantity ?? '').trim());
+
 const smartOrdersFromRows = (rows, mapping, source) => {
   const valueFor = (row, key) => {
     const header = mapping[key];
@@ -272,6 +275,7 @@ const smartOrdersFromRows = (rows, mapping, source) => {
   };
   const grouped = new Map();
   rows.forEach((row, index) => {
+    if (isNothingToSend(valueFor(row, 'qty'))) return;
     const rawId = valueFor(row, 'source_id') || `row-${index + 1}`;
     const sourceId = `${source || 'manual'}-${rawId}`.replace(/\s+/g, '-');
     const fullName = valueFor(row, 'full_name');
@@ -474,7 +478,7 @@ const plainText = value => {
 const etsyOrdersFromRows = rows => {
   const orders = new Map();
   for (const row of rows) {
-    if (!row['Order ID']) continue;
+    if (!row['Order ID'] || isNothingToSend(row.Quantity)) continue;
     const id = `etsy-${row['Order ID']}`;
     if (!orders.has(id)) {
       const { firstName, lastName } = splitSmartName(plainText(row['Ship Name']));
@@ -547,7 +551,7 @@ const OrderFileImport = ({ onImported }) => {
     setFileName(file.name);
     const reader = new FileReader();
     reader.onload = event => {
-      const text = event.target.result || '';
+      const text = decodeAssistantText(new Uint8Array(event.target.result));
       const parsed = parseSmartDelimited(text, smartCsvDelimiter(text));
       if (!parsed.headers.length || !parsed.rows.length) { setError('This file has no orders in it.'); return; }
       const guessed = guessSmartCsvMapping(parsed.headers, parsed.rows, columnFields).mapping;
@@ -563,7 +567,7 @@ const OrderFileImport = ({ onImported }) => {
       setSource(sourceGuess);
     };
     reader.onerror = () => setError('This file could not be read.');
-    reader.readAsText(file);
+    reader.readAsArrayBuffer(file);
   };
 
   const fromCampaign = CAMPAIGN_ORDER_FROM_ROW[source];
@@ -571,6 +575,7 @@ const OrderFileImport = ({ onImported }) => {
   const orders = !rows ? [] : fromEtsy ? etsyOrdersFromRows(rows) : fromCampaign
     ? rows.map(fromCampaign).filter(order => order.source_id || order.email)
     : smartOrdersFromRows(rows, mapping, source);
+  const leftOut = !rows || (fromCampaign && !fromEtsy) ? 0 : rows.filter(row => isNothingToSend(fromEtsy ? row.Quantity : row[mapping.qty])).length;
   const canImport = orders.length > 0 && (fromEtsy || fromCampaign || mapping.email || mapping.source_id || mapping.product);
 
   const runImport = async () => {
@@ -626,6 +631,7 @@ const OrderFileImport = ({ onImported }) => {
           )}
           <div>
             <h3>First orders</h3>
+            {leftOut > 0 && <p className="of-muted">{ofPlural(leftOut, 'row')} with quantity 0 left out.</p>}
             <div className="of-scroll">
               <table className="of-table is-file">
                 <thead><tr>{['Order', 'Name', 'Email', 'Street', 'City', 'Country', 'Item', 'Quantity', 'Amount'].map(header => <th key={header}>{header}</th>)}</tr></thead>

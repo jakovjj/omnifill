@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { storedToken } from './session.js';
 
 const PORT = 31997;
 const serverDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -50,7 +51,7 @@ test('a warehouse logo shows wherever its clients see the warehouse', async () =
     // 1 sells, 2 owns the warehouse, 3 is its staff.
     for (const id of [1, 2, 3]) {
       db.prepare(`INSERT INTO users (id, username, email, password_hash, email_verified) VALUES (?, ?, ?, 'x', 1)`).run(id, `u${id}`, `u${id}@example.com`);
-      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(tokenFor(id), id);
+      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(storedToken(tokenFor(id)), id);
     }
     db.exec(`
       INSERT INTO partners (id, name, slug) VALUES (1, 'Northdock', 'northdock');

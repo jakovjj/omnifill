@@ -25,6 +25,7 @@ const FileSheet = props => <IconBase {...props}><path d="M4.2 2.6H13V9.4H19.8V21
 const BarChart = props => <IconBase {...props}><path d="M3.2 15.8H7.2V21H3.2ZM10 11.2H14V21H10ZM16.8 6.8H20.8V21H16.8Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd"/><path d="M3.2 12H7.2V13.4H3.2ZM10 7.4H14V8.8H10ZM16.8 3H20.8V4.4H16.8Z" fill="currentColor" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" fillRule="evenodd" opacity=".45"/></IconBase>;
 
 const DASHBOARD_URL = 'https://dashboard.omnifill.net';
+const SIGN_UP_URL = `${DASHBOARD_URL}/?onboarding=seller`;
 const CONTACT_EMAIL = 'contact@omnifill.net';
 const WAREHOUSE_MAILTO = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Warehouse workspace')}`;
 
@@ -790,7 +791,7 @@ const SheetBadge = () => (
 
 const ChoiceButtons = ({ className = '', style, hero = false }) => (
   <div className={'nx-choices ' + className} style={style}>
-    <a className="nx-choice is-seller" href={DASHBOARD_URL}>
+    <a className="nx-choice is-seller" href={SIGN_UP_URL}>
       {hero ? <><Package size={19} strokeWidth={2}/>Get started free <ArrowRight size={16} strokeWidth={2.3}/></> : <><ShoppingBag size={20} strokeWidth={1.9}/>I sell products</>}
     </a>
     <a className="nx-choice is-warehouse" href="/warehouses">
@@ -1179,7 +1180,7 @@ const TwoDoors = () => {
             <li><MapPin size={22}/>Every address is checked on a map.</li>
             <li><FileSheet size={22}/>Any warehouse gets a file it can import.</li>
           </ul>
-          <a className="hp-button is-green" href={DASHBOARD_URL}>Get started free <ArrowRight size={18}/></a>
+          <a className="hp-button is-green" href={SIGN_UP_URL}>Get started free <ArrowRight size={18}/></a>
         </div>
         <div className="hp-door is-warehouse">
           <h2>Streamline every client <span>you ship for.</span></h2>
@@ -1425,7 +1426,7 @@ const ClosingCta = () => {
       <div className="hp-wrap">
         <div>
           <h2 id="closing-title">Your first 50 orders every month are free.</h2>
-          <div className="hp-actions"><a className="hp-button is-dark" href={DASHBOARD_URL}><ShoppingBag size={20}/>I sell products</a><a className="hp-button is-light" href="/warehouses"><Warehouse size={20}/>I work at a warehouse</a></div>
+          <div className="hp-actions"><a className="hp-button is-dark" href={SIGN_UP_URL}><ShoppingBag size={20}/>I sell products</a><a className="hp-button is-light" href="/warehouses"><Warehouse size={20}/>I work at a warehouse</a></div>
         </div>
         <div className="hp-fifty" ref={ref} role="img" aria-label="A pallet with fifty parcels"><canvas/></div>
       </div>

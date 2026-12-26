@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { storedToken } from './session.js';
 
 const PORT = 3198;
 const serverDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -46,7 +47,7 @@ test('analytics takes refunds off, compares periods and filters', async () => {
       const db = new DatabaseSync(dbPath);
       for (const id of [1, 2]) {
         db.prepare(`INSERT INTO users (id, username, email, password_hash, email_verified, converted_revenue_mixing) VALUES (?, ?, ?, 'x', 1, 0)`).run(id, `u${id}`, `u${id}@example.com`);
-        db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(tokenFor(id), id);
+        db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(storedToken(tokenFor(id)), id);
       }
       db.exec(`INSERT INTO products (id, user_id, name) VALUES (1, 1, 'Box'), (2, 1, 'Poster')`);
       const add = (id, date, amount, { source = 'stripe', country = 'DE', status = 'paid', refund = null, product = 1, quantity = 1, userId = 1 } = {}) => {

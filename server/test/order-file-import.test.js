@@ -157,3 +157,10 @@ test('an Etsy file keeps its options, dates and source, whatever the model calls
 test('the Etsy file without item names is refused with the way to the right one', () => {
   assert.throws(() => run('Sale Date,Order ID,Ship Name,Ship Zipcode\n03/04/26,1,Ana Test,10000', { columns: { full_name: 'Ship Name' } }), /Order Items/);
 });
+
+test('a row with quantity 0 is left out, an empty quantity means one piece', () => {
+  const text = 'No,Name,Item,Pcs,S\n1,Ana Test,Box,0,paid\n2,Ben Test,Box,,paid\n3,Cy Test,Box,2,paid';
+  const { orders, summary } = run(text, { columns: { order_number: 'No', full_name: 'Name', product: 'Item', quantity: 'Pcs', status: 'S' } });
+  assert.deepEqual(orders.map(order => [order.firstName, order.qty]), [['Ben', 1], ['Cy', 2]]);
+  assert.equal(summary.rowsLeftOutQuantityZero, 1);
+});

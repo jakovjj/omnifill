@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { DATE_FORMATS, HIDDEN_FIELDS, SEPARATORS, buildFormat, dateFormatsOf, formatDate, normalizeFileFormat } from '../file-format.js';
+import { storedToken } from './session.js';
 
 // ── The format of a file ──
 const fields = ['blank', 'order_id', 'order_date', 'full_name', 'address_line1', 'postal_code', 'city', 'country', 'country_iso3', 'country_name', 'sku', 'quantity'];
@@ -101,7 +102,7 @@ test('the chat of a warehouse works on its own orders, and changes wait for a ye
     // 1 sells, 2 runs the warehouse, 3 runs another one, 4 is staff of the first.
     for (const id of [1, 2, 3, 4]) {
       db.prepare(`INSERT INTO users (id, username, email, password_hash, email_verified) VALUES (?, ?, ?, 'x', 1)`).run(id, `u${id}`, `u${id}@example.com`);
-      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(tokenFor(id), id);
+      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(storedToken(tokenFor(id)), id);
     }
     db.exec(`
       INSERT INTO partners (id, name, slug) VALUES (1, 'Northdock', 'northdock'), (2, 'Other', 'other');

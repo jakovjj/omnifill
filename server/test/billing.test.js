@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createBilling, extraFor, PLANS } from '../billing.js';
+import { storedToken } from './session.js';
 
 const PORT = 3297;
 const STRIPE_PORT = 3298;
@@ -235,7 +236,7 @@ test('plans, limits and who pays, from checkout to Settings', async () => {
     // 1 sells and is a client of the warehouse, 2 runs the warehouse, 3 sells alone, 4 got access for good.
     for (const id of [1, 2, 3, 4]) {
       db.prepare(`INSERT INTO users (id, username, email, password_hash, email_verified) VALUES (?, ?, ?, 'x', 1)`).run(id, `u${id}`, `u${id}@example.com`);
-      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(tokenFor(id), id);
+      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(storedToken(tokenFor(id)), id);
     }
     db.prepare(`INSERT INTO partners (id, name, slug) VALUES (1, 'Northdock', 'northdock')`).run();
     db.prepare(`INSERT INTO partner_users (partner_id, user_id, role) VALUES (1, 2, 'owner')`).run();
@@ -400,7 +401,7 @@ test('a connected app sees its owner\'s real plan, without admin rights', async 
     // 1 is on Free, 2 is an admin. Both sent 60 orders this month.
     for (const id of [1, 2]) {
       db.prepare(`INSERT INTO users (id, username, email, password_hash, email_verified) VALUES (?, ?, ?, 'x', 1)`).run(id, `u${id}`, `u${id}@example.com`);
-      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(tokenFor(id), id);
+      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(storedToken(tokenFor(id)), id);
       for (let i = 0; i < 60; i += 1) db.prepare(`INSERT INTO warehouse_orders (partner_id, user_id, order_id, month, covered) VALUES (0, ?, ?, ?, 0)`).run(id, `u${id}-${i}`, month);
     }
     db.prepare(`INSERT OR IGNORE INTO admin_users (email) VALUES ('U2@example.com')`).run();
@@ -453,7 +454,7 @@ test('everyone can switch plans, and given access comes back', async () => {
     // 1 is on Free, 2 has access for good, 3 is an admin.
     for (const id of [1, 2, 3]) {
       db.prepare(`INSERT INTO users (id, username, email, password_hash, email_verified) VALUES (?, ?, ?, 'x', 1)`).run(id, `u${id}`, `u${id}@example.com`);
-      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(tokenFor(id), id);
+      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(storedToken(tokenFor(id)), id);
     }
     db.prepare(`INSERT OR IGNORE INTO admin_users (email) VALUES ('u3@example.com')`).run();
     db.prepare(`INSERT INTO subscriptions (email, user_id, plan, status, billing_source, current_period_end) VALUES ('u2@example.com', 2, 'lifetime', 'active', 'manual', '2099-12-31')`).run();

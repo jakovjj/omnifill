@@ -60,7 +60,9 @@ const orderMatchesState = (order, state) => (state === 'unplaced'
   : orderStateOf(order) === state);
 
 const csvEscapeOrders = value => {
-  const s = String(value ?? '');
+  const text = String(value ?? '');
+  // Spreadsheets run a cell that starts like a formula. Phone numbers such as +385 91 are left alone.
+  const s = /^[=\t\r]|^[+\-@].*([|!=]|[a-z]\()/is.test(text) ? `'${text}` : text;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 

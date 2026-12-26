@@ -8,8 +8,9 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { countryOfAddress, eoriRequired } from '../customs.js';
+import { storedToken } from './session.js';
 
-const PORT = 3196;
+const PORT = 3189;
 const serverDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const TOKEN = '1'.repeat(64);
 
@@ -80,7 +81,7 @@ test('a US seller gets invoices without an EORI number and an EU seller needs on
     await withServer(dbPath, async () => {});
     const db = new DatabaseSync(dbPath);
     db.exec(`INSERT INTO users (id, username, email, password_hash, email_verified) VALUES (1, 'u1', 'u1@example.com', 'x', 1)`);
-    db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, 1, datetime('now', '+1 hour'))`).run(TOKEN);
+    db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, 1, datetime('now', '+1 hour'))`).run(storedToken(TOKEN));
     db.close();
     await withServer(dbPath, async () => {
       const product = await call('POST', '/api/products', { name:'Box', sku:'BOX', customsDescription:'Printed cards', hsCode:'950440', countryOfOrigin:'US', netWeightKg:0.2, grossWeightKg:0.3 });

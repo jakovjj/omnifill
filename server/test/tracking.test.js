@@ -7,6 +7,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { storedToken } from './session.js';
 
 const PORT = 3192;
 const serverDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -48,7 +49,7 @@ test('a seller adds tracking numbers to the orders of a warehouse outside Omnifi
     // 1 and 3 sell, 2 runs a warehouse that is connected to 1.
     for (const id of [1, 2, 3]) {
       db.prepare(`INSERT INTO users (id, username, email, password_hash, email_verified) VALUES (?, ?, ?, 'x', 1)`).run(id, `u${id}`, `u${id}@example.com`);
-      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(tokenFor(id), id);
+      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(storedToken(tokenFor(id)), id);
     }
     db.exec(`
       INSERT INTO partners (id, name, slug) VALUES (1, 'Northdock', 'northdock');
@@ -137,7 +138,7 @@ test('an order for two warehouses is not marked as sent by one tracking number',
     const db = new DatabaseSync(dbPath);
     db.exec(`
       INSERT INTO users (id, username, email, password_hash, email_verified) VALUES (1, 'u1', 'u1@example.com', 'x', 1);
-      INSERT INTO sessions (token, user_id, expires_at) VALUES ('${tokenFor(1)}', 1, datetime('now', '+1 hour'));
+      INSERT INTO sessions (token, user_id, expires_at) VALUES ('${storedToken(tokenFor(1))}', 1, datetime('now', '+1 hour'));
       INSERT INTO products (id, user_id, name, sku) VALUES (1, 1, 'Box', 'BOX'), (2, 1, 'Poster', 'POSTER');
       INSERT INTO orders (id, user_id, source, source_id, first_name, last_name, address_line1, city, postal_code, country, product, qty, status, date)
         VALUES ('S1', 1, 'stripe', 'src-S1', 'Clara', 'Weiss', 'Hauptstrasse 1', 'Berlin', '10719', 'DE', 'Box', 1, 'paid', '2026-01-10');

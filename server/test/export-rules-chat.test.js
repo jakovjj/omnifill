@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { ALL_COUNTRY_CODES, EU_COUNTRY_CODES } from '../countries.js';
+import { storedToken } from './session.js';
 
 const PORT = 3193;
 const serverDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -59,7 +60,7 @@ test('the chat on an export rules page sets the rules of that warehouse and shar
     const db = new DatabaseSync(dbPath);
     for (const id of [1, 2]) {
       db.prepare(`INSERT INTO users (id, username, email, password_hash, email_verified) VALUES (?, ?, ?, 'x', 1)`).run(id, `u${id}`, `u${id}@example.com`);
-      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(tokenFor(id), id);
+      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(storedToken(tokenFor(id)), id);
     }
     db.exec(`INSERT INTO products (id, user_id, name, sku) VALUES (1, 1, 'Box', 'BOX')`);
     db.close();
@@ -126,7 +127,7 @@ test('the chat beside a file format fills in the form, and elsewhere the format 
     const db = new DatabaseSync(dbPath);
     for (const id of [1, 2]) {
       db.prepare(`INSERT INTO users (id, username, email, password_hash, email_verified) VALUES (?, ?, ?, 'x', 1)`).run(id, `u${id}`, `u${id}@example.com`);
-      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(tokenFor(id), id);
+      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(storedToken(tokenFor(id)), id);
     }
     db.close();
     await withServer(dbPath, async () => {

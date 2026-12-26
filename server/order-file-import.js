@@ -265,8 +265,11 @@ const ordersFromFile = (file, args = {}, { normalizeStatus, isStated, statedText
   const unknownStatuses = new Set();
   let withoutCurrency = false;
   let unreadDates = 0;
+  let nothingToSend = 0;
 
   rows.forEach((row, index) => {
+    // A quantity written as 0 means nothing to send. An empty one means one piece.
+    if (cell(row, 'quantity') && parseMoney(cell(row, 'quantity')) === 0) { nothingToSend += 1; return; }
     const number = cell(row, 'order_number');
     let sourceId = `${prefix}-${number}`.replace(/\s+/g, '-');
     if (!number) {
@@ -369,6 +372,7 @@ const ordersFromFile = (file, args = {}, { normalizeStatus, isStated, statedText
       ordersWithoutAddress: orders.filter(order => !order.addressLine1 || !order.country).length,
       ordersWithoutItem: orders.filter(order => !order.items).length,
       datesNotRead: unreadDates,
+      rowsLeftOutQuantityZero: nothingToSend,
     },
   };
 };

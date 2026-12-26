@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { buildTrackingEmail, trackingUrl } from '../tracking-email.js';
+import { storedToken } from './session.js';
 
 const PORT = 3247;
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -59,7 +60,7 @@ test('buyers get each number once, and only when it still counts', async () => {
     const db = new DatabaseSync(dbPath, { timeout:5000 });
     for (const id of [1, 2]) {
       db.prepare(`INSERT INTO users (id, username, email, password_hash, email_verified) VALUES (?, ?, ?, 'x', 1)`).run(id, `u${id}`, `u${id}@example.com`);
-      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(tokenFor(id), id);
+      db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`).run(storedToken(tokenFor(id)), id);
     }
     db.exec(`
       INSERT INTO partners (id, name, slug) VALUES (1, 'Northdock', 'northdock');

@@ -135,3 +135,9 @@ test('extra_params from the winning config are merged into params without overwr
   assert.equal(payload.params.is_founder, true);
   assert.equal(payload.templateId, 2);
 });
+
+test('HTML typed into a name or an address does not reach the email', () => {
+  const order = { id: 'OF-9', email: 'buyer@example.com', firstName: '<a href=x>Ann', lastName: 'B', address_line1: '<b>1 Main St', city: 'Springfield', country: 'USA', amount: '1', currency: 'usd' };
+  const { params } = buildConfirmationPayload({ order, items: [], config: { templateId: 1, extraParams: {} }, sender: { email: 's@x.com', name: 'Shop' } });
+  assert.doesNotMatch([params.first_name, ...params.address_lines].join(), /[<>]/);
+});

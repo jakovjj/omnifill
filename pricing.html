@@ -193,7 +193,7 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],num
 const STEPS=[50,100,150,200,300,400,500,750,1000,1500,2000,2500,3000,4000,5000,6000,7000,8000,9000,10000,11000,12000,13000,14000,16000,18000,20000];
 // base price, included orders and price per extra order in cents
 const PLANS=[
-{id:'free',who:'seller',tone:'g1',name:'Free',range:'Up to 50 orders a month',cta:'Get started free',href:'https://dashboard.omnifill.net',list:['50 orders included every month','100 Ops Agent messages a month']},
+{id:'free',who:'seller',tone:'g1',name:'Free',range:'Up to 50 orders a month',cta:'Get started free',href:'https://dashboard.omnifill.net/?onboarding=seller',list:['50 orders included every month','100 Ops Agent messages a month']},
 {id:'business',who:'seller',tone:'g2',name:'Business',range:'Best up to 8,000 orders a month',base:29,inc:500,per:5,cta:'Choose Business',href:'https://dashboard.omnifill.net/settings?tab=plan&buy=business',list:['500 orders included every month','5¢ for each extra order','1,000 Ops Agent messages a month'],note:'Cancel any time'},
 {id:'scale',who:'seller',tone:'g3',name:'Scale',range:'More than 8,000 orders a month',base:399,inc:10000,per:4,cta:'Choose Scale',href:'https://dashboard.omnifill.net/settings?tab=plan&buy=scale',list:['10,000 orders included every month','4¢ for each extra order','Custom Ops Agent allowance'],note:'Cancel any time'},
 {id:'warehouse',who:'warehouse',tone:'b1',name:'Partner',range:'For the orders of all your clients',base:99,inc:2000,per:4,cta:'Get started',href:'https://partner.omnifill.net/?onboarding=warehouse',list:['2,000 orders included every month','4¢ for each extra order','As many clients as you want'],note:'One price for all your clients together'},

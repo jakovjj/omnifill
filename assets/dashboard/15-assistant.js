@@ -329,19 +329,6 @@ const compressAssistantImageFile = file => new Promise((resolve, reject) => {
   reader.readAsDataURL(file);
 });
 
-// Excel often saves CSV files in an older encoding, which would garble names like Müller.
-const decodeAssistantText = bytes => {
-  if (bytes[0] === 0xFF && bytes[1] === 0xFE) return new TextDecoder('utf-16le').decode(bytes);
-  if (bytes[0] === 0xFE && bytes[1] === 0xFF) return new TextDecoder('utf-16be').decode(bytes);
-  try {
-    return new TextDecoder('utf-8', { fatal:true }).decode(bytes);
-  } catch {
-    // The letters Š and Ž have the same bytes in both encodings and mostly appear in Central European names.
-    const central = bytes.some(byte => byte === 0x8A || byte === 0x8E || byte === 0x9A || byte === 0x9E);
-    return new TextDecoder(central ? 'windows-1250' : 'windows-1252').decode(bytes);
-  }
-};
-
 // Each sheet of an Excel file becomes its own table.
 const readAssistantExcelFile = async file => {
   if (file.size > 6 * 1024 * 1024) throw new Error(`${file.name} is too large. Split it into smaller files.`);
