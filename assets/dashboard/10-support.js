@@ -163,12 +163,12 @@ const SupportConversation = ({ id, adminMode, onChanged }) => {
   return (
     <>
       {(adminMode || ticket.orderId) && (
-        <p className="of-muted">{[adminMode && ticket.user?.email, ticket.category, ticket.orderId && `Order ${ticket.orderId}`, ticket.ticketNumber && `Number ${ticket.ticketNumber}`].filter(Boolean).join(', ')}</p>
+        <p className="of-muted of-copy">{[adminMode && ticket.user?.email, ticket.category, ticket.orderId && `Order ${ticket.orderId}`, ticket.ticketNumber && `Number ${ticket.ticketNumber}`].filter(Boolean).join(', ')}</p>
       )}
       {messages.map(message => (
         <div key={message.id} className="of-message">
           <h3>{message.authorRole === 'user' && !adminMode ? 'You' : message.authorName}, {supportAgo(message.createdAt)}</h3>
-          <p>{message.message}</p>
+          <p className="of-copy">{message.message}</p>
           {message.attachments?.length > 0 && (
             <div className="of-inline is-wide">
               {message.attachments.map(file => (
@@ -226,7 +226,7 @@ const SupportScreen = ({ user, screen, orders = [], products = [], adminMode = f
 
   return (
     <OfPage>
-      <OfHead title={adminMode ? 'Messages' : 'Help'}/>
+      <OfHead title={adminMode ? 'Messages' : 'Help'} Icon={adminMode ? MessageSquare : LifeBuoy}/>
       {!adminMode && (
         <section className="of-section">
           <a className="of-row" href={SUPPORT_DOCS_URL} target="_blank" rel="noreferrer">

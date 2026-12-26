@@ -378,7 +378,7 @@ const OfFormatPage = ({ title, sub, back, savedText, saved, fields, canEdit = tr
   const page = (
     <OfPage>
       {back && <OfLink Icon={ChevronLeft} onClick={back.onClick}>{back.label}</OfLink>}
-      <OfHead title={title} sub={sub}>
+      <OfHead title={title} Icon={FileSpreadsheet} sub={sub}>
         {canEdit && <>
           <OfButton Icon={Upload} disabled={agentBusy} onClick={chooseFile}>Copy from file</OfButton>
           <input ref={fileRef} type="file" hidden accept=".csv,.tsv,.txt,.xlsx" onChange={event => { readFile(event.target.files?.[0]); event.target.value = ''; }}/>

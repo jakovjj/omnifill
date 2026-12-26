@@ -10,8 +10,7 @@
   <script defer fetchpriority="low" src="/assets/cookie-consent.js?v=20261223-icons2"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png">
-  <link rel="stylesheet" href="/assets/vendor/fonts/inter.css?v=20261221-local-inter">
-  <link rel="preload" as="image" href="/assets/stock/warehouse_2-1800.webp" fetchpriority="high">
+  <link rel="stylesheet" href="/assets/vendor/fonts/inter.css?v=20261226-speed1">
   <script defer src="/assets/public-site-home.js?v=20261223-icons2"></script>
   <style>
     /* Only the answers and the email address can be selected; drawings cannot be dragged out */
@@ -183,7 +182,7 @@
       <div class="wh-part is-from">
         <h3 class="wh-step">Your clients get paid</h3>
         <div class="wh-clients">
-          <div class="wh-client"><img src="/assets/payment_processors/logo/stripe.webp" alt="" width="38" height="38"><b>Wick &amp; Wax</b></div>
+          <div class="wh-client"><img src="/assets/payment_processors/logo/stripe-mark.webp" alt="" width="38" height="38"><b>Wick &amp; Wax</b></div>
           <div class="wh-client"><img src="/assets/payment_processors/logo/shopify.webp" alt="" width="38" height="38"><b>Brewmates</b></div>
           <div class="wh-client"><img src="/assets/payment_processors/logo/paypal.webp" alt="" width="38" height="38"><b>Paper Pine</b></div>
           <div class="wh-client"><img src="/assets/payment_processors/logo/woocommerce.webp" alt="" width="38" height="38"><b>Lino &amp; Co</b></div>
@@ -342,7 +341,7 @@
       var layers = document.getElementById('wh-scene').querySelectorAll('canvas'), back = layers[0], canvas = layers[1], iso = Iso(canvas), draw = Iso(back);
       var LANES = [
         { logo: picture('/assets/payment_processors/logo/shopify.webp'), tape: '#3B9BFF', y: 0 },
-        { logo: picture('/assets/payment_processors/logo/stripe.webp'), tape: '#73D04B', y: 1.9 },
+        { logo: picture('/assets/payment_processors/logo/stripe-mark.webp'), tape: '#73D04B', y: 1.9 },
         { logo: picture('/assets/payment_processors/logo/woocommerce.webp'), tape: '#E4577E', y: 3.8 },
         { logo: picture('/assets/payment_processors/logo/paypal.webp'), tape: '#F4F7FB', y: 5.7 }
       ];
@@ -375,7 +374,7 @@
 
       function setting() {
         var ctx = draw.ctx, i, n;
-        draw.fit(); draw.s = iso.s; draw.ox = middle; draw.oy = iso.oy;
+        draw.fit(); draw.s = iso.s; draw.ox = middle; draw.oy = iso.oy + shift;
         ctx.setTransform(draw.ratio, 0, 0, draw.ratio, 0, 0);
         draw.face('#0A1B2F', [[-9, -7, 0], [40, -7, 0], [40, 26, 0], [-9, 26, 0]]);
         ctx.strokeStyle = 'rgba(140,196,255,0.075)'; ctx.lineWidth = 1; ctx.beginPath();
@@ -520,17 +519,20 @@
         if (said) tag(said, GATE + 0.3, MAIN, 4.25, lamp === '#73D04B' ? '#1F5C10' : '#5A3500', lamp === '#73D04B' ? '#D9F5CC' : '#FFD590');
       }
       function layout() {
-        canvas.style.left = '0'; canvas.style.width = '100%'; iso.fit(1.5);
+        canvas.style.left = canvas.style.top = '0'; canvas.style.width = canvas.style.height = '100%'; iso.fit(1.5);
         var narrow = matchMedia('(max-width: 1020px)').matches;
         iso.s = narrow ? Math.max(17, iso.w / 21) : Math.min(47, Math.max(28, iso.w / 40.5));
         iso.ox = narrow ? iso.w * 0.38 : iso.w * 0.6 + Math.max(0, 1240 - iso.w) * 0.25; iso.oy = narrow ? iso.s * 4.6 : iso.h * 0.5 - iso.s * 4.6;
-        middle = iso.ox; setting();
+        middle = iso.ox; shift = 0; setting();
         /* The moving layer starts at the first belt, so nothing is redrawn behind the text */
         var left = Math.max(0, Math.floor(iso.ox - 6.8 * 0.866 * iso.s));
-        canvas.style.left = left + 'px'; canvas.style.width = iso.w - left + 'px'; iso.fit(1.5); iso.ox -= left; stamps = {};
+        canvas.style.left = left + 'px'; canvas.style.width = iso.w - left + 'px';
+        /* It also starts below the header: the header's blur would be worked out again on every frame */
+        shift = narrow ? 0 : Math.max(0, Math.min(150, Math.floor(iso.oy - 2.2 * iso.s)));
+        canvas.style.top = shift + 'px'; canvas.style.height = 'calc(100% - ' + shift + 'px)'; iso.fit(1.5); iso.ox -= left; iso.oy -= shift; stamps = {};
         frame(clock);
       }
-      var clock = 71.5, before = 0, middle = 0;
+      var clock = 71.5, before = 0, middle = 0, shift = 0;
       layout();
       window.addEventListener('resize', layout);
       LANES.forEach(function (lane) { lane.logo.onload = setting; }); [back, canvas].forEach(function (one) { one.addEventListener('contextrestored', layout); }); mark.onload = bot.onload = function () { frame(clock); };

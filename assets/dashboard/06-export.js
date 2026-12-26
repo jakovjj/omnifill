@@ -1,4 +1,5 @@
 // ─── EXPORT SCREEN ─────────────────────────────────────────────
+const { Calendar = () => null } = LucideIcons;
 const EXPORT_RULE_INITIAL = {
   name: '',
   destination: '',
@@ -168,7 +169,7 @@ const ExportBatchList = ({ ruleId, shipping, refreshKey, onChanged, onError, onT
           key={batch.id}
           Icon={FileText}
           title={exportTime(batch.createdAt)}
-          detail={<>{ofPlural(batch.orderCount, 'order')}. {batch.sent
+          detail={<>{batch.repeatOf ? `The same ${ofPlural(batch.orderCount, 'order')} as an earlier batch` : ofPlural(batch.orderCount, 'order')}. {batch.sent
             ? <>{EXPORT_METHOD_LABELS[batch.method] || 'Sent'}{batch.method === 'partner' && (batch.shippedCount ? `, ${batch.shippedCount} shipped` : batch.downloadedAt ? ', picked up by the warehouse' : ', not picked up yet')}{batch.method !== 'partner' && batch.trackedCount > 0 && `, ${batch.trackedCount === batch.orderCount ? 'all' : batch.trackedCount} with a tracking number`}</>
             : <span className="of-warn">Downloaded, {ofPlural(batch.openCount, 'order')} not marked as sent</span>}</>}
         >
@@ -431,79 +432,237 @@ const warehouseWaiting = (rule, orders) => {
   return ['of-muted', 'Nothing waiting'];
 };
 
-// All warehouses and their last batches, beside a map of who ships where. Pointing at a warehouse shows its countries in green.
+// Each warehouse keeps its colour, whatever is pointed at and however the list is sorted: the oldest has the first one.
+const WAREHOUSE_COLORS = ['#73D04B', '#3B9BFF', '#F5B83D', '#FF8A70', '#35C4B5', '#9B84F0', '#E0709F', '#7A8CA3', '#B98A4E', '#E3D147', '#A9C437', '#C99BEA'];
+
+// Which warehouses take each country, and the spot on the map each one's line starts from.
+const warehouseAreas = (warehouses, map, counts) => {
+  const picks = new Map(warehouses.map(rule => {
+    const countries = rule.criteria?.countries || [];
+    return [rule.id, rule.criteria?.takesRest || countries.includes(NO_COUNTRIES_SELECTED) ? [] : countries.length ? countries : ALL_COUNTRY_CODES];
+  }));
+  const takers = new Map(ALL_COUNTRY_CODES.map(code => {
+    const all = warehouses.filter(rule => picks.get(rule.id).includes(code));
+    return [code, all.length ? all : warehouses.filter(rule => rule.criteria?.takesRest)];
+  }));
+  // Where several take a country, the one that chose the fewest shows on the map, or all of them if they chose the same.
+  const owners = new Map([...takers].map(([code, all]) => {
+    const fewest = Math.min(...all.map(rule => picks.get(rule.id).length));
+    return [code, all.filter(rule => picks.get(rule.id).length === fewest)];
+  }));
+  const used = new Set();
+  const spots = new Map();
+  const focus = [];
+  for (const rule of warehouses) {
+    let codes = ALL_COUNTRY_CODES.filter(code => owners.get(code).includes(rule));
+    if (!codes.length) codes = ALL_COUNTRY_CODES.filter(code => takers.get(code).includes(rule));
+    const ordered = codes.filter(code => counts[code]);
+    if (codes.length > 60 && ordered.length) codes = ordered;
+    focus.push(...codes);
+    const areas = map ? codes.map(code => ({ code, ...areaOf(map, code) })).filter(area => area.box) : [];
+    if (!areas.length) continue;
+    const weight = area => Math.sqrt(area.size);
+    const total = areas.reduce((sum, area) => sum + weight(area), 0);
+    const [x, y] = ['x', 'y'].map(axis => areas.reduce((sum, area) => sum + area[axis] * weight(area), 0) / total);
+    const far = area => Math.hypot(area.x - x, area.y - y) - weight(area) + (used.has(area.code) ? 200 : 0);
+    const spot = areas.reduce((best, area) => (far(area) < far(best) ? area : best));
+    used.add(spot.code);
+    spots.set(rule.id, spot);
+  }
+  return { takers, owners, spots, focus };
+};
+
+// One warehouse above the map. Its line starts at the coloured edge, or its number says which area is its.
+const WarehouseTile = ({ rule, number, color, orders, counts, codes, dim, onOpen, onPoint }) => {
+  const [tone, waiting] = warehouseWaiting(rule, orders);
+  const name = rule.destination || rule.name;
+  const sent = orders.filter(order => !order.deleted && (order.sent_to || []).some(item => item.name === name)).length;
+  const flags = [...codes].sort((a, b) => (counts[b] || 0) - (counts[a] || 0)).slice(0, 6);
+  return (
+    <button
+      type="button" className={`of-tile${dim ? ' is-dim' : ''}`} style={{ '--lane':color }} onClick={() => onOpen(rule.id)}
+      onPointerEnter={() => onPoint(rule.id)} onPointerLeave={() => onPoint(null)} onFocus={() => onPoint(rule.id)} onBlur={() => onPoint(null)}
+    >
+      <span className="of-tile-name">
+        {number ? <i>{number}</i> : rule.partnerLogo ? <img src={rule.partnerLogo} alt=""/> : <Warehouse size={22}/>}
+        <strong title={rule.name || rule.destination}>{rule.name || rule.destination}</strong>
+        <ChevronRight size={16} strokeWidth={1.8}/>
+      </span>
+      <span className="of-tile-area">{flags.length > 0 && <span>{flags.map(code => <img key={code} className="of-flag" src={`/assets/circle-flags/flags/${code.toLowerCase()}.svg`} alt=""/>)}</span>}<em>{homeRuleRegion(rule)}</em></span>
+      <span className="of-tile-now"><b className={tone}>{waiting}</b><em>{sent ? `${sent.toLocaleString('en-US')} sent` : 'None sent yet'}</em></span>
+    </button>
+  );
+};
+
+const WAREHOUSE_TILE = 184;
+const WAREHOUSE_LINES = 5;
+const WAREHOUSES_SHOWN = 12;
+
+// The warehouses, and under them a map of what they cover. A line in its own colour joins each one to its area.
+// With more than a few, or without room for one row, numbers on the map do that instead.
 const WarehousesOverview = ({ rules, orders, onOpen, onAdd, addDisabled }) => {
-  const warehouses = rules.filter(rule => rule.shipping && rule.criteria?.allOrders !== true);
-  const [pointedId, setPointedId] = useState(null);
+  // Always the oldest first, so that a warehouse keeps its colour and number.
+  const warehouses = rules.filter(rule => rule.shipping && rule.criteria?.allOrders !== true).sort((a, b) => a.id - b.id);
+  const files = rules.filter(rule => !warehouses.includes(rule));
+  const [pointed, setPointed] = useState(null);
+  const [all, setAll] = useState(false);
   const [batches, setBatches] = useState(null);
+  const map = useWorldMap();
+  const [stageRef, width] = useBoxSize();
   const ids = warehouses.map(rule => rule.id).join();
   useEffect(() => {
     let current = true;
-    Promise.all(warehouses.map(rule => api('GET', `/api/export-rules/${rule.id}/batches`).then(({ ok, data }) => (ok ? data.batches || [] : []).map(batch => ({ ...batch, rule })))))
-      .then(lists => { if (current) setBatches(lists.flat().filter(batch => batch.sent).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 5)); });
+    Promise.all(warehouses.map(rule => api('GET', `/api/export-rules/${rule.id}/batches`).then(({ ok, data }) => (ok ? data.batches || [] : []).filter(batch => batch.sent).map(batch => ({ ...batch, rule })))))
+      .then(lists => { if (current) setBatches(lists.flat().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))); });
     return () => { current = false; };
   }, [ids]);
+  const counts = useMemo(() => {
+    const found = {};
+    for (const order of orders) if (!isIgnoredDashboardOrder(order)) found[order.country] = (found[order.country] || 0) + 1;
+    return found;
+  }, [orders]);
+  const { takers, owners, spots, focus } = useMemo(() => warehouseAreas(warehouses, map, counts), [rules, map, counts]);
+  const numbers = new Map(warehouses.map((rule, index) => [rule.id, index + 1]));
+  const colors = new Map(warehouses.map((rule, index) => [rule.id, WAREHOUSE_COLORS[index % WAREHOUSE_COLORS.length]]));
   const nameOf = rule => rule.name || rule.destination;
-  const chosenBy = rule => {
-    const countries = rule.criteria?.countries || [];
-    return countries.includes(NO_COUNTRIES_SELECTED) ? [] : countries.length ? countries : ALL_COUNTRY_CODES;
+
+  const height = Math.round(width < 700 ? Math.max(190, width * .5) : Math.min(Math.max(width * .29, 300), 520));
+  const view = map && width ? cropTo(map, warehouses.length ? focus : Object.keys(counts), width, height) : null;
+  const place = rule => { const spot = spots.get(rule.id); return spot && view && [(spot.x - view[0]) / view[2] * width, (spot.y - view[1]) / view[3] * height]; };
+  const side = width < 700 ? 16 : 32;
+  const gap = warehouses.length > 4 ? 20 : 32;
+  const tileWidth = (width - side * 2 - gap * (warehouses.length - 1)) / warehouses.length;
+  const joined = width >= 700 && warehouses.length <= WAREHOUSE_LINES && tileWidth >= WAREHOUSE_TILE;
+  const placed = warehouses.map(rule => ({ rule, at:place(rule) }));
+  // Joined tiles go from west to east, so that the lines never cross.
+  const tiles = joined ? [...placed].sort((a, b) => (a.at?.[0] ?? 1e6) - (b.at?.[0] ?? 1e6)) : all || placed.length <= WAREHOUSES_SHOWN + 3 ? placed : placed.slice(0, WAREHOUSES_SHOWN);
+  const hidden = placed.slice(tiles.length);
+  // As many in a row as fit, but without a nearly empty last row.
+  const fits = Math.max(1, Math.floor((width - side * 2 + 20) / (WAREHOUSE_TILE + 20)));
+  const columns = joined ? tiles.length : width < 560 ? 1 : Math.ceil(tiles.length / Math.ceil(tiles.length / fits));
+  const drop = joined ? 30 : 0;
+  const pins = joined || placed.length < 2 ? [] : placed.filter(item => item.at).sort((a, b) => a.at[0] - b.at[0]).reduce((list, item) => {
+    // The nearest free spot around the middle of the area.
+    const spot = Array.from({ length:60 }, (_, step) => [item.at[0] + Math.cos(step * 2.4) * step * 2.2, item.at[1] + Math.sin(step * 2.4) * step * 2.2])
+      .find(([x, y]) => x > 14 && x < width - 14 && y > 14 && y < height - 14 && list.every(other => Math.hypot(other.x - x, other.y - y) > 25)) || item.at;
+    return [...list, { ...item, x:spot[0], y:spot[1] }];
+  }, []);
+
+  const stripes = new Map();
+  const fill = code => {
+    const list = owners.get(code) || [];
+    if (!warehouses.length) return counts[code] ? WAREHOUSE_COLORS[0] : '';
+    if (list.length < 2) return list[0] ? colors.get(list[0].id) : '';
+    const id = `of-stripes-${list.map(rule => rule.id).join('-')}`;
+    stripes.set(id, list.map(rule => colors.get(rule.id)));
+    return `url(#${id})`;
   };
-  const shown = warehouses.find(rule => rule.id === pointedId) || warehouses[0];
-  const taken = new Map(warehouses.filter(rule => rule !== shown && !rule.criteria?.takesRest).flatMap(rule => chosenBy(rule).map(code => [code, nameOf(rule)])));
-  const rest = warehouses.find(rule => rule !== shown && rule.criteria?.takesRest);
-  if (rest) for (const code of ALL_COUNTRY_CODES) if (!taken.has(code)) taken.set(code, nameOf(rest));
-  const counts = {};
-  for (const order of orders) if (!isIgnoredDashboardOrder(order)) counts[order.country] = (counts[order.country] || 0) + 1;
-  const countries = !shown ? ALL_COUNTRY_CODES.filter(code => counts[code]) : shown.criteria?.takesRest ? ALL_COUNTRY_CODES.filter(code => !taken.has(code)) : chosenBy(shown);
-  // A map of one continent when nobody ships further.
-  const continents = [...new Set([...countries, ...taken.keys()].map(code => ALL_COUNTRIES.find(country => country.code === code)?.continent))];
+  ALL_COUNTRY_CODES.forEach(fill);
+  const tip = code => {
+    const names = (takers.get(code) || []).map(nameOf);
+    const count = counts[code] ? `${ofPlural(counts[code], 'order')} so far` : '';
+    return [names.join(' and ') || (warehouses.length ? 'No warehouse yet' : ''), count].filter(Boolean).join(', ');
+  };
+  const point = id => setPointed(warehouses.length > 1 ? id : null);
+
+  // A file of the same orders made again is told on the first batch, not listed as new orders.
+  const listed = (batches || []).filter((batch, index) => !batch.repeatOf
+    || (!batches.some(other => other.id === batch.repeatOf) && batches.findIndex(other => other.repeatOf === batch.repeatOf) === index));
+  const latest = listed.slice(0, width >= 1100 ? 8 : 6);
+  const most = Math.max(1, ...latest.map(batch => batch.orderCount));
+  const again = batch => {
+    if (batch.repeatOf) return 'The same orders as an earlier batch';
+    const copies = batches.filter(other => other.repeatOf === batch.id);
+    return copies.length ? `Same orders made again ${copies.length === 1 ? 'on' : `${copies.length} times, last on`} ${ofDate(copies[0].createdAt)}` : '';
+  };
+
   return (
-    <div className="of-warehouses">
-      <div>
-        <section className="of-section" onPointerLeave={() => setPointedId(null)}>
-          <h2>{warehouses.length > 1 ? `${warehouses.length} warehouses` : warehouses.length ? 'Your warehouse' : 'Add your first warehouse'}</h2>
-          {!warehouses.length && (
-            <>
-              <OfRow Icon={SlidersHorizontal} title="Choose its orders" detail="By country, product, shop and more"/>
-              <OfRow Icon={FileSpreadsheet} title="Set its file format" detail="Pick the columns, or copy them from a file it already takes"/>
-              <OfRow Icon={Zap} title="Send the first batch" detail="Download the file, or connect SFTP or a warehouse that uses Omnifill"/>
-              <div style={{ padding:'14px 0 28px' }}><OfButton primary Icon={Plus} onClick={onAdd} disabled={addDisabled}>Add a warehouse</OfButton></div>
-            </>
-          )}
-          {rules.map(rule => {
-            const [tone, text] = warehouseWaiting(rule, orders);
+    <div className="of-lanes-page" ref={stageRef}>
+      {!warehouses.length && (
+        <section className="of-section is-first">
+          <div className="of-section-head"><h2>Add your first warehouse</h2><OfButton primary Icon={Plus} onClick={onAdd} disabled={addDisabled}>Add a warehouse</OfButton></div>
+          <OfRow Icon={SlidersHorizontal} title="Choose its orders" detail="By country, product, shop and more"/>
+          <OfRow Icon={FileSpreadsheet} title="Set its file format" detail="Pick the columns, or copy them from a file it already takes"/>
+          <OfRow Icon={Zap} title="Send the first batch" detail="Download the file, or connect SFTP or a warehouse that uses Omnifill"/>
+        </section>
+      )}
+      {warehouses.length > 0 && width > 0 && (
+        <div className={`of-tiles${joined ? ' is-joined' : ''}${warehouses.length === 1 ? ' is-one' : ''}`} style={{ columnGap:gap, gridTemplateColumns:`repeat(${columns}, minmax(0, 1fr))` }}>
+          {tiles.map(({ rule }) => (
+            <WarehouseTile
+              key={rule.id} rule={rule} number={pins.length > 0 && numbers.get(rule.id)} color={colors.get(rule.id)} orders={orders} counts={counts}
+              codes={ALL_COUNTRY_CODES.filter(code => (takers.get(code) || []).includes(rule) && (counts[code] || (rule.criteria?.countries || []).length))}
+              dim={pointed !== null && pointed !== rule.id} onOpen={onOpen} onPoint={point}
+            />
+          ))}
+        </div>
+      )}
+      {!joined && (all || hidden.length > 0) && (
+        <div className="of-tiles-more"><OfLink onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${warehouses.length} warehouses`}</OfLink>{hidden.some(({ rule }) => rule.matchCount) && <span className="of-ok">{ofPlural(hidden.reduce((sum, { rule }) => sum + (rule.matchCount || 0), 0), 'order')} ready in the others</span>}</div>
+      )}
+      <div className="of-stage" style={{ paddingTop:drop }}>
+        <AreaMap
+          map={map} view={view} height={height || 300} fill={fill} tip={tip}
+          dim={code => pointed !== null && !owners.get(code)?.some(rule => rule.id === pointed)}
+          onPoint={code => point(code ? owners.get(code)?.[0]?.id ?? null : null)}
+          onPick={code => owners.get(code)?.[0] && onOpen(owners.get(code)[0].id)}
+        >
+          <defs>{[...stripes].map(([id, list]) => (
+            <pattern key={id} id={id} width={list.length * 2.4} height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              {list.map((color, index) => <rect key={color} x={index * 2.4} width="2.4" height="4" fill={color}/>)}
+            </pattern>
+          ))}</defs>
+        </AreaMap>
+        {pins.map(({ rule, x, y }) => <button key={rule.id} type="button" tabIndex={-1} className={`of-pin${pointed !== null && pointed !== rule.id ? ' is-dim' : ''}`} style={{ left:x, top:y, '--lane':colors.get(rule.id) }} title={nameOf(rule)} onPointerEnter={() => point(rule.id)} onPointerLeave={() => point(null)} onClick={() => onOpen(rule.id)}>{numbers.get(rule.id)}</button>)}
+        {joined && view && (
+          <svg className="of-area-lines" width={width} height={height + drop} aria-hidden="true">
+            {tiles.map(({ rule, at }, index) => {
+              if (!at) return null;
+              const start = side + index * (tileWidth + gap) + tileWidth / 2;
+              const [x, y] = [at[0], at[1] + drop];
+              const line = `M${start},0C${start},${Math.max(y * .5, 34)} ${x},${y * .4} ${x},${y}`;
+              return (
+                <g key={rule.id} className={pointed !== null && pointed !== rule.id ? 'is-dim' : ''}>
+                  <path className="is-edge" d={line} pathLength="1"/>
+                  <path d={line} pathLength="1" stroke={colors.get(rule.id)}/>
+                  <circle cx={x} cy={y} r="6" stroke={colors.get(rule.id)}/>
+                </g>
+              );
+            })}
+          </svg>
+        )}
+      </div>
+      {warehouses.length > 0 && batches && (
+        <section className="of-section">
+          <h2>Latest batches</h2>
+          {!latest.length && <OfRow Icon={FileText} title="No batches yet" detail="Every batch you send shows up here, with its date and orders"/>}
+          <div className="of-sent">
+            {latest.map(batch => (
+              <button key={`${batch.rule.id}-${batch.id}`} type="button" style={{ '--lane':colors.get(batch.rule.id) }} onClick={() => onOpen(batch.rule.id)}>
+                <span>{exportTime(batch.createdAt)}</span>
+                <span className="of-sent-name"><b>{nameOf(batch.rule)}</b>{again(batch) && <small>{again(batch)}</small>}</span>
+                <span className="of-bar-line"><i style={{ width:`${Math.max(3, (batch.orderCount / most) * 100)}%` }}/></span>
+                <b>{ofPlural(batch.orderCount, 'order')}</b>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {files.length > 0 && (
+        <section className="of-section">
+          <h2>{files.every(rule => rule.criteria?.allOrders === true) ? 'File of all orders' : 'Other files'}</h2>
+          {files.map(rule => {
             const isList = rule.criteria?.allOrders === true;
+            const [tone, text] = warehouseWaiting(rule, orders);
             return (
-              <div key={rule.id} onPointerEnter={() => setPointedId(rule.id)} onFocus={() => setPointedId(rule.id)}>
-                <OfRow
-                  Icon={isList ? FileSpreadsheet : Warehouse} logo={rule.partnerLogo} title={nameOf(rule)}
-                  detail={isList ? 'A file of all your orders' : [homeRuleRegion(rule), rule.lastSentAt ? `Last batch ${ofDate(rule.lastSentAt)}` : 'No batches yet'].join('. ')}
-                  onClick={() => onOpen(rule.id)}
-                >
-                  <span className={tone}>{text}</span>
-                  <ChevronRight size={18} strokeWidth={1.8}/>
-                </OfRow>
-              </div>
+              <OfRow key={rule.id} Icon={FileSpreadsheet} title={nameOf(rule)} detail={isList ? 'Every order in one file, for your own records' : homeRuleRegion(rule)} onClick={() => onOpen(rule.id)}>
+                <span className={tone}>{text}</span>
+                <ChevronRight size={18} strokeWidth={1.8}/>
+              </OfRow>
             );
           })}
         </section>
-        {warehouses.length > 0 && batches && (
-          <section className="of-section">
-            <h2>Latest batches</h2>
-            {!batches.length && <OfRow Icon={FileText} title="No batches yet" detail="Every batch you send shows up here, with its date and orders"/>}
-            {batches.map(batch => (
-              <OfRow key={batch.id} Icon={FileText} title={exportTime(batch.createdAt)} detail={`${nameOf(batch.rule)}. ${EXPORT_METHOD_LABELS[batch.method] || 'Sent'}`} onClick={() => onOpen(batch.rule.id)}>
-                <span className="of-muted">{ofPlural(batch.orderCount, 'order')}</span>
-                <ChevronRight size={18} strokeWidth={1.8}/>
-              </OfRow>
-            ))}
-          </section>
-        )}
-      </div>
-      <section className="of-section">
-        <h2>{warehouses.length > 1 ? 'Where they ship' : shown ? 'Where it ships' : 'Where your orders go'}</h2>
-        <RulesMap startAt={continents.length === 1 ? continents[0] : 'World'} name={shown ? nameOf(shown) : 'Countries you sell to'} chosen={new Set(countries)} taken={taken} restName="" counts={counts} onToggle={null}/>
-      </section>
+      )}
     </div>
   );
 };
@@ -539,6 +698,8 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
   const [creating, setCreating] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [message, setMessage] = useState('');
+  // The message that says a batch went out. It comes with the truck.
+  const [sentMessage, setSentMessage] = useState('');
   const [trackingFor, setTrackingFor] = useState(null);
   const [trackingUndo, setTrackingUndo] = useState(null);
   const [error, setError] = useState('');
@@ -802,7 +963,9 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
     }
     saveTextFile(data.csv || '', data.filename || `omnifill-export-${selectedId}.csv`);
     setCsvIncludeSent(false);
-    setMessage(`${ofPlural(data.orderCount || 0, 'order')} downloaded${markSent ? selectedRule?.shipping ? ' and marked as sent' : '' : '. Nothing was marked as sent'}.${refundsNote(data)}`);
+    const text = `${ofPlural(data.orderCount || 0, 'order')} downloaded${markSent ? selectedRule?.shipping ? ' and marked as sent' : '' : '. Nothing was marked as sent'}.${refundsNote(data)}`;
+    setMessage(text);
+    setSentMessage(markSent && selectedRule?.shipping && data.orderCount ? text : '');
     refreshRuleLogs();
     onOrdersChanged?.();
     await loadRules(selectedId, { silent:true });
@@ -903,7 +1066,9 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
       setError(data?.error || 'Could not push orders to SFTP.');
       return;
     }
-    setMessage(data.skipped ? 'No matching paid orders to push.' : `${data.rowCount || 0} order${data.rowCount === 1 ? '' : 's'} pushed to SFTP.`);
+    const text = data.skipped ? 'No matching paid orders to push.' : `${data.rowCount || 0} order${data.rowCount === 1 ? '' : 's'} pushed to SFTP.`;
+    setMessage(text);
+    setSentMessage(data.rowCount ? text : '');
     refreshRuleLogs();
     onOrdersChanged?.();
     await loadSftpConfig(selectedId);
@@ -1036,6 +1201,7 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
     if (sent) { refreshRuleLogs(); onOrdersChanged?.(); }
     await loadRules(selectedId, { silent:true });
     setMessage(done(data));
+    setSentMessage(sent && data?.orderCount ? done(data) : '');
   };
   const linkPartner = partner => partnerCall('PUT', `/api/export-rules/${selectedId}/partner`, { partnerId:partner?.id || null },
     () => (partner ? `Connected. ${partner.name} sees what is ready, and the names and addresses once you send it.` : 'You send this warehouse its orders another way now.'));
@@ -1452,7 +1618,7 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
           <OfPage>
             <header className="of-rules-head">
               <OfLink Icon={ChevronLeft} onClick={() => leaveTo(toWarehouse)}>{name}</OfLink>
-              <h1>{isList ? `Dates for ${name}` : 'Export rules'}</h1>
+              <h1>{isList ? <Calendar size={24}/> : <SlidersHorizontal size={24}/>}{isList ? `Dates for ${name}` : 'Export rules'}</h1>
               {!isList && <span className="of-rules-ask"><OfButton Icon={MessageSquare} onClick={() => setChatOpen(true)}>Ask Ops Agent</OfButton></span>}
             </header>
             {error && <p className="of-bad" role="alert">{error}</p>}
@@ -1544,7 +1710,7 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
           <OfLink Icon={ChevronLeft} onClick={() => leaveTo(() => onNavigate?.('warehouses'))}>Warehouses</OfLink>
           <h1><OfWarehouse name={warehouseName(selectedRule)} logo={selectedRule.partnerLogo}/></h1>
         </header>
-        {(error || message) && <p className={error ? 'of-bad' : 'of-ok'} role="status" style={{ paddingTop:16 }}>{error || message}{!error && trackingUndo?.text === message && <> <OfLink onClick={trackingUndo.run}>Undo</OfLink></>}</p>}
+        {(error || message) && <p className={error ? 'of-bad' : 'of-ok'} role="status" style={{ paddingTop:16 }}>{error || message}{!error && trackingUndo?.text === message && <> <OfLink onClick={trackingUndo.run}>Undo</OfLink></>}{!error && message === sentMessage && <OfSentTruck key={message}/>}</p>}
         {saveBar()}
         {ruleNotices(true)}
         {freePartners.map(partner => (
@@ -1648,7 +1814,7 @@ const ExportScreen = ({ orders = [], products = [], ordersLoading = false, onOrd
 
   return (
     <OfPage>
-      <OfHead title="Warehouses" sub="Anywhere you ship from. They do not need an Omnifill account.">
+      <OfHead title="Warehouses" Icon={Warehouse}>
         {(warehouses.length > 0 || initialRulesLoading) && <OfButton Icon={Plus} onClick={startNew} disabled={createDisabled}>{creating ? 'Adding' : 'Add a warehouse'}</OfButton>}
       </OfHead>
       {createError && <p className="of-bad" style={{ paddingTop:14 }}>{createError}</p>}

@@ -90,6 +90,11 @@ RewriteRule ^site\.webmanifest$ /assets/partner-site.webmanifest [L]
     Header set Cache-Control "public, max-age=300"
   </FilesMatch>
 
+  # Lets Cloudflare keep a copy of the homepage and /warehouses (needs its cache rule)
+  <FilesMatch "^(?:index|warehouses-next)\.html$">
+    Header set Cloudflare-CDN-Cache-Control "max-age=60, stale-while-revalidate=86400" "expr=%{SERVER_NAME} == 'omnifill.net' && %{THE_REQUEST} =~ m#^(GET|HEAD) /(warehouses)?([?][^ ]*)? #"
+  </FilesMatch>
+
   <Files "custom-column-worker.js">
     Header always set Content-Security-Policy "default-src 'none'; script-src 'self' 'unsafe-eval'; connect-src 'none'; worker-src 'none'"
   </Files>

@@ -133,7 +133,7 @@ const AccountSettings = ({ user, onUserChange, onNavigate }) => {
     <>
       <section className="of-section">
         <h2>Sign-in</h2>
-        <OfRow Icon={Mail} title="Email" detail={user?.email || ''}>
+        <OfRow Icon={Mail} title="Email" detail={user?.email && <OfCopy>{user.email}</OfCopy>}>
           <span className={user?.emailVerified ? 'of-ok' : 'of-warn'}>{user?.emailVerified ? 'Confirmed' : 'Not confirmed'}</span>
         </OfRow>
         <OfRow Icon={KeyRound} title="Password" detail={user?.passwordConfigured ? 'You can sign in with your email and password.' : 'You sign in with Google.'}/>
@@ -983,7 +983,7 @@ const SettingsScreen = ({ user, onUserChange, onNavigate }) => {
 
   return (
     <OfPage>
-      <OfHead title="Settings"/>
+      <OfHead title="Settings" Icon={Settings}/>
       <OfTabs label="Settings" tabs={SETTINGS_TABS} active={tab} onChange={openTab}/>
       {tab === 'account' && <AccountSettings user={user} onUserChange={onUserChange} onNavigate={onNavigate}/>}
       {tab === 'workspace' && <WorkspaceSettings user={user} onUserChange={onUserChange}/>}

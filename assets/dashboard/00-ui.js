@@ -26,15 +26,52 @@ const OfTopBar = ({ children }) => (
   </header>
 );
 
+// With reduced motion nothing on these pages moves.
+const ofStill = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+// Orders that arrived while the page was open. The first list only says what is already there.
+const ofArrivals = { known:null, at:new Map() };
+const noteArrivals = keys => {
+  if (!ofArrivals.known) { if (keys.length) ofArrivals.known = new Set(keys); return; }
+  for (const key of keys) if (!ofArrivals.known.has(key)) { ofArrivals.known.add(key); ofArrivals.at.set(key, Date.now()); }
+};
+const ofJustArrived = key => Date.now() - (ofArrivals.at.get(key) || 0) < 5000;
+
+// Only what is worth copying can be selected: order numbers, addresses, emails, tracking numbers.
+// Everything else stays put when the mouse is dragged over it. The rule itself is in ui.css.
+const OfCopy = ({ children, className = '' }) => <span className={`of-copy ${className}`.trim()}>{children}</span>;
+
+// A selection stays inside the value it started in, and making one in a row does not open the row.
+const ofPressed = { value:null, x:0, y:0 };
+document.addEventListener('mousedown', event => {
+  Object.assign(ofPressed, { value:event.target.closest?.('.of-copy'), x:event.clientX, y:event.clientY });
+  // Pressing anywhere else clears it. Browsers leave it lit when the text there cannot be selected.
+  if (!ofPressed.value && !event.target.closest?.('input, textarea, select, code, pre')) window.getSelection().removeAllRanges();
+}, true);
+document.addEventListener('mouseup', () => {
+  const { value } = ofPressed;
+  const chosen = window.getSelection();
+  if (!value || chosen.isCollapsed || !value.contains(chosen.anchorNode) || value.contains(chosen.focusNode)) return;
+  const after = chosen.anchorNode.compareDocumentPosition(chosen.focusNode) & Node.DOCUMENT_POSITION_FOLLOWING;
+  chosen.extend(value, after ? value.childNodes.length : 0);
+}, true);
+document.addEventListener('click', event => {
+  const moved = Math.abs(event.clientX - ofPressed.x) + Math.abs(event.clientY - ofPressed.y) > 3;
+  if (moved && ofPressed.value && !window.getSelection().isCollapsed) event.stopPropagation();
+}, true);
+
 const OfPage = ({ children }) => <div className="of-page">{children}</div>;
 
-const OfHead = ({ title, sub, children }) => (
-  <header className="of-head">
+// Icon: the page's symbol from the menu, left of its name.
+// scene: the drawing at the right of a Home page. The heading then stands on a tinted band.
+const OfHead = ({ title, Icon, sub, scene, children }) => (
+  <header className={`of-head${scene ? ' has-scene' : ''}`}>
     <div>
-      <h1>{title}</h1>
+      <h1>{Icon && <Icon size={24}/>}{title}</h1>
       {sub && <div className="of-head-sub">{sub}</div>}
     </div>
     {children && <div className="of-actions">{children}</div>}
+    {scene}
   </header>
 );
 
@@ -87,10 +124,10 @@ const OfLink = ({ Icon, children, ...props }) => (
 // A warehouse's name with its logo in front. Without a logo it is just the name.
 const OfWarehouse = ({ name, logo }) => (logo ? <span className="of-warehouse"><img src={logo} alt=""/><span>{name}</span></span> : name);
 
-const OfRow = ({ Icon, logo, title, detail, onClick, compact, children }) => {
+const OfRow = ({ Icon, logo, title, detail, onClick, compact, tone, children }) => {
   const Element = onClick ? 'button' : 'div';
   return (
-    <Element className={`of-row${compact ? ' is-compact' : ''}`} {...(onClick ? { type:'button', onClick } : {})}>
+    <Element className={`of-row${compact ? ' is-compact' : ''}${tone ? ` ${tone}` : ''}`} {...(onClick ? { type:'button', onClick } : {})}>
       {logo ? <img className="of-row-logo" src={logo} alt=""/> : Icon && <Icon size={20} strokeWidth={1.8}/>}
       <div className="of-row-text">
         <div className="of-strong">{title}</div>
@@ -161,9 +198,9 @@ const OfOrderTable = ({ orders, onOpen }) => (
     </thead>
     <tbody>
       {orders.map(order => (
-        <tr key={order.id} className="is-link" onClick={() => onOpen(order)}>
+        <tr key={order.id} className={`is-link${ofJustArrived(order.id) ? ' is-new' : ''}`} onClick={() => onOpen(order)}>
           <td className="is-logo"><OfSourceLogo source={order.source}/></td>
-          <td className="of-muted">{order.id}</td>
+          <td className="of-muted"><OfCopy>{order.id}</OfCopy></td>
           <td className="is-name is-cut"><button type="button" className="of-name" onClick={event => { event.stopPropagation(); onOpen(order); }}>{ofOrderName(order)}</button></td>
           <td><span className="of-inline" style={{ flexWrap:'nowrap' }}><OfFlag country={order.country}/>{order.city || countryDisplayName(order.country)}</span></td>
           <td className="is-cut" title={ofOrderItems(order)}>{ofOrderItems(order)}</td>
@@ -250,7 +287,8 @@ const OfMenu = ({ label, items }) => {
 };
 
 // One thing, open above the page. Escape, the X and a click outside close it.
-const OfPopup = ({ title, onClose, children }) => {
+// With `stay` a click outside does nothing, for popups where something is typed in.
+const OfPopup = ({ title, onClose, stay, children }) => {
   const boxRef = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -273,7 +311,7 @@ const OfPopup = ({ title, onClose, children }) => {
     <div
       className="of-popup-back"
       onMouseDown={event => { pressedRef.current = event.target === event.currentTarget; }}
-      onClick={event => { if (pressedRef.current && event.target === event.currentTarget) onClose(); }}
+      onClick={event => { if (!stay && pressedRef.current && event.target === event.currentTarget) onClose(); }}
     >
       <div ref={boxRef} className="of-page of-popup" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>{children}</div>
     </div>,
@@ -377,14 +415,43 @@ const OfFrame = ({ side, sidebar, title, mobileOpen, onMobile, top, contentRef, 
 );
 
 // Numbers at the top of a page. One that has a list behind it opens it.
+// Counts up the first time a number is shown, later only from the old number to the new one.
+const ofCounted = new Map();
+const OfCount = ({ value, id }) => {
+  const key = `${window.location.pathname}:${id}`;
+  const [, whole] = String(value).match(/(\d[\d,]*)/) || [];
+  const target = typeof value === 'number' ? value : whole ? Number(whole.replace(/,/g, '')) : 0;
+  const [shown, setShown] = useState(() => (ofStill() ? target : ofCounted.get(key) || 0));
+  const shownRef = useRef(shown);
+  useEffect(() => {
+    const from = shownRef.current;
+    ofCounted.set(key, target);
+    if (from === target) return undefined;
+    if (ofStill() || document.hidden) { shownRef.current = target; setShown(target); return undefined; }
+    const began = performance.now();
+    let frame;
+    const step = now => {
+      const part = Math.min(1, Math.max(0, now - began) / 480);
+      shownRef.current = Math.round(from + (target - from) * (1 - (1 - part) ** 3));
+      setShown(shownRef.current);
+      if (part < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [target]);
+  const text = shown.toLocaleString('en-US');
+  if (typeof value === 'number') return text;
+  return whole ? String(value).replace(whole, () => text) : value;
+};
+
 const OfStats = ({ items }) => (
   <div className="of-stats is-boxes">
-    {items.filter(Boolean).map(({ label, value, note, tone, onClick }) => {
+    {items.filter(Boolean).map(({ label, value, note, tone, Icon, onClick }) => {
       const Element = onClick ? 'button' : 'div';
       return (
         <Element key={label} {...(onClick ? { type:'button', onClick } : {})}>
           <span>{label}</span>
-          <strong className={tone}>{typeof value === 'number' ? value.toLocaleString('en-US') : value}</strong>
+          <strong className={[Icon && 'has-icon', tone].filter(Boolean).join(' ') || undefined}>{Icon && <Icon size={24}/>}{typeof value === 'number' || /^\D{0,4}\d[\d,]*(\.\d+)?\b/.test(value) ? <OfCount id={label} value={value}/> : value}</strong>
           {note && <small>{note}</small>}
         </Element>
       );
@@ -518,9 +585,12 @@ const ReportBars = ({ rows, money }) => {
 };
 
 // A line per day, or bars when a row has its own label, such as a week.
-const ReportChart = ({ rows, metric, currency, bars = false, label = metric === 'revenue' ? 'Revenue per day' : 'Orders per day' }) => {
+// A line, or two bars when there is not enough for a line. before holds the same stretch of the earlier period, drawn in gray behind it.
+const ReportChart = ({ rows, before, metric, currency, label = metric === 'revenue' ? 'Revenue per day' : 'Orders per day' }) => {
   const canvas = useRef(null);
+  const drawn = useRef('');
   const [problem, setProblem] = useState('');
+  const bars = rows.length < 3;
   useEffect(() => {
     let chart = null;
     let active = true;
@@ -528,37 +598,46 @@ const ReportChart = ({ rows, metric, currency, bars = false, label = metric === 
     loadChartJs().then(() => {
       if (!active || !canvas.current) return;
       const line = getComputedStyle(canvas.current).getPropertyValue('--chart').trim();
+      // It grows in when its numbers are new, not on every refresh.
+      const numbers = JSON.stringify([metric, rows.map(row => row.value)]);
+      const grow = numbers !== drawn.current && !ofStill();
+      drawn.current = numbers;
       const tick = { font:{ family:'Inter, sans-serif', size:12 }, color:'#5B6675' };
       chart = new window.Chart(canvas.current, {
         type:bars ? 'bar' : 'line',
         data:{
           labels:rows.map(row => row.label || ofDate(row.date)),
-          datasets:[bars ? {
-            data:rows.map(row => row.value),
-            backgroundColor:line, hoverBackgroundColor:line, borderRadius:4, maxBarThickness:96, categoryPercentage:0.9, barPercentage:rows.length > 45 ? 0.8 : 0.92,
-          } : {
-            data:rows.map(row => row.value),
-            borderColor:line, borderWidth:2, tension:0.08, fill:false,
-            pointRadius:rows.length > 30 ? 0 : 3, pointHoverRadius:4, pointHitRadius:18,
-            pointBackgroundColor:'#fff', pointBorderColor:line,
-          }],
+          datasets:bars ? [{ data:rows.map(row => row.value), backgroundColor:line, hoverBackgroundColor:line, borderRadius:4, maxBarThickness:96 }] : [
+            {
+              data:rows.map(row => row.value),
+              borderColor:line, borderWidth:2.5, borderJoinStyle:'round', fill:false,
+              // The day, week or month that is still going on.
+              segment:{ borderDash:({ p1DataIndex }) => (rows[p1DataIndex].open ? [4, 4] : undefined) },
+              pointRadius:0, pointHoverRadius:5, pointHitRadius:18, pointBackgroundColor:'#fff', pointBorderColor:line, pointBorderWidth:2.5,
+            },
+            ...(before ? [{
+              data:before.map(row => row?.value ?? null),
+              borderColor:'#B4C1CE', borderWidth:1.5, fill:false,
+              pointRadius:0, pointHoverRadius:4, pointBackgroundColor:'#fff', pointBorderColor:'#8C9BAB', pointBorderWidth:2,
+            }] : []),
+          ],
         },
         options:{
-          responsive:true, maintainAspectRatio:false, animation:false,
+          responsive:true, maintainAspectRatio:false, animation:grow ? { duration:480, easing:'easeOutCubic' } : false,
           interaction:{ mode:'index', intersect:false },
-          plugins:{ legend:{ display:false }, tooltip:{ displayColors:false, callbacks:{ title:([item]) => rows[item.dataIndex].title || item.label, label:item => format(item.raw) } } },
+          plugins:{ legend:{ display:false }, tooltip:{ displayColors:false, callbacks:{ title:([item]) => rows[item.dataIndex].title || item.label, label:item => (item.datasetIndex ? `${format(item.raw)} on ${before[item.dataIndex].title}`.replace(/ on (?=.* to )/, ' from ') : format(item.raw)) } } },
           scales:{
-            x:{ grid:{ display:false }, border:{ color:'#E5EAF0' }, ticks:{ ...tick, maxTicksLimit:bars ? 14 : 8, maxRotation:0 } },
+            x:{ grid:{ display:false }, border:{ color:'#E5EAF0' }, ticks:{ ...tick, maxTicksLimit:8, maxRotation:0 } },
             y:{
-              beginAtZero:true, grid:{ color:'#E5EAF0' }, border:{ display:false },
-              ticks:{ ...tick, maxTicksLimit:6, precision:0, callback:value => metric === 'revenue' ? reportMoney(value, currency).replace(/\.00$/, '') : value },
+              beginAtZero:true, grid:{ color:'#EDF1F5' }, border:{ display:false },
+              ticks:{ ...tick, maxTicksLimit:5, precision:0, callback:value => metric === 'revenue' ? reportMoney(value, currency).replace(/\.00$/, '') : value },
             },
           },
         },
       });
     }).catch(() => { if (active) setProblem('The chart could not be loaded.'); });
     return () => { active = false; chart?.destroy(); };
-  }, [rows, metric, currency, bars]);
+  }, [rows, before, metric, currency, bars]);
   return problem ? <p className="of-bad">{problem}</p> : <div className="of-chart"><canvas ref={canvas} role="img" aria-label={label}/></div>;
 };
 

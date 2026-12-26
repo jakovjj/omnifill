@@ -63,7 +63,7 @@ const ApprovalsScreen = ({ products, rules, onNavigate, onCount, onDataChanged }
 
   return (
     <OfPage>
-      <OfHead title="Approvals" sub={data ? (pending.length ? ofPlural(pending.length, 'pending approval') : 'No pending approvals') : ''}/>
+      <OfHead title="Approvals" Icon={ShieldCheck} sub={data ? (pending.length ? ofPlural(pending.length, 'pending approval') : 'No pending approvals') : ''}/>
       {!data && <section className="of-section">{loading}</section>}
       {error && <p className="of-bad of-approval-error" role="alert">{error}</p>}
       {data && (

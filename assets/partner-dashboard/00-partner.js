@@ -193,7 +193,7 @@ const WhBatch = ({ batch, orders, work, onOpenOrder }) => {
         <div className="of-row-text">
           <button type="button" className="of-name" aria-expanded={open} onClick={() => setOpen(!open)}>{batch.client}, {ofPlural(batch.orderCount, 'order')}</button>
           <p>
-            Batch {batch.id}, sent {exportTime(batch.createdAt)}
+            Batch <OfCopy>{batch.id}</OfCopy>, sent {exportTime(batch.createdAt)}
             {batch.problemCount > 0 && <>, <span className="of-warn">{batch.problemCount} with the client</span></>}
           </p>
         </div>
@@ -213,7 +213,7 @@ const WhBatch = ({ batch, orders, work, onOpenOrder }) => {
 };
 
 const WhNotice = ({ work }) => (work.error || work.notice
-  ? <p className={work.error ? 'of-bad' : 'of-ok'} role="status" style={{ padding:'16px 0 4px' }}>{work.error || work.notice}{work.undo && !work.error && <> <OfLink disabled={work.busy} onClick={work.undo}>Undo</OfLink></>}</p>
+  ? <p className={work.error ? 'of-bad' : 'of-ok'} role="status" style={{ padding:'16px 0 4px' }}>{work.error || work.notice}{work.undo && !work.error && <> <OfLink disabled={work.busy} onClick={work.undo}>Undo</OfLink></>}{work.shipped && <OfSentTruck key={work.shipped} side="warehouse"/>}</p>
   : null);
 
 // ── Tracking file ──
@@ -242,7 +242,7 @@ const WhBatches = ({ batches, orders, work, onOpenOrder }) => {
   const [count, setCount] = useState(30);
   return (
     <OfPage>
-      <OfHead title="Batches">
+      <OfHead title="Batches" Icon={Inbox}>
         {orders.length > 0 && <OfButton Icon={Upload} onClick={() => setTracking(true)}>Upload tracking file</OfButton>}
       </OfHead>
       <WhNotice work={work}/>
@@ -281,7 +281,7 @@ const WhOrderPopup = ({ order, start = '', work, onClose }) => {
       <div className="of-popup-head">
         <div className="of-row-text">
           <h2>{ofOrderName(order)}</h2>
-          <p className="of-muted">{order.id}, {order.client}</p>
+          <p className="of-muted"><OfCopy>{order.id}</OfCopy>, {order.client}</p>
         </div>
         <WhStatus order={order}/>
         <button type="button" className="of-icon" aria-label="Close" onClick={onClose}><X size={20} strokeWidth={1.8}/></button>
@@ -294,26 +294,28 @@ const WhOrderPopup = ({ order, start = '', work, onClose }) => {
           <div className="of-columns">
             <div>
               <h3>Ships to</h3>
-              <div className="of-strong">{ofOrderName(order)}</div>
-              {order.company && <div>{order.company}</div>}
-              {orderAddressLines(order).map((line, index) => <div key={index}>{line}</div>)}
-              {[order.phone, order.email].filter(Boolean).map(line => <div key={line} className="of-muted of-break">{line}</div>)}
+              <div className="of-copy">
+                <div className="of-strong">{ofOrderName(order)}</div>
+                {order.company && <div>{order.company}</div>}
+                {orderAddressLines(order).map((line, index) => <div key={index}>{line}</div>)}
+              </div>
+              {[order.phone, order.email].filter(Boolean).map(line => <div key={line} className="of-muted of-break"><OfCopy>{line}</OfCopy></div>)}
             </div>
             <div>
               <h3>Items</h3>
               {order.items.map((item, index) => (
                 <div key={index} className="of-item">
                   <ProductThumb src={pictures[item.productId]} size={40}/>
-                  <span className="of-item-name">{whQuantity(item)} × {item.name || item.sku}{item.sku && item.name && <span className="of-muted of-block">{item.sku}</span>}</span>
+                  <span className="of-item-name">{whQuantity(item)} × {item.name || item.sku}{item.sku && item.name && <span className="of-muted of-block"><OfCopy>{item.sku}</OfCopy></span>}</span>
                 </div>
               ))}
             </div>
           </div>
           <OrderMap order={order} apiKey={mapsKey}/>
           <div className="of-history">
-            <div><span className="of-muted">{whDay(order.sentAt)}</span>Sent by {order.client} in batch {order.batchId}</div>
-            {shipped && <div><span className="of-muted">{whDay(order.shippedAt)}</span><span>Shipped{order.carrier ? ` with ${order.carrier}` : ''}{order.tracking ? <>, tracking <span className="of-break">{order.tracking}</span></> : ''}</span></div>}
-            {order.sourceId && <div><span className="of-muted">Client’s number</span><span className="of-break">{order.sourceId}</span></div>}
+            <div><span className="of-muted">{whDay(order.sentAt)}</span>Sent by {order.client} in batch <OfCopy>{order.batchId}</OfCopy></div>
+            {shipped && <div><span className="of-muted">{whDay(order.shippedAt)}</span><span>Shipped{order.carrier ? ` with ${order.carrier}` : ''}{order.tracking ? <>, tracking <OfCopy className="of-break">{order.tracking}</OfCopy></> : ''}</span></div>}
+            {order.sourceId && <div><span className="of-muted">Client’s number</span><OfCopy className="of-break">{order.sourceId}</OfCopy></div>}
           </div>
           {panel === 'ship' && (
             <form className="of-stack is-narrow" onSubmit={save}>
@@ -367,10 +369,10 @@ const WhOrderTable = ({ orders, work, onOpen, picks }) => {
           shipped && { id:'undo', label:'Not shipped after all', Icon:Undo2, onClick:() => work.unship([order]) },
         ].filter(Boolean);
         return (
-          <tr key={key} className="is-link" onClick={() => onOpen(order)}>
+          <tr key={key} className={`is-link${ofJustArrived(key) ? ' is-new' : ''}`} onClick={() => onOpen(order)}>
             {picks && <td className="is-pick" onClick={event => event.stopPropagation()}><input type="checkbox" className="of-pick" aria-label={`Select ${order.id}`} checked={picks.chosen.includes(key)} onChange={() => toggle(key)}/></td>}
             <td className="is-cut">{order.client}</td>
-            <td className="is-name is-cut"><button type="button" className="of-name" onClick={event => { event.stopPropagation(); onOpen(order); }}>{ofOrderName(order)}</button><span className="of-under">{order.id}</span></td>
+            <td className="is-name is-cut"><button type="button" className="of-name" onClick={event => { event.stopPropagation(); onOpen(order); }}>{ofOrderName(order)}</button><span className="of-under"><OfCopy>{order.id}</OfCopy></span></td>
             <td><span className="of-inline is-line"><OfFlag country={order.country}/>{cleanCity(order.city) || countryDisplayName(order.country)}</span></td>
             <td className="is-items"><WhItems order={order}/></td>
             <td className="of-muted is-line">{whDay(order.sentAt)}</td>
@@ -389,7 +391,7 @@ const WhIncomingTable = ({ incoming }) => (
   <table className="of-table is-orders is-plain">
     <thead><tr><th>Client</th><th>Items</th><th>Ships to</th><th>Ordered</th><th>Arrives</th></tr></thead>
     <tbody>{incoming.map(order => (
-      <tr key={order.id} className="is-link" style={{ cursor:'default' }}>
+      <tr key={order.id} className={`is-link${ofJustArrived(`in:${order.id}`) ? ' is-new' : ''}`} style={{ cursor:'default' }}>
         <td className="is-name is-cut"><span className="of-strong">{order.client}</span></td>
         <td className="is-items"><WhItems order={order}/></td>
         <td><span className="of-inline is-line"><OfFlag country={order.country}/>{countryDisplayName(order.country)}</span></td>
@@ -425,7 +427,7 @@ const WhOrders = ({ orders, incoming, work, target, clearTarget, onOpen }) => {
   const countries = whCountries([...orders, ...incoming]).sort((a, b) => countryDisplayName(a).localeCompare(countryDisplayName(b)));
   return (
     <OfPage>
-      <OfHead title="Orders">
+      <OfHead title="Orders" Icon={Package}>
         <input className="of-field is-medium" type="search" value={query} placeholder="Search orders" aria-label="Search orders" onChange={event => setQuery(event.target.value)}/>
         {countries.length > 1 && (
           <select className="of-field" aria-label="Country" value={country} onChange={event => { setCountry(event.target.value); setPicked([]); }}>
@@ -507,7 +509,7 @@ const WhClientRows = ({ clients, batches, orders, isManager, seats, onChanged, o
           ].filter(Boolean);
           return (
             <tr key={client.id} className="is-link" onClick={() => own.length > 0 && onOpen(client)} style={own.length ? undefined : { cursor:'default' }}>
-              <td className="is-name"><span className="of-strong of-block">{name}</span>{name !== client.email && <span className="of-under">{client.email}</span>}</td>
+              <td className="is-name"><span className="of-strong of-block">{name}</span>{name !== client.email && <span className="of-under"><OfCopy>{client.email}</OfCopy></span>}</td>
               <td className="of-muted">{whClientLine(client, batches)}</td>
               <td>{own.length || <span className="of-muted">None</span>}</td>
               <td className={waiting ? 'of-strong' : 'of-muted'}>{waiting || 'None'}</td>
@@ -621,7 +623,7 @@ const WhInviteButton = ({ me, onChanged }) => {
 
 const WhClients = ({ me, clients, batches, orders, isManager, onChanged, onOpen }) => (
   <OfPage>
-    <OfHead title="Clients" sub={clients.length ? '' : 'Invite a client by email. They accept, create an account, and are connected to you.'}><WhInviteButton me={me} onChanged={onChanged}/></OfHead>
+    <OfHead title="Clients" Icon={Users} sub={clients.length ? '' : 'Invite a client by email. They accept, create an account, and are connected to you.'}><WhInviteButton me={me} onChanged={onChanged}/></OfHead>
     {clients.length > 0 && (
       <section className="of-section">
         <WhClientRows clients={clients} batches={batches} orders={orders} isManager={isManager} seats={me.summary.subscriptionSeatLimit} onChanged={onChanged} onOpen={onOpen}/>
@@ -645,7 +647,7 @@ const WhFormat = ({ isManager, batches, orders, onNavigate, onOpenOrder, onChang
   };
   const formatOf = data => ({ columns:data.format || data.defaultFormat, separator:data.separator });
   useEffect(() => { load(); }, []);
-  if (!setup) return <OfPage><OfHead title="Import format"/><p className={failed ? 'of-bad' : 'of-muted'} style={{ paddingTop:18 }}>{failed ? <>Your format could not be loaded. Try again. <OfLink onClick={load}>Try again</OfLink></> : 'Loading'}</p></OfPage>;
+  if (!setup) return <OfPage><OfHead title="Import format" Icon={FileSpreadsheet}/><p className={failed ? 'of-bad' : 'of-muted'} style={{ paddingTop:18 }}>{failed ? <>Your format could not be loaded. Try again. <OfLink onClick={load}>Try again</OfLink></> : 'Loading'}</p></OfPage>;
   return (
     <OfFormatPage
       title="Import format" canEdit={isManager} fields={setup.fields} saved={formatOf(setup)}
@@ -759,7 +761,7 @@ const WhSettings = ({ me, startTab, isManager, user, onUserChange, onChanged }) 
   };
   return (
     <OfPage>
-      <OfHead title="Settings"/>
+      <OfHead title="Settings" Icon={Settings}/>
       <OfTabs label="Settings" active={tab} onChange={setTab} tabs={[{ id:'workspace', label:'Workspace' }, { id:'plan', label:'Plan' }, { id:'agent', label:'Ops Agent' }, { id:'account', label:'Account' }]}/>
       {tab === 'plan' && typeof WhPlan === 'function' && <WhPlan isManager={isManager}/>}
       {tab === 'agent' && <WhAgentMemory/>}
@@ -786,7 +788,7 @@ const WhSettings = ({ me, startTab, isManager, user, onUserChange, onChanged }) 
       <section className="of-section">
         <h2>Team</h2>
         {(team || []).map(person => (
-          <OfRow key={person.id} compact title={person.email} detail={{ owner:'Owner', admin:'Admin', staff:'Can work on orders and invite clients' }[person.role]}>
+          <OfRow key={person.id} compact title={<OfCopy>{person.email}</OfCopy>} detail={{ owner:'Owner', admin:'Admin', staff:'Can work on orders and invite clients' }[person.role]}>
             {isManager && person.role !== 'owner' && person.email !== user.email && <OfConfirm label="Remove" question="Remove this person?" yes="Remove" disabled={busy} onConfirm={() => run('DELETE', `/api/partner/team/${person.id}`, undefined, 'Removed.', load)}/>}
           </OfRow>
         ))}
@@ -800,7 +802,7 @@ const WhSettings = ({ me, startTab, isManager, user, onUserChange, onChanged }) 
       </section></>}
       {tab === 'account' && <section className="of-section">
         <h2>Your sign-in</h2>
-        <OfRow title="Email" detail={user.email}><span className={user.emailVerified ? 'of-ok' : 'of-warn'}>{user.emailVerified ? 'Confirmed' : 'Not confirmed'}</span></OfRow>
+        <OfRow title="Email" detail={<OfCopy>{user.email}</OfCopy>}><span className={user.emailVerified ? 'of-ok' : 'of-warn'}>{user.emailVerified ? 'Confirmed' : 'Not confirmed'}</span></OfRow>
         <OfRow title="Password" detail={user.passwordConfigured ? 'You can sign in with your email and password.' : 'You sign in with Google.'}/>
         <TwoFactorSettingsPanel user={user} onUserChange={onUserChange}/>
       </section>}
@@ -810,7 +812,7 @@ const WhSettings = ({ me, startTab, isManager, user, onUserChange, onChanged }) 
 
 const WhHelp = () => (
   <OfPage>
-    <OfHead title="Help"/>
+    <OfHead title="Help" Icon={LifeBuoy}/>
     <section className="of-section">
       <a className="of-row" href={WH_DOCS_URL} target="_blank" rel="noreferrer"><BookOpen size={20} strokeWidth={1.8}/><span className="of-row-text"><span className="of-strong of-block">Guide for warehouses</span><span className="of-muted">Batches, import format, tracking numbers, problems and Ops Agent</span></span><ExternalLink size={18} strokeWidth={1.8}/></a>
       <a className="of-row" href="mailto:contact@omnifill.net"><MessageSquare size={20} strokeWidth={1.8}/><span className="of-row-text"><span className="of-strong of-block">Write to us</span><span className="of-muted">contact@omnifill.net</span></span></a>
@@ -836,6 +838,7 @@ const WhHome = ({ me, isManager, onChanged, clients, batches, orders, incoming, 
   const shippedWeek = orders.filter(order => order.shipState === 'shipped' && whWithin(order.shippedAt, 7));
   const fixed = orders.filter(order => order.fixed);
 
+  const scene = <OfScene side="warehouse" pulse={orders.length + incoming.length} toShip={toShip.length} problems={problems.length} incoming={incoming.length}/>;
   const seePlans = <OfButton onClick={() => onNavigate('settings', { tab:'plan' })}>See plans</OfButton>;
   if (!batches.length) {
     const step = (done, title, detail, action) => (
@@ -843,7 +846,7 @@ const WhHome = ({ me, isManager, onChanged, clients, batches, orders, incoming, 
     );
     return (
       <OfPage>
-        <OfHead title="Welcome" sub="Your clients send batches here. You download them in your own import format."/>
+        <OfHead title="Welcome" sub="Your clients send batches here. You download them in your own import format." scene={scene}/>
         <WhNotice work={work}/>
         <section className="of-section">
           {step(me.formatSet, 'Set your import format', isManager ? 'Upload a file you import today and Ops Agent copies its format.' : 'An owner or admin of your workspace sets this.', isManager && <OfButton onClick={() => onNavigate('format')}>Set format</OfButton>)}
@@ -858,15 +861,15 @@ const WhHome = ({ me, isManager, onChanged, clients, batches, orders, incoming, 
   const goTo = tab => () => onNavigate('orders', { tab });
   return (
     <OfPage>
-      <OfHead title={fresh.length ? `${ofPlural(fresh.length, 'new batch', 'new batches')} to pick up` : toShip.length ? `${ofPlural(toShip.length, 'order')} to ship` : 'All shipped'}><WhInviteButton me={me} onChanged={onChanged}/></OfHead>
+      <OfHead title={fresh.length ? `${ofPlural(fresh.length, 'new batch', 'new batches')} to pick up` : toShip.length ? `${ofPlural(toShip.length, 'order')} to ship` : 'All shipped'} scene={scene}><WhInviteButton me={me} onChanged={onChanged}/></OfHead>
       <WhNotice work={work}/>
       {!me.receives && <OfRow Icon={AlertTriangle} title="Your plan has ended" detail="Your clients cannot send you new orders. The ones you have stay here.">{seePlans}</OfRow>}
       <OfStats items={[
-        { label:'Coming in', value:incoming.length, note:'from clients’ stores', onClick:goTo('incoming') },
-        { label:'To ship', value:toShip.length, note:`for ${ofPlural(new Set(toShip.map(order => order.clientUserId)).size, 'client')}`, onClick:goTo('to_ship') },
-        { label:'New batches', value:fresh.length, note:fresh.length ? 'not downloaded yet' : 'all downloaded', onClick:() => onNavigate('batches') },
-        { label:'Shipped', value:shippedWeek.length, note:'in the last 7 days', onClick:goTo('shipped') },
-        { label:'With the client', value:problems.length, note:problems.length ? 'waiting for a fix' : 'no problems', tone:problems.length ? 'of-warn' : '', onClick:goTo('problem') },
+        { label:'Coming in', Icon:Download, value:incoming.length, note:'from clients’ stores', onClick:goTo('incoming') },
+        { label:'To ship', Icon:Package, value:toShip.length, note:`for ${ofPlural(new Set(toShip.map(order => order.clientUserId)).size, 'client')}`, onClick:goTo('to_ship') },
+        { label:'New batches', Icon:FileText, value:fresh.length, note:fresh.length ? 'not downloaded yet' : 'all downloaded', onClick:() => onNavigate('batches') },
+        { label:'Shipped', Icon:Truck, value:shippedWeek.length, note:'in the last 7 days', onClick:goTo('shipped') },
+        { label:'With the client', Icon:Flag, value:problems.length, note:problems.length ? 'waiting for a fix' : 'no problems', tone:problems.length ? 'of-warn' : '', onClick:goTo('problem') },
       ]}/>
       <section className="of-section">
         <div className="of-section-head"><h2>{fresh.length ? 'New batches' : 'Last batches'}</h2>{batches.length > 3 && <OfLink onClick={() => onNavigate('batches')}>All batches</OfLink>}</div>
@@ -914,7 +917,7 @@ const WhAnalytics = ({ orders }) => {
   const parcels = received.flatMap(order => order.items.map(item => ({ order, item })));
   return (
     <OfPage>
-      <OfHead title="Analytics">
+      <OfHead title="Analytics" Icon={BarChart2}>
         <select className="of-field is-medium" aria-label="Period" value={range} onChange={event => setRange(event.target.value)}>
           {[['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['all', 'All time']].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
@@ -1034,7 +1037,7 @@ const WhShell = ({ auth }) => {
     ship:async (list, notice) => {
       const result = await call('POST', '/api/partner/shipments', { orders:slim(list) });
       if (!result) return false;
-      setNote({ error:'', notice:notice || `${ofPlural(result.updated, 'order')} marked shipped.${result.skipped ? ` ${result.skipped} skipped.` : ''}`, undo:notice ? null : () => work.unship(list) });
+      setNote({ error:'', notice:notice || `${ofPlural(result.updated, 'order')} marked shipped.${result.skipped ? ` ${result.skipped} skipped.` : ''}`, undo:notice ? null : () => work.unship(list), shipped:result.updated > 0 && Date.now() });
       return true;
     },
     unship:async list => {
@@ -1065,6 +1068,7 @@ const WhShell = ({ auth }) => {
     );
   }
   if (!me) return <WhLoading/>;
+  noteArrivals([...data.orders.map(whOrderKey), ...data.incoming.map(order => `in:${order.id}`)]);
 
   const names = [...new Map([...data.batches, ...data.incoming].map(batch => [String(batch.clientUserId), batch.client])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
   const mine = list => (client ? list.filter(item => String(item.clientUserId) === client) : list);

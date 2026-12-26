@@ -175,7 +175,7 @@ const SmartCsvIcon = LucideIcons.SmartSheet || (() => null);
 
 // ─── PLATFORM CONFIG ───────────────────────────────────────────
 const PLATFORM_CFG = {
-  stripe:      { label: 'Stripe',      color: '#635BFF', bg: '#F0EFFE', char: 'S', logo: '/assets/payment_processors/logo/stripe.webp' },
+  stripe:      { label: 'Stripe',      color: '#533AFD', bg: '#F0EFFE', char: 'S', logo: '/assets/payment_processors/logo/stripe-mark.webp' },
   paypal:      { label: 'PayPal',      color: '#0070BA', bg: '#EEF6FF', char: 'P', logo: '/assets/payment_processors/logo/paypal.webp' },
   shopify:     { label: 'Shopify',     color: '#008060', bg: '#E8F5EF', char: 'S', logo: '/assets/payment_processors/logo/shopify.webp' },
   woocommerce: { label: 'WooCommerce', color: '#7F54B3', bg: '#F3EEF9', char: 'W', logo: '/assets/payment_processors/logo/woocommerce.webp' },

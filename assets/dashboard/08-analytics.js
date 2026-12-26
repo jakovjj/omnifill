@@ -517,6 +517,58 @@ const AnalyticsStart = ({ onNavigate }) => (
   </>
 );
 
+// Each product with its picture, the best seller first.
+const ReportProducts = ({ rows }) => {
+  const [all, setAll] = useState(false);
+  const total = rows.reduce((sum, row) => sum + row.quantity, 0) || 1;
+  return (
+    <>
+      {(all ? rows : rows.slice(0, 4)).map((row, index) => (
+        <button key={row.id} type="button" className="of-sold" title="Show these orders" onClick={row.onClick}>
+          <ProductThumb src={row.imageData} size={index ? 44 : 68}/>
+          <span>
+            <b>{row.name}</b>
+            <small>{!index && rows.length > 1 ? 'Best seller, ' : ''}{ofPlural(row.quantity, 'unit')}</small>
+            <span className="of-bar-line"><i style={{ width:`${Math.max(1, (row.quantity / total) * 100)}%` }}/></span>
+          </span>
+          <strong>{Math.round((row.quantity / total) * 100)}%</strong>
+        </button>
+      ))}
+      {rows.length > 4 && <OfLink onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${rows.length}`}</OfLink>}
+    </>
+  );
+};
+
+// The countries on a map, darker for more. Pressing one opens its orders.
+const REPORT_MAP_COLORS = ['#C9EBBB', '#A3DD8A', '#73D04B', '#54B02F', '#3A8A1B'];
+const ReportCountryMap = ({ rows, format }) => {
+  const map = useWorldMap();
+  const [ref, width] = useBoxSize();
+  const byCode = new Map(rows.map(row => [row.id, row]));
+  const most = Math.max(...rows.map(row => row.value));
+  const total = rows.reduce((sum, row) => sum + row.value, 0);
+  const height = width ? Math.round(Math.min(Math.max(width * .52, width > 370 ? 256 : 190), 330)) : 280;
+  const color = code => { const row = byCode.get(code); return row ? REPORT_MAP_COLORS[Math.min(4, Math.floor((row.value / most) * 4.99))] : ''; };
+  return (
+    <div className="of-report-map" ref={ref}>
+      <AreaMap
+        map={map} view={map && width ? cropTo(map, rows.map(row => row.id), width, height) : null} height={height} fill={color}
+        tip={code => byCode.has(code) && `${format(byCode.get(code).value)}, ${Math.round((byCode.get(code).value / total) * 100)}%`} onPick={code => byCode.get(code).onClick()}
+      />
+    </div>
+  );
+};
+
+const REPORT_WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const ReportWeekdays = ({ values, format }) => {
+  const most = Math.max(...values, 1);
+  return (
+    <div className="of-weekdays" role="img" aria-label={values.map((value, day) => `${REPORT_WEEKDAYS[day]} ${format(value)}`).join(', ')}>
+      {values.map((value, day) => <div key={REPORT_WEEKDAYS[day]} title={format(value)} className={value === most ? 'is-most' : ''}><i style={{ height:`${Math.max(2, (value / most) * 100)}%` }}/><span>{REPORT_WEEKDAYS[day]}</span></div>)}
+    </div>
+  );
+};
+
 const AnalyticsScreen = ({ orders = [], products = [], ordersLoading = false, onNavigate }) => {
   const [range, setRange] = useState('30');
   const [dates, setDates] = useState({ from:'', to:'' });
@@ -525,6 +577,7 @@ const AnalyticsScreen = ({ orders = [], products = [], ordersLoading = false, on
   const [settings, setSettings] = useState(readReportSettings);
   const [advanced, setAdvanced] = useState(false);
   const [data, setData] = useState(null);
+  const [earlier, setEarlier] = useState(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [mapOpen, setMapOpen] = useState(false);
@@ -562,7 +615,29 @@ const AnalyticsScreen = ({ orders = [], products = [], ordersLoading = false, on
   const currency = kpis?.currency || 'usd';
   const group = reportGroupFor(period, settings.group);
   const bars = useMemo(() => groupReportDays(data?.ordersOverTime || [], period, group), [data, group]);
-  const chart = useMemo(() => bars.map(bar => ({ ...bar, value:metric === 'revenue' ? bar.revenue : bar.count })), [bars, metric]);
+  const withValue = bar => ({ ...bar, value:metric === 'revenue' ? bar.revenue : bar.count });
+  const chart = useMemo(() => bars.map(withValue).map(bar => (bar.to === today ? { ...bar, title:`${bar.title}, so far`, open:true } : bar)), [bars, metric]);
+
+  // The days of the earlier period, for the gray line. The chart does not wait for them.
+  const previous = data?.previous;
+  const earlierQuery = previous?.totalOrders ? new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(data.filters)), from:previous.from, to:previous.to }).toString() : '';
+  useEffect(() => {
+    if (!earlierQuery) return undefined;
+    let active = true;
+    api('GET', `/api/analytics?${earlierQuery}`).then(({ ok, data:body }) => { if (active && ok) setEarlier({ query:earlierQuery, days:body.ordersOverTime, currency:body.kpis.currency }); }).catch(() => {});
+    return () => { active = false; };
+  }, [earlierQuery]);
+  const before = useMemo(() => {
+    if (!earlierQuery || earlier?.query !== earlierQuery || (metric === 'revenue' && earlier.currency !== currency)) return null;
+    const rows = groupReportDays(earlier.days, previous, group).map(withValue);
+    // Both end on their last day, so the newest points sit above each other.
+    return bars.map((bar, index) => rows[index + rows.length - bars.length] || null);
+  }, [earlier, earlierQuery, bars, metric]);
+  const weekdays = useMemo(() => {
+    const sums = REPORT_WEEKDAYS.map(() => 0);
+    for (const row of data?.ordersOverTime || []) sums[(parseIsoDay(row.date).getUTCDay() + 6) % 7] += Number((metric === 'revenue' ? row.revenue : row.count) || 0);
+    return sums;
+  }, [data, metric]);
 
   const product = products.find(item => String(item.id) === productId);
   const showOrders = (picked = {}) => {
@@ -576,9 +651,7 @@ const AnalyticsScreen = ({ orders = [], products = [], ordersLoading = false, on
   };
   const valueOf = row => Number((metric === 'revenue' ? row.revenue : row.count) || 0);
   const ranked = rows => rows.map(row => ({ ...row, value:valueOf(row) })).filter(row => row.value > 0).sort((a, b) => b.value - a.value);
-  const units = (data?.byProduct || []).filter(row => row.quantity > 0).map(row => ({
-    id:row.id, name:row.name, value:row.quantity, icon:<ProductThumb src={row.imageData} size={28}/>, onClick:() => showOrders({ product:row }),
-  }));
+  const units = (data?.byProduct || []).filter(row => row.quantity > 0).map(row => ({ ...row, onClick:() => showOrders({ product:row }) }));
   const sources = ranked(data?.bySource || []).map(row => ({
     ...row, id:row.source, name:PLATFORM_CFG[row.source]?.label || row.source, icon:<OfSourceLogo source={row.source}/>, onClick:() => showOrders({ source:row.source }),
   }));
@@ -586,6 +659,7 @@ const AnalyticsScreen = ({ orders = [], products = [], ordersLoading = false, on
     ...row, id:row.country, name:countryDisplayName(row.country), icon:countryFlagSrc(row.country) ? <OfFlag country={row.country}/> : <span/>, onClick:() => showOrders({ country:row.country }),
   }));
   const money = metric === 'revenue' ? currency : '';
+  const format = value => (metric === 'revenue' ? reportMoney(value, currency) : ofPlural(value, 'order'));
   const word = metric === 'revenue' ? 'Revenue' : 'Orders';
   const otherCurrencies = (data?.revenueByCurrency || []).filter(row => row.currency !== currency);
 
@@ -594,7 +668,6 @@ const AnalyticsScreen = ({ orders = [], products = [], ordersLoading = false, on
   const ageText = age === 0 ? 'today' : age === 1 ? 'yesterday' : `${age} days ago`;
   const usedSources = [...new Set([...orders.map(order => order.source).filter(Boolean), settings.source].filter(Boolean))];
   const isStandard = Object.keys(REPORT_SETTINGS).every(key => settings[key] === REPORT_SETTINGS[key]);
-  const previous = data?.previous;
   const compared = (now, before, words) => (previous
     ? <ReportChange now={now} before={before} words={words} than={reportBeforeText(period, settings.compare)}/>
     : null);
@@ -611,14 +684,14 @@ const AnalyticsScreen = ({ orders = [], products = [], ordersLoading = false, on
     saveTextFile(reportCsv(data, bars, group[0].toUpperCase() + group.slice(1)), `omnifill-analytics-${period.from}-to-${period.to}.csv`);
   };
 
-  if (data && !data.hasOrders) return <OfPage><OfHead title="Analytics"/><AnalyticsStart onNavigate={onNavigate}/></OfPage>;
+  if (data && !data.hasOrders) return <OfPage><OfHead title="Analytics" Icon={BarChart2}/><AnalyticsStart onNavigate={onNavigate}/></OfPage>;
 
   const latest = kpis && !kpis.totalOrders ? orders.filter(order => !order.deleted && orderStateOf(order) !== 'ignored').sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 5) : [];
   const filtered = productId || settings.source || !settings.zero;
 
   return (
     <OfPage>
-      <OfHead title="Analytics" sub={!isStandard && <OfLink onClick={openAdvanced}>Advanced settings on</OfLink>}>
+      <OfHead title="Analytics" Icon={BarChart2} sub={!isStandard && <OfLink onClick={openAdvanced}>Advanced settings on</OfLink>}>
         {kpis?.totalOrders > 0 && <OfLink className="of-link is-last" onClick={download}>Download</OfLink>}
         <select className="of-field" aria-label="Period" value={range} onChange={event => pickRange(event.target.value)}>
           {REPORT_RANGES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -629,10 +702,6 @@ const AnalyticsScreen = ({ orders = [], products = [], ordersLoading = false, on
             {[...products].sort((a, b) => a.name.localeCompare(b.name)).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         )}
-        <select className="of-field" aria-label="Show" value={metric} onChange={event => setMetric(event.target.value)}>
-          <option value="orders">Show orders</option>
-          <option value="revenue">Show revenue</option>
-        </select>
       </OfHead>
       {range === 'custom' && (
         <div className="of-inline of-dates">
@@ -645,18 +714,18 @@ const AnalyticsScreen = ({ orders = [], products = [], ordersLoading = false, on
       {!data && !error && <p className="of-muted">Loading</p>}
       {kpis && (
         <div className="of-stats is-report">
-          <div><span>Orders</span><strong>{kpis.totalOrders.toLocaleString('en-US')}</strong>{compared(kpis.totalOrders, previous?.totalOrders, 'fewer')}</div>
-          <div>
+          <button type="button" className="of-kpi" aria-pressed={metric === 'orders'} title="Show orders below" onClick={() => setMetric('orders')}><span>Orders</span><strong><OfCount id="orders" value={kpis.totalOrders}/></strong>{compared(kpis.totalOrders, previous?.totalOrders, 'fewer')}</button>
+          <button type="button" className="of-kpi" aria-pressed={metric === 'revenue'} title="Show revenue below" onClick={() => setMetric('revenue')}>
             <span>Revenue</span>
-            <strong>{reportMoney(kpis.totalRevenue, currency)}</strong>
+            <strong><OfCount id="revenue" value={reportMoney(kpis.totalRevenue, currency)}/></strong>
             {compared(kpis.totalRevenue, previous?.totalRevenue, 'less')}
             {kpis.refunds > 0 && <small>{reportMoney(kpis.refunds, currency)} refunded, already taken off</small>}
             {otherCurrencies.length > 0 && <small>Received in {[...(data.revenueByCurrency || [])].map(row => row.currency.toUpperCase()).join(', ')}</small>}
-          </div>
-          <div><span>Average order</span><strong>{reportMoney(kpis.avgOrderValue, currency)}</strong>{kpis.avgOrderValue > 0 && compared(kpis.avgOrderValue, previous?.avgOrderValue, 'less')}</div>
+          </button>
+          <div><span>Average order</span><strong><OfCount id="average" value={reportMoney(kpis.avgOrderValue, currency)}/></strong>{kpis.avgOrderValue > 0 && compared(kpis.avgOrderValue, previous?.avgOrderValue, 'less')}</div>
           <button type="button" onClick={() => onNavigate?.('orders', 'filter=ready')}>
             <span>Waiting to be sent</span>
-            <strong>{ordersLoading && !orders.length ? '…' : waiting.length.toLocaleString('en-US')}</strong>
+            <strong>{ordersLoading && !orders.length ? '…' : <OfCount id="waiting" value={waiting.length}/>}</strong>
             <small>{!waiting.length ? 'Right now' : waiting.length === 1 ? `Ordered ${ageText}` : `Oldest ordered ${ageText}`}</small>
           </button>
         </div>
@@ -681,19 +750,30 @@ const AnalyticsScreen = ({ orders = [], products = [], ordersLoading = false, on
       )}
       {kpis?.totalOrders > 0 && (
         <>
-          <section className="of-section">
-            <h2>{word} per {group}</h2>
-            <ReportChart bars rows={chart} metric={metric} currency={currency} label={`${word} per ${group}`}/>
-          </section>
-          <div className="of-columns">
-            <div>
-              {units.length > 0 && <section className="of-section"><h2>Units sold by product</h2><ReportBars rows={units}/></section>}
-              <section className="of-section"><h2>{word} by source</h2><ReportBars rows={sources} money={money}/></section>
-            </div>
+          <div className="of-report">
             <section className="of-section">
-              <div className="of-section-head"><h2>{word} by country</h2><OfLink onClick={() => setMapOpen(true)}>Show on a map</OfLink></div>
-              <ReportBars rows={countries} money={money}/>
+              <div className="of-section-head">
+                <h2>{word} per {group}</h2>
+                {before && chart.length > 2 && <p className="of-lines-key"><span>{ofPeriod(period).replace('from ', '')}</span><span className="is-before">{ofPeriod(previous).replace('from ', '')}</span></p>}
+              </div>
+              <ReportChart rows={chart} before={before} metric={metric} currency={currency} label={`${word} per ${group}`}/>
             </section>
+            {units.length > 0 && <section className="of-section"><h2>Products sold</h2><ReportProducts rows={units}/></section>}
+          </div>
+          <div className="of-report">
+            {countries.length > 0 && (
+              <section className="of-section">
+                <div className="of-section-head"><h2>{word} by country</h2><OfLink onClick={() => setMapOpen(true)}>See each address on a map</OfLink></div>
+                <div className="of-report-countries">
+                  <ReportCountryMap rows={countries} format={format}/>
+                  <div><ReportBars rows={countries} money={money}/></div>
+                </div>
+              </section>
+            )}
+            <div>
+              <section className="of-section"><h2>{word} by source</h2><ReportBars rows={sources} money={money}/></section>
+              {period && reportDays(period) >= 14 && kpis.totalOrders >= 10 && <section className="of-section"><h2>{word} by weekday</h2><ReportWeekdays values={weekdays} format={format}/></section>}
+            </div>
           </div>
         </>
       )}

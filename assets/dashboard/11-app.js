@@ -52,11 +52,13 @@ const OpenCheckout = ({ plan, onStop }) => {
 
 const DASHBOARD_FEATURE_CHUNKS = [
   '00-ui.js',
+  '00d-scene.js',
   '00b-file-format.js',
   '00c-tracking.js',
   '00-plan.js',
   '02-sidebar.js',
   '03-sources.js',
+  '03a-connect.js',
   '04-products.js',
   '05-orders.js',
   '06-export.js',

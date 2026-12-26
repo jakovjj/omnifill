@@ -124,6 +124,11 @@ test('a seller adds tracking numbers to the orders of a warehouse outside Omnifi
       await seller('POST', '/api/orders/bulk-action', { action:'mark_sent', orderIds:[id.DE1] });
       assert.deepEqual((await all(seller)).get('DE1').shipments, []);
       assert.equal((await seller('POST', '/api/orders/tracking', { orders:[] })).status, 400);
+
+      // The same orders made into a file again point at the first batch that had them.
+      for (let i = 0; i < 2; i += 1) assert.equal((await seller('POST', `/api/export-rules/${file}/csv`, { includeSent:true })).status, 200);
+      const [again, first] = await batches();
+      assert.deepEqual([first.repeatOf, again.repeatOf], [null, first.id]);
     });
   } finally {
     rmSync(dir, { recursive:true, force:true });

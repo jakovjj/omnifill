@@ -1098,7 +1098,7 @@ const OpsAgentScreen = ({ rule = null, desk = null, onClose, onNavigate, onDataC
             </div>
           )}
           {message.text && (
-            <div className="ops-msg-text">
+            <div className="ops-msg-text of-copy">
               {speaking
                 ? <AssistantSpokenText text={message.text} onProgress={followAnswer} onDone={() => setMood(message.moodAfter || 'idle')} {...link}/>
                 : <AssistantText text={message.text} {...link}/>}

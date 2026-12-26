@@ -370,7 +370,7 @@ const ProductsScreen = ({ products, orders, ordersLoading = false, onProductsCha
 
   return (
     <OfPage>
-      <OfHead title="Products" sub="What your warehouse packs, by SKU.">
+      <OfHead title="Products" Icon={Tag} sub="What your warehouse packs, by SKU.">
         {products.length > 8 && <input className="of-field" type="search" aria-label="Search products" placeholder="Search products" value={search} onChange={event => { setSearch(event.target.value); setTab('list'); }}/>}
         <OfButton Icon={Plus} onClick={() => { setAdding(true); setNotice(''); }}>Add product</OfButton>
       </OfHead>

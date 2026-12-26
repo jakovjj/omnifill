@@ -169,17 +169,21 @@ const OrderAddress = ({ order, held, onEdit, onUpdate, onChanged, onFixed, child
       <div className={`of-columns${suggestion ? ' is-three' : ''}`}>
         <div>
           <h3>{held || suggestion ? 'What the customer typed' : 'Ships to'}</h3>
-          {ofOrderName(order)}
-          {order.company && <div>{order.company}</div>}
-          <OrderAddressLines address={order} against={suggestion} mark="mark"/>
-          {!held && [order.email, order.phone].filter(Boolean).map(line => <div key={line} className="of-muted of-break">{line}</div>)}
+          <div className="of-copy">
+            {ofOrderName(order)}
+            {order.company && <div>{order.company}</div>}
+            <OrderAddressLines address={order} against={suggestion} mark="mark"/>
+          </div>
+          {!held && [order.email, order.phone].filter(Boolean).map(line => <div key={line} className="of-muted of-break"><OfCopy>{line}</OfCopy></div>)}
         </div>
         {suggestion && (
           <div>
             <h3>Suggested</h3>
-            {ofOrderName(order)}
-            {order.company && <div>{order.company}</div>}
-            <OrderAddressLines address={suggestion} against={order} mark="ins"/>
+            <div className="of-copy">
+              {ofOrderName(order)}
+              {order.company && <div>{order.company}</div>}
+              <OrderAddressLines address={suggestion} against={order} mark="ins"/>
+            </div>
           </div>
         )}
         {children}
@@ -386,8 +390,8 @@ const OrderDetails = ({ order, products = [], dateFormat, guardRef, start = '', 
     ...(order.sent_to || []).map(sent => [sent.sentAt, <>Sent to <OfWarehouse name={sent.name} logo={sent.logo}/></>]),
     ...(order.refund?.history || []).map(item => [item.at, item.text]),
     ...(order.shipments || []).map(shipment => [shipment.shippedAt, shipment.byWarehouse
-      ? <>Shipped by <OfWarehouse name={shipment.name} logo={shipment.logo}/>{shipment.carrier && ` with ${shipment.carrier}`}{shipment.tracking && <>, tracking <span className="of-break">{shipment.tracking}</span></>}</>
-      : <>Tracking number added{shipment.name && ` for ${shipment.name}`}: {shipment.carrier && `${shipment.carrier} `}<span className="of-break">{shipment.tracking}</span></>]),
+      ? <>Shipped by <OfWarehouse name={shipment.name} logo={shipment.logo}/>{shipment.carrier && ` with ${shipment.carrier}`}{shipment.tracking && <>, tracking <OfCopy className="of-break">{shipment.tracking}</OfCopy></>}</>
+      : <>Tracking number added{shipment.name && ` for ${shipment.name}`}: {shipment.carrier && `${shipment.carrier} `}<OfCopy className="of-break">{shipment.tracking}</OfCopy></>]),
   ];
 
   if (panel === 'edit') {
@@ -472,7 +476,7 @@ const OrderDetails = ({ order, products = [], dateFormat, guardRef, start = '', 
         {history.map(([date, text], index) => (
           <div key={index}><span className="of-muted">{date ? formatDate(String(date).slice(0, 10), dateFormat) : ''}</span><span>{text}</span></div>
         ))}
-        {(order.source_id || order.stripe_id) && <div><span className="of-muted">Source ID</span><span className="of-break">{order.source_id || order.stripe_id}</span></div>}
+        {(order.source_id || order.stripe_id) && <div><span className="of-muted">Source ID</span><OfCopy className="of-break">{order.source_id || order.stripe_id}</OfCopy></div>}
       </div>
 
       <div className="of-inline is-wide">
@@ -1269,12 +1273,12 @@ const OrdersScreen = ({ orders, products, ordersLoading = false, ordersError = '
       const [issue, ...others] = orderReviewIssues(order);
       return <td key="issue" className="is-issue"><b>{issue?.label}.</b> {issue?.detail}{others.length > 0 && ` And ${ofPlural(others.length, 'more thing', 'more things')}.`}</td>;
     }
-    if (column.id === 'order_id') return <td key={column.id} className="of-muted is-line">{order.id}{isEditedOrder(order) && <Edit3 size={13} strokeWidth={1.8} className="of-edited" aria-label="Edited by hand"/>}</td>;
+    if (column.id === 'order_id') return <td key={column.id} className="of-muted is-line"><OfCopy>{order.id}</OfCopy>{isEditedOrder(order) && <Edit3 size={13} strokeWidth={1.8} className="of-edited" aria-label="Edited by hand"/>}</td>;
     if (column.id === 'name') {
       return (
         <td key={column.id} className="is-name is-cut">
           <button type="button" className="of-name" aria-haspopup="dialog" onClick={event => { event.stopPropagation(); showOrder(order); }}>{ofOrderName(order)}</button>
-          {numberUnderName && <span className="of-under">{order.id}{isEditedOrder(order) && <Edit3 size={13} strokeWidth={1.8} className="of-edited" aria-label="Edited by hand"/>}</span>}
+          {numberUnderName && <span className="of-under"><OfCopy>{order.id}</OfCopy>{isEditedOrder(order) && <Edit3 size={13} strokeWidth={1.8} className="of-edited" aria-label="Edited by hand"/>}</span>}
         </td>
       );
     }
@@ -1292,11 +1296,11 @@ const OrdersScreen = ({ orders, products, ordersLoading = false, ordersError = '
     if (column.id === 'tracking') {
       const sent = ofTrackingOf(order);
       const numbers = sent.map(shipment => shipment.tracking).join(', ');
-      return <td key={column.id} className="is-cut" title={numbers}>{numbers}{sent.length > 0 && <span className="of-under">{[...new Set(sent.map(shipment => shipment.carrier).filter(Boolean))].join(', ')}</span>}</td>;
+      return <td key={column.id} className="is-cut" title={numbers}><OfCopy>{numbers}</OfCopy>{sent.length > 0 && <span className="of-under">{[...new Set(sent.map(shipment => shipment.carrier).filter(Boolean))].join(', ')}</span>}</td>;
     }
     const phone = () => { const { code, rest } = splitPhoneByCountry(order.phone, order.country); return [code, rest].filter(Boolean).join(' '); };
-    if (column.id === 'email') return <td key={column.id} className="is-cut" title={order.email}>{order.email}{phoneUnderEmail && <span className="of-under">{phone()}</span>}</td>;
-    return <td key={column.id} className="is-line">{phone()}</td>;
+    if (column.id === 'email') return <td key={column.id} className="is-cut" title={order.email}><OfCopy>{order.email}</OfCopy>{phoneUnderEmail && <span className="of-under"><OfCopy>{phone()}</OfCopy></span>}</td>;
+    return <td key={column.id} className="is-line"><OfCopy>{phone()}</OfCopy></td>;
   };
 
   const emptyText = search || srcF !== 'all' || countryF !== 'all' || only
@@ -1305,7 +1309,7 @@ const OrdersScreen = ({ orders, products, ordersLoading = false, ordersError = '
 
   return (
     <OfPage>
-      <OfHead title="Orders">
+      <OfHead title="Orders" Icon={Package}>
         {orders.length > 0 && (
           <>
             <input className="of-field" type="search" aria-label="Search orders" placeholder="Search orders" value={search} onChange={event => { setSearch(event.target.value); if (shown === 'review' && event.target.value) setFilter('all'); }}/>
@@ -1492,7 +1496,7 @@ const OrdersScreen = ({ orders, products, ordersLoading = false, ordersError = '
                 </thead>
                 <tbody>
                   {filtered.slice(0, limit).map(order => (
-                    <tr key={order.id} className="is-link" onClick={() => showOrder(order)}>
+                    <tr key={order.id} className={`is-link${ofJustArrived(order.id) ? ' is-new' : ''}`} onClick={() => showOrder(order)}>
                       <td className="is-pick" onClick={event => event.stopPropagation()}><input type="checkbox" className="of-pick" aria-label={`Select order ${order.id}`} checked={selectedIds.has(order.id)} onChange={() => toggleSelected(order.id)}/></td>
                       <td className="is-logo"><OfSourceLogo source={order.source}/></td>
                       {shownColumns.map(column => cell(column, order))}
@@ -1520,7 +1524,7 @@ const OrdersScreen = ({ orders, products, ordersLoading = false, ordersError = '
             <OfSourceLogo source={openOrder.source}/>
             <div className="of-row-text">
               <h2>{ofOrderName(openOrder)}</h2>
-              <p className="of-muted">{openOrder.id}</p>
+              <p className="of-muted"><OfCopy>{openOrder.id}</OfCopy></p>
             </div>
             <OfOrderStatus order={openOrder}/>
             <button type="button" className="of-icon" aria-label="Close" onClick={closeOrder}><X size={20} strokeWidth={1.8}/></button>

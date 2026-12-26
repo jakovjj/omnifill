@@ -675,98 +675,6 @@ const relativeTime = iso => {
   return `${ofPlural(Math.floor(minutes / 60 / 24), 'day')} ago`;
 };
 
-const StoreConnectForm = ({ source, onClose }) => {
-  const isShopify = source === 'shopify';
-  const cfg = isShopify
-    ? {
-        name:'Shopify',
-        label:'Store domain',
-        placeholder:'e.g. coolbrand.myshopify.com',
-        helper:'Your own web address, like coolbrand.com, works too.',
-        path:'/api/shopify/connect',
-        param:'shop',
-      }
-    : {
-        name:'WooCommerce',
-        label:'Store URL',
-        placeholder:'https://example.com',
-        helper:'The public address of your WordPress shop.',
-        path:'/api/woocommerce/connect',
-        param:'store',
-      };
-  const [value, setValue] = useState('');
-  const [error, setError] = useState('');
-
-  const submit = e => {
-    e.preventDefault();
-    const trimmed = value.trim();
-    if (!trimmed) {
-      setError(isShopify ? 'Enter a Shopify store domain.' : 'Enter a WooCommerce store URL.');
-      return;
-    }
-    window.location.href = `${cfg.path}?${cfg.param}=${encodeURIComponent(trimmed)}`;
-  };
-
-  return (
-    <form className="of-stack" onSubmit={submit}>
-      <OfField label={cfg.label}>
-        <input className="of-field" autoFocus value={value} placeholder={cfg.placeholder} onChange={event => { setValue(event.target.value); setError(''); }}/>
-      </OfField>
-      <p className="of-muted">{cfg.helper} You approve access at {cfg.name} and come right back.</p>
-      {error && <p className="of-bad" role="alert">{error}</p>}
-      <div className="of-inline is-wide">
-        <OfButton primary type="submit">Continue to {cfg.name}</OfButton>
-        <OfLink onClick={onClose}>Cancel</OfLink>
-      </div>
-    </form>
-  );
-};
-
-// Shopify only gives a shop's orders to an app that belongs to the shop, or to one from its App Store.
-const ShopifyOwnAppForm = ({ onConnected, onClose }) => {
-  const [values, setValues] = useState({ shop:'', clientId:'', clientSecret:'' });
-  const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
-  const field = (key, label, props) => (
-    <OfField label={label}>
-      <input className="of-field" value={values[key]} autoComplete="off" spellCheck={false} {...props} onChange={event => { const { value } = event.target; setValues(current => ({ ...current, [key]:value })); setError(''); }}/>
-    </OfField>
-  );
-  const submit = async event => {
-    event.preventDefault();
-    if (Object.values(values).some(value => !value.trim())) { setError('Fill in all three fields.'); return; }
-    setSaving(true);
-    setError('');
-    const { ok, data } = await api('POST', '/api/shopify/connect-own-app', values);
-    setSaving(false);
-    if (ok) onConnected(data);
-    else setError(data?.error || 'Shopify could not be connected. Try again.');
-  };
-  return (
-    <form className="of-stack" onSubmit={submit}>
-      <p>Shopify asks you to make a small app for your own shop. It takes about five minutes, once.</p>
-      <ol style={{ margin:0, paddingLeft:20, display:'grid', gap:8 }}>
-        <li>Open the <a href="https://dev.shopify.com/dashboard" target="_blank" rel="noreferrer" style={{ color:'var(--blue)' }}>Shopify Dev Dashboard</a> with your shop’s login. Choose <strong>Create app</strong> and name it Omnifill.</li>
-        <li>Under <strong>Scopes</strong>, enter <code>read_orders</code>. Leave the rest as it is, then choose <strong>Create app</strong> and <strong>Release</strong>.</li>
-        <li>Open the app’s <strong>Settings</strong>. Next to Protected customer data, choose <strong>Manage</strong>. Select customer data, name, email, phone and address, each with the reason App functionality, and save.</li>
-        <li>Open <strong>Overview</strong>, choose <strong>Install app</strong> and pick your shop. The page that opens afterwards is only a placeholder, so you can close it.</li>
-        <li>In the app’s <strong>Settings</strong>, copy the Client ID and the Client secret into the fields below.</li>
-      </ol>
-      <div className="of-fields">
-        {field('shop', 'Shop address', { placeholder:'coolbrand.myshopify.com' })}
-        {field('clientId', 'Client ID')}
-        {field('clientSecret', 'Client secret', { type:'password', autoComplete:'new-password' })}
-      </div>
-      <p className="of-muted">Omnifill can only read your orders. The secret is stored encrypted and never shown again.</p>
-      {error && <p className="of-bad" role="alert">{error}</p>}
-      <div className="of-inline is-wide">
-        <OfButton primary type="submit" disabled={saving}>{saving ? 'Connecting' : 'Connect Shopify'}</OfButton>
-        <OfLink onClick={onClose}>Cancel</OfLink>
-      </div>
-    </form>
-  );
-};
-
 const LIVE_SOURCES = {
   stripe: {
     api:'/api/stripe', account:data => data.accountId, connect:'/api/stripe/connect',
@@ -824,6 +732,8 @@ const SourcesScreen = ({ onOrdersChanged, onNavigate, orders = [], ordersLoading
   const [results, setResults] = useState({});
   const [open, setOpen] = useState('');
   const [notice, setNotice] = useState(null);
+  // The open connect popup: which source, and the step it starts on.
+  const [connecting, setConnecting] = useState(null);
   const [editingAutoSync, setEditingAutoSync] = useState(false);
   const [matchByHand, setMatchByHand] = useState(false);
   const syncSettings = autoSyncSettings || {};
@@ -839,14 +749,16 @@ const SourcesScreen = ({ onOrdersChanged, onNavigate, orders = [], ordersLoading
       setLoading(false);
     });
 
-    // Coming back from the shop's own approval page.
+    // Coming back from the shop's own approval page: the popup goes on where it stopped.
     const params = new URLSearchParams(window.location.search);
     const id = Object.keys(LIVE_SOURCES).find(source => params.get(source));
     if (id) {
-      setNotice(params.get(id) === 'connected'
-        ? { ok:true, text:`${sourceLabel(id)} is connected.` }
-        : { ok:false, text:`${sourceLabel(id)} was not connected: ${params.get('msg') || 'something went wrong'}.` });
+      const reason = params.get('msg') || '';
+      setConnecting(params.get(id) === 'connected' ? { id, step:'orders' } : { id, step:connectErrorStep(id, reason), error:reason || 'unknown' });
       window.history.replaceState({}, '', window.location.pathname);
+    } else {
+      const target = takeOpenTarget('sources');
+      if (target?.connect) setConnecting({ id:target.connect });
     }
     return () => { alive = false; };
   }, []);
@@ -873,12 +785,13 @@ const SourcesScreen = ({ onOrdersChanged, onNavigate, orders = [], ordersLoading
         : { ok:false, text:data?.error || 'Sync failed. Try again.' },
     }));
     if (ok) setConnections(current => ({ ...current, [id]:{ ...current[id], lastSyncedAt:data.lastSyncedAt || new Date().toISOString() } }));
-    return ok;
+    return ok ? { ok, data } : { ok, error:data?.error };
   };
 
   const sync = async (ids, body) => {
     const done = await Promise.all(ids.map(id => syncOne(id, body)));
-    if (done.some(Boolean)) onOrdersChanged();
+    if (done.some(result => result.ok)) onOrdersChanged();
+    return done;
   };
 
   const disconnect = async id => {
@@ -895,34 +808,14 @@ const SourcesScreen = ({ onOrdersChanged, onNavigate, orders = [], ordersLoading
     setNotice({ ok:true, text:`${sourceLabel(id)} is disconnected. Its orders are still here.` });
   };
 
-  const shopifyConnected = data => {
-    setConnections(current => ({ ...current, shopify:{ ...current.shopify, ...data } }));
-    setOpen('');
-    setNotice({ ok:true, text:'Shopify is connected.' });
-    sync(['shopify']);
-  };
-
-  const connectAdobe = async reconnect => {
-    if (!reconnect && adobe.id && adobe.state !== 'FAILED' && adobe.setupUrl) {
-      window.location.href = adobe.setupUrl;
-      return;
-    }
-    const { ok, data } = await api('POST', reconnect && adobe.id ? sourcePath('adobe_commerce', '/reconnect') : '/api/connectors/adobe-commerce/connect', {});
-    if (ok && data.setupUrl) window.location.href = data.setupUrl;
-    else setNotice({ ok:false, text:data?.error || 'The Adobe Commerce setup could not start. Try again.' });
-  };
-
-  const connect = id => {
-    setNotice(null);
-    if (LIVE_SOURCES[id].connect) window.location.href = LIVE_SOURCES[id].connect;
-    else if (id === 'adobe_commerce') connectAdobe(adobe.state === 'FAILED');
-    else setOpen(open === id ? '' : id);
-  };
+  const setConnection = (id, data) => setConnections(current => ({ ...current, [id]:{ ...current[id], ...data } }));
+  const startConnecting = (id, options) => { setNotice(null); setOpen(''); setConnecting({ id, ...options }); };
+  const setupStarted = id => (id === 'adobe_commerce' ? !!adobe.id && adobe.state !== 'FAILED' : !!readConnectProgress()[id]);
 
   const connectDetail = id => {
     if (connections[id]?.unknown) return 'The connection could not be checked. Reload the page.';
     if (id !== 'adobe_commerce' || !adobe.id) return '';
-    if (adobe.state === 'FAILED') return adobe.lastError === 'Disconnected' ? '' : adobe.lastError || 'The setup did not finish.';
+    if (adobe.state === 'FAILED') return adobe.lastError === 'Disconnected' ? '' : connectProblem(id, adobe.lastError);
     return 'Setup started. Activate it in Adobe Commerce to finish.';
   };
 
@@ -952,7 +845,7 @@ const SourcesScreen = ({ onOrdersChanged, onNavigate, orders = [], ordersLoading
 
   return (
     <OfPage>
-      <OfHead title="Sources" sub="Where your orders come from.">
+      <OfHead title="Sources" Icon={Plug} sub="Where your orders come from.">
         {connected.length > 0 && (
           <>
             {autoSyncSettings && (
@@ -983,7 +876,7 @@ const SourcesScreen = ({ onOrdersChanged, onNavigate, orders = [], ordersLoading
                 <OfSourceLogo source={id}/>
                 <div className="of-row-text">
                   <div className="of-strong">{sourceLabel(id)}</div>
-                  <p>{LIVE_SOURCES[id].account(connections[id]) || 'Account connected'}</p>
+                  <p>{LIVE_SOURCES[id].account(connections[id]) ? <OfCopy>{LIVE_SOURCES[id].account(connections[id])}</OfCopy> : 'Account connected'}</p>
                 </div>
                 {!ordersLoading && <span className="of-muted of-desk">{ofPlural(orderCount(id), 'order')}</span>}
                 {status(id)}
@@ -994,7 +887,7 @@ const SourcesScreen = ({ onOrdersChanged, onNavigate, orders = [], ordersLoading
                 <div className="of-setup-body of-inline is-wide">
                   <OfButton disabled={syncing.includes(id)} onClick={() => sync([id])}>Sync now</OfButton>
                   {id === 'paypal' && <OfButton disabled={syncing.includes(id)} onClick={() => sync([id], { backfill:true })}>Bring in the last 3 years</OfButton>}
-                  {id === 'adobe_commerce' && <OfButton onClick={() => connectAdobe(true)}>Reconnect</OfButton>}
+                  {id === 'adobe_commerce' && <OfButton onClick={() => startConnecting(id, { reconnect:true })}>Reconnect</OfButton>}
                   <OfConfirm label={`Disconnect ${sourceLabel(id)}`} question="New orders will stop coming in." yes="Disconnect" onConfirm={() => disconnect(id)}/>
                 </div>
               )}
@@ -1017,20 +910,13 @@ const SourcesScreen = ({ onOrdersChanged, onNavigate, orders = [], ordersLoading
         <section className="of-section">
           <h2>{connected.length ? 'Connect another' : 'Connect a shop or payment account'}</h2>
           {available.map(id => (
-            <div key={id} className="of-setup">
-              <div className="of-row">
-                <OfSourceLogo source={id}/>
-                <div className="of-row-text">
-                  <div className="of-strong">{sourceLabel(id)}</div>
-                  {connectDetail(id) && <p>{connectDetail(id)}</p>}
-                </div>
-                <OfButton onClick={() => connect(id)}>{id === 'adobe_commerce' && adobe.id && adobe.state !== 'FAILED' ? 'Continue setup' : 'Connect'}</OfButton>
+            <div key={id} className="of-row">
+              <OfSourceLogo source={id}/>
+              <div className="of-row-text">
+                <div className="of-strong">{sourceLabel(id)}</div>
+                {connectDetail(id) && <p>{connectDetail(id)}</p>}
               </div>
-              {open === id && <div className="of-setup-body">
-                {id === 'shopify' && !connections.shopify?.oneClick
-                  ? <ShopifyOwnAppForm onConnected={shopifyConnected} onClose={() => setOpen('')}/>
-                  : <StoreConnectForm source={id} onClose={() => setOpen('')}/>}
-              </div>}
+              <OfButton onClick={() => startConnecting(id)}>{setupStarted(id) ? 'Continue setup' : 'Connect'}</OfButton>
             </div>
           ))}
           <OfRow Icon={MessageSquare} title="Selling somewhere else?" detail={FILE_ONLY_SOURCES}>
@@ -1039,134 +925,37 @@ const SourcesScreen = ({ onOrdersChanged, onNavigate, orders = [], ordersLoading
         </section>
       )}
       <p className="of-muted">Omnifill only reads orders from your accounts. See the <a href="/privacy-policy" target="_blank" rel="noreferrer">privacy policy</a>.</p>
-    </OfPage>
-  );
-};
-
-const AdobeCommerceUrl = ({ label, value }) => {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  };
-  return (
-    <div>
-      <OfField label={label}><input className="of-field" readOnly value={value} onFocus={event => event.target.select()}/></OfField>
-      <OfLink disabled={!value} onClick={copy}>{copied ? 'Copied' : 'Copy'}</OfLink>
-    </div>
-  );
-};
-
-const AdobeCommerceSetupScreen = ({ onNavigate }) => {
-  const connectionId = window.location.pathname.match(/\/connectors\/adobe-commerce\/setup\/(\d+)/)?.[1] || '';
-  const [status, setStatus] = useState(null);
-  const [storeUrl, setStoreUrl] = useState('');
-  const [storeUrlSaving, setStoreUrlSaving] = useState(false);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-  const [startingOver, setStartingOver] = useState(false);
-
-  const loadStatus = useCallback(async () => {
-    if (!connectionId) return;
-    const { ok, data } = await api('GET', `/api/connectors/adobe-commerce/setup/${connectionId}/status`);
-    if (ok) {
-      setStatus(data);
-      setStoreUrl(current => current || data.storeUrl || '');
-      if (data.state === 'ACTIVE') {
-        setMessage('Connected. Taking you back to Sources.');
-        setTimeout(() => {
-          history.pushState({}, '', '/sources');
-          onNavigate?.('sources');
-        }, 2000);
-      }
-    } else {
-      setError(data?.error || 'Could not load setup status.');
-    }
-  }, [connectionId, onNavigate]);
-
-  useEffect(() => {
-    loadStatus();
-    const id = setInterval(loadStatus, 3000);
-    return () => clearInterval(id);
-  }, [loadStatus]);
-
-  const saveStoreUrl = async e => {
-    e.preventDefault();
-    setError('');
-    setMessage('');
-    setStoreUrlSaving(true);
-    const { ok, data } = await api('POST', `/api/connectors/adobe-commerce/setup/${connectionId}/store-url`, { storeUrl });
-    setStoreUrlSaving(false);
-    if (ok) {
-      setStatus(data);
-      setMessage('Store URL saved. Keep this tab open while you activate the integration in Adobe Commerce.');
-    } else {
-      setError(data?.error || 'Could not save Store URL.');
-    }
-  };
-
-  const startOver = async () => {
-    setStartingOver(true);
-    setError('');
-    setMessage('');
-    const { ok, data } = await api('POST', `/api/connectors/adobe-commerce/setup/${connectionId}/start-over`, {});
-    setStartingOver(false);
-    if (ok) {
-      setStatus(data);
-      setStoreUrl(data.storeUrl || '');
-      setMessage('New setup links generated.');
-    } else {
-      setError(data?.error || 'Could not restart setup.');
-    }
-  };
-
-  const state = status?.state || 'PENDING_SETUP';
-  const problem = error || (state === 'FAILED' ? status?.lastError || 'The setup did not finish.' : '');
-
-  return (
-    <OfPage>
-      <OfHead title="Connect Adobe Commerce" sub="Works with Adobe Commerce and Magento Open Source on your own server. The Adobe cloud service edition is not supported yet.">
-        <OfButton onClick={() => onNavigate?.('sources')}>Back to Sources</OfButton>
-      </OfHead>
-      {message && <p className="of-notice of-ok" role="status">{message}</p>}
-      {problem && state !== 'ACTIVE' && <p className="of-notice of-bad" role="alert">{problem}</p>}
-      {state === 'ACTIVE' ? <p className="of-ok">Adobe Commerce is connected.</p> : (
-        <>
-          <section className="of-section">
-            <h2>1. Your shop</h2>
-            <form className="of-inline is-wide" onSubmit={saveStoreUrl}>
-              <input className="of-field is-medium" aria-label="Shop address" value={storeUrl} placeholder="https://store.example.com" onChange={event => setStoreUrl(event.target.value)}/>
-              <OfButton primary type="submit" disabled={storeUrlSaving}>{storeUrlSaving ? 'Saving' : 'Save'}</OfButton>
-            </form>
-          </section>
-          <section className="of-section">
-            <h2>2. Add Omnifill in Adobe Commerce</h2>
-            <ol className="of-stack">
-              <li>In the admin, open System, Extensions, Integrations and choose Add New Integration.</li>
-              <li>Name it Omnifill and paste the two addresses below.</li>
-              <li>On the API tab choose Custom. Allow Sales, Operations, Orders and Stores, Settings, Configuration.</li>
-            </ol>
-            <div className="of-fields">
-              <AdobeCommerceUrl label="Callback URL" value={status?.callbackUrl || ''}/>
-              <AdobeCommerceUrl label="Identity link URL" value={status?.identityLinkUrl || ''}/>
-            </div>
-          </section>
-          <section className="of-section">
-            <h2>3. Activate it</h2>
-            <p>Save, choose Activate next to Omnifill, then Allow. Keep this page open, it notices by itself.</p>
-            {state === 'AWAITING_ACTIVATION' && <p className="of-muted">Waiting for the activation</p>}
-            {state === 'FAILED' && <OfButton disabled={startingOver} onClick={startOver}>{startingOver ? 'Starting over' : 'Start over'}</OfButton>}
-          </section>
-        </>
+      {connecting && !loading && (
+        <ConnectPopup
+          key={connecting.id}
+          source={connecting.id}
+          oneClick={connections.shopify?.oneClick}
+          start={connecting}
+          reconnect={connecting.reconnect}
+          account={LIVE_SOURCES[connecting.id].account(connections[connecting.id] || {})}
+          adobe={connecting.id === 'adobe_commerce' ? adobe : undefined}
+          sync={async () => (await sync([connecting.id]))[0]}
+          autoSync={autoSyncSettings}
+          onConnected={data => setConnection(connecting.id, data)}
+          onAdobe={data => setConnection('adobe_commerce', data)}
+          onNavigate={onNavigate}
+          onClose={() => setConnecting(null)}
+        />
       )}
     </OfPage>
   );
 };
 
+// Older setup links still lead here. The setup itself is the popup on Sources.
+const AdobeCommerceSetupScreen = ({ onNavigate }) => {
+  useEffect(() => {
+    setOpenTarget('sources', { connect:'adobe_commerce' });
+    onNavigate?.('sources');
+  }, []);
+  return <OfPage><p className="of-muted">Opening the setup</p></OfPage>;
+};
+
+// Adobe Commerce opens this in its own small window, during the step "Activate it".
 const AdobeCommerceIdentityScreen = ({ onNavigate }) => {
   const params = new URLSearchParams(window.location.search);
   const nonce = params.get('nonce') || '';
@@ -1195,18 +984,21 @@ const AdobeCommerceIdentityScreen = ({ onNavigate }) => {
     onNavigate?.('sources');
   };
 
+  const steps = connectSteps('adobe_commerce');
   return (
-    <OfPage>
-      <OfHead title="Let Omnifill read orders from Adobe Commerce?" sub={state.data?.storeUrl || ''}/>
-      {state.loading && <p className="of-muted">Checking the link</p>}
-      {state.error && <p className="of-bad" role="alert">{state.error}</p>}
-      {!state.loading && !state.error && (
-        <div className="of-inline is-wide">
-          <OfButton primary disabled={state.working} onClick={allow}>{state.working ? 'Connecting' : 'Allow'}</OfButton>
-          <OfButton disabled={state.working} onClick={deny}>Do not allow</OfButton>
-        </div>
-      )}
-    </OfPage>
+    <ConnectFrame source="adobe_commerce" title="Connect Adobe Commerce" steps={steps} at={steps.findIndex(step => step.id === 'activate')} onClose={() => onNavigate?.('sources')}>
+      <div className="of-connect-form">
+        <h3>Let Omnifill read your orders?</h3>
+        {state.data?.storeUrl && <p className="of-muted">{state.data.storeUrl}</p>}
+        {state.loading && <p className="of-muted">Checking the link</p>}
+        {state.error && <p className="of-bad" role="alert">{state.error}</p>}
+        {!state.loading && state.data && (
+          <div className="of-connect-foot">
+            <OfButton primary Icon={Check} disabled={state.working} onClick={allow}>{state.working ? 'Connecting' : 'Allow'}</OfButton>
+            <OfButton Icon={X} disabled={state.working} onClick={deny}>Do not allow</OfButton>
+          </div>
+        )}
+      </div>
+    </ConnectFrame>
   );
 };
-

@@ -163,6 +163,11 @@ const HeroGlobe = ({ cursor, cardRef }) => {
         }
       }
 
+      // On screens faster than 90 Hz every second frame is enough for a globe that turns this slowly
+      if (!reducedMotion && now > lastTime && now - lastTime < 11) {
+        rafId = inView ? window.requestAnimationFrame(renderFrame) : 0;
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
 
@@ -290,6 +295,8 @@ const HeroGlobe = ({ cursor, cardRef }) => {
       const originVecs = geo.origins.map(o => latLonToVec(o.lat, o.lon));
 
       // 4. Land dots (back hemisphere faint, front hemisphere crisp with active-region cyan glow)
+      // Dots of the same brightness are collected and painted together: 26 fills instead of about 2,300
+      const backDots = new Path2D(), frontDots = [];
       for (let i = 0; i < dots.length; i++) {
         const d = dots[i];
         const x1 = d[0] * cosLon - d[2] * sinLon;
@@ -300,8 +307,7 @@ const HeroGlobe = ({ cursor, cardRef }) => {
         const sy = cy - y2 * R;
 
         if (z2 < 0) {
-          ctx.fillStyle = 'rgba(120, 175, 235, 0.055)';
-          ctx.fillRect(sx - 0.65, sy - 0.65, 1.3, 1.3);
+          backDots.rect(sx - 0.65, sy - 0.65, 1.3, 1.3);
         } else {
           let proximity = 0;
           for (let j = 0; j < originVecs.length; j++) {
@@ -317,15 +323,22 @@ const HeroGlobe = ({ cursor, cardRef }) => {
           if (proximity > 0.05) {
             const a = Math.min(0.95, 0.35 + 0.55 * depth + proximity * 0.35);
             ctx.fillStyle = `rgba(${Math.round(186 - proximity * 155)}, ${Math.round(220 + proximity * 27)}, ${Math.round(255 - proximity * 71)}, ${a.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(sx, sy, r, 0, Math.PI * 2);
+            ctx.fill();
           } else {
-            const a = 0.16 + 0.58 * depth;
-            ctx.fillStyle = `rgba(186, 220, 255, ${a.toFixed(3)})`;
+            const step = Math.round(depth * 24), group = frontDots[step] || (frontDots[step] = new Path2D());
+            group.moveTo(sx + r, sy);
+            group.arc(sx, sy, r, 0, Math.PI * 2);
           }
-          ctx.beginPath();
-          ctx.arc(sx, sy, r, 0, Math.PI * 2);
-          ctx.fill();
         }
       }
+      ctx.fillStyle = 'rgba(120, 175, 235, 0.055)';
+      ctx.fill(backDots);
+      frontDots.forEach((group, step) => {
+        ctx.fillStyle = `rgba(186, 220, 255, ${(0.16 + 0.58 * step / 24).toFixed(3)})`;
+        ctx.fill(group);
+      });
 
       // 5. Active order origin pins + city pills + pointer line to HeroNarrative card
       const projectedPins = [];
@@ -1199,7 +1212,7 @@ const TwoDoors = () => {
 
 /* Pick where the order comes from and how the warehouse wants it */
 const FROM = [
-  { logo: 'stripe', name: 'Stripe', rows: [['shipping_details.name', 'Lena Hoffmann'], ['address.line1', 'Kurfürstendamm 21'], ['address.postal_code', '10719'], ['address.city', 'Berlin'], ['line_items', 'Soy candle, fig × 2']] },
+  { logo: 'stripe-mark', name: 'Stripe', rows: [['shipping_details.name', 'Lena Hoffmann'], ['address.line1', 'Kurfürstendamm 21'], ['address.postal_code', '10719'], ['address.city', 'Berlin'], ['line_items', 'Soy candle, fig × 2']] },
   { logo: 'paypal', name: 'PayPal', rows: [['shipping.name.full_name', 'Lena Hoffmann'], ['address_line_1', 'Kurfürstendamm 21'], ['postal_code', '10719'], ['admin_area_2', 'Berlin'], ['items', 'Soy candle, fig × 2']] },
   { logo: 'shopify', name: 'Shopify', rows: [['shipping_address.name', 'Lena Hoffmann'], ['address1', 'Kurfürstendamm 21'], ['zip', '10719'], ['city', 'Berlin'], ['line_items.title', 'Soy candle, fig × 2']] },
   { logo: 'woocommerce', name: 'WooCommerce', rows: [['shipping.first_name', 'Lena'], ['shipping.address_1', 'Kurfürstendamm 21'], ['shipping.postcode', '10719'], ['shipping.city', 'Berlin'], ['line_items.name', 'Soy candle, fig × 2']] },
@@ -1257,6 +1270,13 @@ const AddressExamples = () => {
   const [index, setIndex] = React.useState(pickFirstExample);
   const [fixed, setFixed] = React.useState(false);
   const wanted = React.useRef(index), section = React.useRef(null);
+  const [near, setNear] = React.useState(false);
+  React.useEffect(() => {
+    if (!('IntersectionObserver' in window)) { setNear(true); return undefined; }
+    const watcher = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) { setNear(true); watcher.disconnect(); } }, { rootMargin: '900px 0px' });
+    watcher.observe(section.current);
+    return () => watcher.disconnect();
+  }, []);
   const example = ADDRESS_EXAMPLES[index];
   const value = key => example[key].fixed || example[key].typed;
   const full = example.postalLast ? `${value('street')}, ${value('city')} ${value('postal')}` : `${value('street')}, ${value('postal')} ${value('city')}`;
@@ -1298,7 +1318,7 @@ const AddressExamples = () => {
           </div>
         </div>
         <div className="hp-map" role="img" aria-label={fixed ? `Map with a pin on ${full}` : 'Map of the area'}>
-          <div className="hp-map-floor"><img src={exampleMapSrc(example)} alt="" width="640" height="420" loading="lazy" decoding="async" draggable={false}/><i/></div>
+          <div className="hp-map-floor"><img src={near ? exampleMapSrc(example) : undefined} alt="" width="640" height="420" loading="lazy" decoding="async" draggable={false}/><i/></div>
           <div className="hp-map-pin" key={example.id + fixed} aria-hidden="true"><b>{full}</b><svg width="64" height="82" viewBox="4 1.6 16 19"><path d="M12 2.5A6.7 6.7 0 0 1 18.7 9.2C18.7 13 15 16.6 12 19.6 9 16.6 5.3 13 5.3 9.2A6.7 6.7 0 0 1 12 2.5Z" fill="#006FDD" stroke="#FFFFFF" strokeWidth=".9" strokeLinejoin="round"/><circle cx="12" cy="9.2" r="2.6" fill="#FFFFFF"/></svg></div>
           <small>&copy; OpenStreetMap contributors</small>
         </div>
@@ -1435,6 +1455,7 @@ const ClosingCta = () => {
 };
 
 const LandingPage = () => {
+  React.useEffect(() => { restOffScreen(); slowCircles(); }, []);
   const [heroCursor, setHeroCursor] = React.useState(0);
   const [heroPaused, setHeroPaused] = React.useState(false);
   const heroCardRef = React.useRef(null);
@@ -1542,5 +1563,25 @@ const LandingPage = () => {
     </div>
   );
 };
+
+// Animations rest while their section is off screen. The browser would otherwise redraw for them on every frame.
+function restOffScreen() {
+  if (!('IntersectionObserver' in window)) return;
+  const watcher = new IntersectionObserver(entries => entries.forEach(entry => entry.target.classList.toggle('nx-resting', !entry.isIntersecting)), { rootMargin: '120px 0px' });
+  document.querySelectorAll('.hp-page > *, .hp-does > *, .nx-orb').forEach(one => watcher.observe(one));
+}
+// The background circles drift about one pixel a second, so ten small moves a second look the same as sixty.
+function slowCircles() {
+  if (!document.getAnimations || stillPage()) return;
+  const circles = document.getAnimations().filter(one => /^nx(Orb|Drift[AB])$/.test(one.animationName));
+  circles.forEach(one => one.pause());
+  let last = performance.now();
+  setInterval(() => {
+    const now = performance.now(), passed = now - last;
+    last = now;
+    if (document.hidden) return;
+    circles.forEach(one => { if (one.playState === 'paused' && !one.effect.target.classList.contains('nx-resting')) one.currentTime += passed; });
+  }, 100);
+}
 
 ReactDOM.createRoot(document.getElementById('root')).render(<LandingPage/>);

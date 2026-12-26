@@ -14962,6 +14962,16 @@ const exportBatches = (userId, rule) => {
   const shipped = new Set(db.prepare(`SELECT order_id FROM order_shipments WHERE user_id = ? AND rule_id = ?`).all(userId, rule.id).map(row => row.order_id));
   const tracked = new Set(db.prepare(`SELECT order_id FROM order_shipments WHERE user_id = ? AND rule_id = ? AND tracking <> ''`).all(userId, rule.id).map(row => row.order_id));
   const latestSentId = runs.find(run => run.marked_routed === 1)?.id;
+  // The same orders made into a file again are no new orders. Each such batch points at the first one that had them all.
+  const repeatOf = new Map();
+  const firstRuns = [];
+  for (const run of [...runs].reverse()) {
+    if (run.marked_routed !== 1) continue;
+    const ids = exportRunOrderIds(run);
+    const first = firstRuns.find(earlier => ids.every(id => earlier.ids.has(id)));
+    if (first) repeatOf.set(run.id, first.id);
+    else firstRuns.push({ id:run.id, ids:new Set(ids) });
+  }
   const listedOpenIds = new Set();
   return runs.map(run => {
     const orderIds = exportRunOrderIds(run);
@@ -14978,6 +14988,7 @@ const exportBatches = (userId, rule) => {
       sent,
       listed: sent || hasNews,
       openCount: openIds.length,
+      repeatOf: repeatOf.get(run.id) || null,
       canUndo: run.id === latestSentId && (['csv', 'manual'].includes(run.delivery_mode) || (run.delivery_mode === 'partner' && !downloaded.has(run.id))),
       downloadedAt: downloaded.get(run.id) || null,
       shippedCount: sent ? orderIds.filter(id => shipped.has(id)).length : 0,

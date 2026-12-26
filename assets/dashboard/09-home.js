@@ -131,7 +131,7 @@ const HomeToday = ({ orders, rules, sources, sync, syncing, setupSteps, onNaviga
         <section className="of-section">
           <h2>Needs a fix</h2>
           {brokenSources.map(source => (
-            <OfRow key={source.id} Icon={Plug} title={`${PLATFORM_CFG[source.id]?.label || source.id} is not syncing`} detail={source.health.message}>
+            <OfRow key={source.id} tone="is-warn" Icon={Plug} title={`${PLATFORM_CFG[source.id]?.label || source.id} is not syncing`} detail={source.health.message}>
               {source.connected && source.syncPath
                 ? <OfButton disabled={syncing === source.id} onClick={() => sync(source)}>{syncing === source.id ? 'Syncing' : 'Try again'}</OfButton>
                 : <OfButton onClick={() => onNavigate('sources')}>Reconnect</OfButton>}
@@ -140,6 +140,7 @@ const HomeToday = ({ orders, rules, sources, sync, syncing, setupSteps, onNaviga
           {groups.map(group => (
             <OfRow
               key={group.key}
+              tone="is-warn"
               Icon={group.Icon}
               title={group.title}
               detail={homeNames(group.orders)}
@@ -157,10 +158,11 @@ const HomeToday = ({ orders, rules, sources, sync, syncing, setupSteps, onNaviga
           {warehouses.map(rule => (
             <OfRow
               key={rule.id}
+              tone={rule.matchCount > 0 ? 'is-ready' : ''}
               Icon={Warehouse}
               logo={rule.partnerLogo}
               title={rule.name || rule.destination}
-              detail={[homeRuleRegion(rule), rule.lastSentAt ? `Last batch ${ofDate(rule.lastSentAt)}` : 'No batch sent yet'].join('. ')}
+              detail={[homeRuleRegion(rule), rule.lastSentAt ? `Last sent ${ofDate(rule.lastSentAt)}` : 'Nothing sent yet'].join('. ')}
             >
               {rule.matchCount > 0 ? (
                 <>
@@ -233,6 +235,8 @@ const HomeScreen = ({ user, orders, rules, setupSteps:openSetup = [], ordersLoad
     : readyCount ? `${ofPlural(readyCount, 'order')} ready to send`
     : active.length ? 'All caught up' : 'Bring in your first orders';
 
+  noteArrivals(orders.map(order => order.id));
+
   const synced = sources.map(source => parseHomeDate(source.lastSyncedAt)).filter(Boolean);
   const sourceNote = !sources.length ? null
     : sources.some(source => source.health.key === 'error') ? 'Some sources are not syncing'
@@ -249,7 +253,7 @@ const HomeScreen = ({ user, orders, rules, setupSteps:openSetup = [], ordersLoad
 
   return (
     <OfPage>
-      <OfHead title={title} sub={sourceNote && <div className="of-inline">{sources.map(source => <OfSourceLogo key={source.id} source={source.id}/>)}{sourceNote}</div>}>
+      <OfHead title={title} sub={sourceNote && <div className="of-inline">{sources.map(source => <OfSourceLogo key={source.id} source={source.id}/>)}{sourceNote}</div>} scene={<OfScene side="seller" pulse={ordersLoading ? 0 : active.length} ready={readyCount} review={reviewCount}/>}>
         {ordersError && !orders.length && <OfButton Icon={RefreshCw} onClick={refresh}>Try again</OfButton>}
       </OfHead>
       {billing}

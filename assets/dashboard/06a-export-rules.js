@@ -12,7 +12,13 @@ const RULES_MAP_VIEWS = [
 ];
 let worldMapRequest = null;
 const loadWorldMap = () => {
-  worldMapRequest ||= fetch('/assets/world-map.json?v=1').then(response => (response.ok ? response.json() : Promise.reject(new Error('No map')))).catch(() => { worldMapRequest = null; return null; });
+  worldMapRequest ||= fetch('/assets/world-map.json?v=1').then(response => (response.ok ? response.json() : Promise.reject(new Error('No map')))).then(map => {
+    // The drawing counts French Guiana and Réunion as France. Orders there have their own country, so they are plain land.
+    const parts = map.countries.FR.split(/(?=M)/);
+    const inEurope = part => { const [x, y] = part.slice(1).split(/[,LZ]/).map(Number); return x > 440 && x < 500 && y < 130; };
+    const dots = Object.fromEntries(Object.entries(map.dots).filter(([code]) => !map.countries[code]));
+    return { ...map, dots, countries:{ ...map.countries, FR:parts.filter(inEurope).join('') }, other:map.other + parts.filter(part => !inEurope(part)).join('') };
+  }).catch(() => { worldMapRequest = null; return null; });
   return worldMapRequest;
 };
 const rulesFlag = code => <img className="of-flag" src={`/assets/circle-flags/flags/${code.toLowerCase()}.svg`} alt=""/>;
@@ -51,6 +57,7 @@ const RulesMap = ({ name, chosen, taken, restName, counts, onToggle, startAt = '
   useEffect(() => { let here = true; loadWorldMap().then(data => { if (here) setMap(data || false); }); return () => { here = false; }; }, []);
   if (map === false) return null;
   const tone = code => (chosen.has(code) ? ' is-ours' : taken.has(code) ? ' is-theirs' : '');
+  const others = [...new Set(taken.values())].filter(other => other !== name);
   const over = event => {
     const code = event.target.dataset?.code;
     if (!code || event.pointerType === 'touch') { setHover(null); return; }
@@ -80,11 +87,96 @@ const RulesMap = ({ name, chosen, taken, restName, counts, onToggle, startAt = '
           {RULES_MAP_VIEWS.map(([label], index) => <button key={label} type="button" aria-pressed={region === index} onClick={() => setRegion(index)}>{label}</button>)}
         </div>
         <div className="of-world-key">
-          <span className="is-ours">{name}</span>
-          {[...new Set(taken.values())].slice(0, 3).map(other => <span key={other} className="is-theirs">{other}</span>)}
+          {[name, ...others.slice(0, 3)].map(item => <span key={item} className={item === name ? 'is-ours' : 'is-theirs'}>{item}</span>)}
           {onToggle && chosen.size < ALL_COUNTRY_CODES.length && <span>{restName ? `${restName} gets the rest` : 'No warehouse yet'}</span>}
         </div>
       </div>
+    </div>
+  );
+};
+
+// ── A map cropped to the countries that matter ──
+// Where a country is on the drawing: its middle, its size, and a box around its larger parts.
+const areaCache = new Map();
+const areaOf = (map, code) => {
+  if (areaCache.has(code)) return areaCache.get(code);
+  let area = null;
+  if (map.dots[code]) { const [x, y] = map.dots[code]; area = { x, y, size:4, box:[x, y, x, y] }; }
+  else if (map.countries[code]) {
+    const parts = map.countries[code].split(/(?=M)/).map(part => {
+      const points = part.match(/-?[\d.]+,-?[\d.]+/g).map(point => point.split(',').map(Number));
+      let [size, x, y] = [0, 0, 0];
+      points.forEach(([ax, ay], index) => {
+        const [bx, by] = points[(index + 1) % points.length];
+        const cross = ax * by - bx * ay;
+        size += cross; x += (ax + bx) * cross; y += (ay + by) * cross;
+      });
+      return { x:size ? x / (3 * size) : points[0][0], y:size ? y / (3 * size) : points[0][1], size:Math.abs(size / 2), points };
+    });
+    const main = parts.reduce((best, part) => (part.size > best.size ? part : best));
+    const [xs, ys] = [0, 1].map(axis => parts.filter(part => part.size >= main.size * .08).flatMap(part => part.points.map(point => point[axis])));
+    area = { x:main.x, y:main.y, size:main.size, box:[Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
+  }
+  areaCache.set(code, area);
+  return area;
+};
+const cropTo = (map, codes, width, height) => {
+  const boxes = codes.map(code => areaOf(map, code)?.box).filter(Boolean);
+  const [x1, y1, x2, y2] = boxes.length ? [0, 1, 2, 3].map(i => Math[i < 2 ? 'min' : 'max'](...boxes.map(box => box[i]))) : [40, 20, 960, 420];
+  const ratio = width / height;
+  let h = Math.max((y2 - y1) * 1.16, (x2 - x1) * 1.1 / ratio, 84);
+  h = Math.min(h, Math.max(440, 1000 / ratio));
+  const w = h * ratio;
+  const inside = (middle, size, whole) => (size >= whole ? (whole - size) / 2 : Math.min(Math.max(middle - size / 2, 0), whole - size));
+  return [inside((x1 + x2) / 2, w, 1000), h > map.height ? (map.height - h) / 2 : inside((y1 + y2) / 2, h, map.height), w, h];
+};
+const useBoxSize = () => {
+  const ref = useRef(null);
+  const [size, setSize] = useState([0, 0]);
+  useEffect(() => {
+    if (!ref.current) return undefined;
+    const watcher = new ResizeObserver(([entry]) => setSize([Math.round(entry.contentRect.width), Math.round(entry.contentRect.height)]));
+    watcher.observe(ref.current);
+    return () => watcher.disconnect();
+  }, []);
+  return [ref, ...size];
+};
+const useWorldMap = () => {
+  const [map, setMap] = useState(null);
+  useEffect(() => { let here = true; loadWorldMap().then(data => { if (here) setMap(data); }); return () => { here = false; }; }, []);
+  return map;
+};
+
+// Land in pale gray, countries in the colour that fill gives them. tip says what to show at the pointer.
+const AreaMap = ({ map, view, height, fill, dim, tip, onPoint, onPick, children }) => {
+  const [hover, setHover] = useState(null);
+  const boxRef = useRef(null);
+  const move = event => {
+    const code = event.target.dataset?.code;
+    const text = code && event.pointerType !== 'touch' && tip(code);
+    onPoint?.(text ? code : null);
+    if (!text) { setHover(null); return; }
+    const box = boxRef.current.getBoundingClientRect();
+    const y = event.clientY - box.top;
+    setHover({ code, text, x:Math.min(Math.max(event.clientX - box.left, 100), box.width - 100), y, under:y < 74 });
+  };
+  const paint = code => { const color = fill(code); return { className:`is-country${color ? ' is-filled' : ''}${color && dim?.(code) ? ' is-dim' : ''}`, style:color ? { fill:color } : undefined }; };
+  return (
+    <div className="of-area" ref={boxRef} style={{ height }}>
+      {map && view && (
+        <svg viewBox={view.join(' ')} aria-hidden="true" onPointerMove={move} onPointerLeave={() => { setHover(null); onPoint?.(null); }} onClick={event => { const code = event.target.dataset?.code; if (code && fill(code)) onPick?.(code); }}>
+          {children}
+          <path className="is-land" d={map.other}/>
+          {Object.entries(map.countries).map(([code, shape]) => <path key={code} data-code={code} {...paint(code)} d={shape}/>)}
+          {Object.entries(map.dots).map(([code, [x, y]]) => <circle key={code} data-code={code} {...paint(code)} cx={x} cy={y} r={view[2] * .0034}/>)}
+        </svg>
+      )}
+      {hover && (
+        <div className={`of-world-tip${hover.under ? ' is-under' : ''}`} style={{ left:hover.x, top:hover.y }}>
+          <span>{rulesFlag(hover.code)}<b>{rulesCountryName(hover.code)}</b></span>
+          <small>{hover.text}</small>
+        </div>
+      )}
     </div>
   );
 };
